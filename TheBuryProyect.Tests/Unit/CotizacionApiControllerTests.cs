@@ -195,8 +195,140 @@ public sealed class CotizacionApiControllerTests
         Assert.Equal("view", permiso.Accion);
     }
 
-    private static CotizacionApiController CreateController(StubCotizacionPagoCalculator? calculator = null, StubCotizacionService? servicio = null) =>
-        new(calculator ?? new StubCotizacionPagoCalculator(), servicio ?? new StubCotizacionService(), new StubCotizacionConversionService(), new StubClienteAptitudService(), NullLogger<CotizacionApiController>.Instance);
+    private static CotizacionApiController CreateController(
+        StubCotizacionPagoCalculator? calculator = null, StubCotizacionService? servicio = null, StubCotizacionConversionService? conversion = null) =>
+        new(calculator ?? new StubCotizacionPagoCalculator(), servicio ?? new StubCotizacionService(), conversion ?? new StubCotizacionConversionService(),
+            new StubClienteAptitudService(), NullLogger<CotizacionApiController>.Instance);
+
+    // ---------------------------------------------------------------- B-9: guardar y pasar a venta un presupuesto en dólares sin dólar de hoy
+    // El rechazo trae «Configurar el dólar de hoy» solo para quien puede cargarlo (moneda.view + moneda.updaterate); el mensaje es el de
+    // siempre y qué falta no viaja al navegador.
+    private const string SinDolarAlGuardar = "No se puede calcular el presupuesto en dólares: no hay una cotización del dólar vigente.";
+    private const string SinDolarAlConvertir =
+        "No hay una cotización del dólar vigente: el presupuesto en dólares no se puede convertir. Actualizá la cotización y volvé a intentar.";
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Guardar_SinDolarDeHoy_MismoMensaje_YConfigurarSoloConElPermisoDeCargarlo(bool puedeCargar)
+    {
+        var controller = ConUsuario(CreateController(servicio: new StubCotizacionService
+        {
+            ErrorAlCrear = new TheBuryProject.Services.Exceptions.ConfiguracionFaltanteException(
+                TheBuryProject.Models.Enums.FaltaConfiguracion.CotizacionDolar, SinDolarAlGuardar)
+        }), puedeCargar);
+
+        var result = await controller.Guardar(new CotizacionCrearRequest { Simulacion = RequestValido() });
+
+        var json = ToJson(Assert.IsType<BadRequestObjectResult>(result).Value).RootElement;
+        Assert.Equal(SinDolarAlGuardar, json.GetProperty("error").GetString());
+        AssertConfigurarDolarDeHoy(json, puedeCargar);
+    }
+
+    [Fact]
+    public async Task Guardar_OtroRechazo_NoOfreceConfigurar_AunqueElUsuarioPuedaCargarElDolar()
+    {
+        var controller = ConUsuario(CreateController(servicio: new StubCotizacionService
+        {
+            ErrorAlCrear = new InvalidOperationException("Seleccioná el tipo de envío (Ciudad o Rural).")
+        }), puedeCargar: true);
+
+        var json = ToJson(Assert.IsType<BadRequestObjectResult>(
+            await controller.Guardar(new CotizacionCrearRequest { Simulacion = RequestValido() })).Value).RootElement;
+
+        Assert.Equal("Seleccioná el tipo de envío (Ciudad o Rural).", json.GetProperty("error").GetString());
+        Assert.Equal(JsonValueKind.Null, json.GetProperty("configurar").ValueKind);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ConversionPreview_SinDolarDeHoy_MismoMensaje_YConfigurarSoloConElPermisoDeCargarlo(bool puedeCargar)
+    {
+        var controller = ConUsuario(CreateController(conversion: new StubCotizacionConversionService
+        {
+            PreviewResultado = new CotizacionConversionPreviewResultado
+            {
+                Convertible = false, CotizacionId = 1, Errores = { SinDolarAlConvertir },
+                Falta = TheBuryProject.Models.Enums.FaltaConfiguracion.CotizacionDolar
+            }
+        }), puedeCargar);
+
+        var json = ToJson(Assert.IsType<OkObjectResult>(await controller.ConversionPreview(1)).Value).RootElement;
+
+        Assert.Equal(SinDolarAlConvertir, Assert.Single(json.GetProperty("errores").EnumerateArray()).GetString());
+        AssertConfigurarDolarDeHoy(json, puedeCargar);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Convertir_SinDolarDeHoy_MismoMensaje_YConfigurarSoloConElPermisoDeCargarlo(bool puedeCargar)
+    {
+        var controller = ConUsuario(CreateController(conversion: new StubCotizacionConversionService
+        {
+            ConversionResultado = new CotizacionConversionResultado
+            {
+                Exitoso = false, CotizacionId = 1, Errores = { SinDolarAlConvertir },
+                Falta = TheBuryProject.Models.Enums.FaltaConfiguracion.CotizacionDolar
+            }
+        }), puedeCargar);
+
+        var json = ToJson(Assert.IsType<BadRequestObjectResult>(await controller.Convertir(1, new CotizacionConversionRequest())).Value).RootElement;
+
+        Assert.Equal(SinDolarAlConvertir, Assert.Single(json.GetProperty("errores").EnumerateArray()).GetString());
+        AssertConfigurarDolarDeHoy(json, puedeCargar);
+    }
+
+    // Con cotización vigente no falta configurar nada: la vista previa y un rechazo por otra causa (el dólar cambió) quedan como siempre.
+    [Fact]
+    public async Task Conversion_ConCotizacionVigente_NoOfreceConfigurar()
+    {
+        var controller = ConUsuario(CreateController(conversion: new StubCotizacionConversionService
+        {
+            PreviewResultado = new CotizacionConversionPreviewResultado { Convertible = true, CotizacionId = 1 },
+            ConversionResultado = new CotizacionConversionResultado
+            {
+                Exitoso = false, CotizacionId = 1, CotizacionDolarCambio = true, CotizacionVigenteId = 2, Errores = { "La cotización del dólar cambió." }
+            }
+        }), puedeCargar: true);
+
+        var preview = ToJson(Assert.IsType<OkObjectResult>(await controller.ConversionPreview(1)).Value).RootElement;
+        var rechazo = ToJson(Assert.IsType<BadRequestObjectResult>(await controller.Convertir(1, new CotizacionConversionRequest())).Value).RootElement;
+
+        Assert.Equal(JsonValueKind.Null, preview.GetProperty("configurar").ValueKind);
+        Assert.Equal(JsonValueKind.Null, rechazo.GetProperty("configurar").ValueKind);
+        Assert.Equal(2, rechazo.GetProperty("cotizacionVigenteId").GetInt32());
+    }
+
+    private static void AssertConfigurarDolarDeHoy(JsonElement json, bool puedeCargar)
+    {
+        Assert.False(json.TryGetProperty("falta", out _));
+        var configurar = json.GetProperty("configurar");
+        if (!puedeCargar)
+        {
+            Assert.Equal(JsonValueKind.Null, configurar.ValueKind);
+            return;
+        }
+        Assert.Equal("Configurar el dólar de hoy", configurar.GetProperty("texto").GetString());
+        Assert.Equal("/ConfiguracionMoneda?tab=hoy", configurar.GetProperty("url").GetString());
+    }
+
+    /// <summary>Usuario con (o sin) el permiso de cargar el dólar de hoy, y direcciones armadas por <see cref="UrlDeConfigurar"/>.</summary>
+    private static CotizacionApiController ConUsuario(CotizacionApiController controller, bool puedeCargar)
+    {
+        var permisos = puedeCargar ? new[] { "moneda.view", "moneda.updaterate", "cotizaciones.view" } : new[] { "cotizaciones.view" };
+        controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext
+            {
+                User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+                    permisos.Select(p => new System.Security.Claims.Claim("Permission", p)), "test"))
+            }
+        };
+        controller.Url = new UrlDeConfigurar();
+        return controller;
+    }
 
     // A7: cada cotización vence por separado. Si alguna quedó pendiente, la respuesta dice cuántas vencieron, cuáles quedaron y por qué.
     [Fact]
@@ -332,8 +464,13 @@ public sealed class CotizacionApiControllerTests
 
     private sealed class StubCotizacionService : ICotizacionService
     {
+        /// <summary>Si se indica, el guardado lo lanza (un rechazo del servicio).</summary>
+        public Exception? ErrorAlCrear { get; init; }
+
         public Task<CotizacionResultado> CrearAsync(CotizacionCrearRequest request, string usuario, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new CotizacionResultado { Id = 1, Numero = "COT-TEST" });
+            ErrorAlCrear is { } error
+                ? Task.FromException<CotizacionResultado>(error)
+                : Task.FromResult(new CotizacionResultado { Id = 1, Numero = "COT-TEST" });
 
         public Task<CotizacionResultado?> ObtenerAsync(int id, CancellationToken cancellationToken = default) =>
             Task.FromResult<CotizacionResultado?>(null);

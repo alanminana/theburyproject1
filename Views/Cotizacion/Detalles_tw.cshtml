@@ -566,6 +566,8 @@
 @section Scripts {
     @if (puedeConvertir)
     {
+        @* «Configurar el dólar de hoy» junto al rechazo de la conversión de un presupuesto en dólares (B-9). *@
+        <script src="~/js/configurar-faltante.js" asp-append-version="true"></script>
         <script src="~/js/cotizacion-conversion.js" asp-append-version="true"></script>
     }
     @if (puedeCancelar)

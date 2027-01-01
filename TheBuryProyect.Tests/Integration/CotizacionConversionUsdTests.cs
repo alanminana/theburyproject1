@@ -30,8 +30,9 @@ public sealed class CotizacionConversionUsdTests : IDisposable
     {
         public decimal Compra { get; set; } = 1_000m;
         public int Id { get; set; } = 1;
+        public EstadoCotizacionDolar Estado { get; set; } = EstadoCotizacionDolar.Vigente;
         public Task<CotizacionDeuda?> ObtenerAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult<CotizacionDeuda?>(new CotizacionDeuda(Compra, Id, DateTime.UtcNow, EstadoCotizacionDolar.Vigente));
+            Task.FromResult<CotizacionDeuda?>(new CotizacionDeuda(Compra, Id, DateTime.UtcNow, Estado));
     }
 
     private Usuario _usuario = new();
@@ -195,6 +196,46 @@ public sealed class CotizacionConversionUsdTests : IDisposable
         Assert.Equal(((decimal?)95.50m, (decimal?)90.91m, (decimal?)(90.91m - 95.50m)), (linea.PrecioCotizadoUsd, linea.PrecioActualUsd, linea.DiferenciaUnitariaUsd));
         Assert.Null(linea.DiferenciaUnitaria);   // en pesos mezclaría precio y cotización
         Assert.Contains(p.Advertencias, a => a.Contains("cotización del dólar cambió"));
+    }
+
+    // B-9: sin cotización del dólar vigente la vista previa y la conversión dicen lo de siempre y, además, que falta el dólar de hoy
+    // (el controller arma «Configurar el dólar de hoy» solo para quien puede cargarlo). No se convierte nada.
+    private const string SinDolarDeHoy =
+        "No hay una cotización del dólar vigente: el presupuesto en dólares no se puede convertir. Actualizá la cotización y volvé a intentar.";
+
+    [Theory]
+    [InlineData(EstadoCotizacionDolar.Desactualizada)]
+    [InlineData(EstadoCotizacionDolar.SinCotizacion)]
+    public async Task PresupuestoUsd_SinCotizacionVigente_NoConvierte_YDiceQueFaltaElDolarDeHoy(EstadoCotizacionDolar estado)
+    {
+        var presupuesto = await PresupuestoUsdAsync();
+        _cotizacion.Estado = estado;
+
+        var p = await Servicio().PreviewConversionAsync(presupuesto.Id);
+        var r = await Servicio().ConvertirAVentaAsync(presupuesto.Id, Pedido(), "vendedor");
+
+        Assert.False(p.Convertible);
+        Assert.Contains(SinDolarDeHoy, p.Errores);
+        Assert.Equal(FaltaConfiguracion.CotizacionDolar, p.Falta);
+        Assert.False(r.Exitoso);
+        Assert.Equal(new[] { SinDolarDeHoy }, r.Errores);
+        Assert.Equal(FaltaConfiguracion.CotizacionDolar, r.Falta);
+        Assert.False(await _ctx.Ventas.AnyAsync());
+        Assert.Equal(EstadoCotizacion.Emitida, (await _ctx.Cotizaciones.AsNoTracking().SingleAsync(c => c.Id == presupuesto.Id)).Estado);
+    }
+
+    [Fact]
+    public async Task ConCotizacionVigente_NiLaVistaPreviaNiUnRechazoPorOtraCausa_DicenQueFalteConfigurar()
+    {
+        var presupuesto = await PresupuestoUsdAsync();
+        (_cotizacion.Compra, _cotizacion.Id) = (1_100m, 2);
+
+        var p = await Servicio().PreviewConversionAsync(presupuesto.Id);
+        var r = await Servicio().ConvertirAVentaAsync(presupuesto.Id, Pedido(), "vendedor");
+
+        Assert.Null(p.Falta);
+        Assert.True(r.CotizacionDolarCambio);
+        Assert.Null(r.Falta);
     }
 
     [Fact]

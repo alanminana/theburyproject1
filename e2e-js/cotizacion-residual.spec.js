@@ -9,7 +9,8 @@
  *          guardado, sin pedir el permiso de cancelar cotizaciones).
  * R1:      con la venta ya creada y pendiente de autorización, «Generar» otra vez no crea una segunda venta.
  * Total:   la barra muestra el total que calculó el servidor, sin volver a sumarle el envío.
- * B-9:     un cálculo rechazado porque falta el dólar de hoy suma «Configurar el dólar de hoy» (solo si el servidor lo manda).
+ * B-9:     un cálculo rechazado porque falta el dólar de hoy suma «Configurar el dólar de hoy» (solo si el servidor lo manda);
+ *          también el guardado y el paso a venta de un presupuesto en dólares que el servidor rechaza por lo mismo.
  *
  * Sin app ni base: el JS real del cotizador en una página sintética con CSP estricta; las respuestas del servidor se
  * controlan con page.route (los textos son los del servidor).
@@ -66,7 +67,7 @@ const VENTA_DISPONIBLE = { noViable: false, requiereAutorizacion: false, motivos
 /**
  * Monta el cotizador real con un cliente y un producto ya cargados y la simulación hecha (Efectivo elegido).
  * @param {import('playwright/test').Page} page
- * @param {{ puedeCobrar?: boolean, aptitud?: object, convertir?: (n: number, id: number) => object, preflight?: (n: number) => object, simular?: (pedido: any) => object, extraHtml?: string }} opciones
+ * @param {{ puedeCobrar?: boolean, aptitud?: object, convertir?: (n: number, id: number) => object, preflight?: (n: number) => object, simular?: (pedido: any) => object, guardar?: (n: number) => object | null, extraHtml?: string }} opciones
  */
 async function montarCotizador(page, opciones = {}) {
     const errores = [];
@@ -125,6 +126,9 @@ async function montarCotizador(page, opciones = {}) {
         if (pathname === '/api/cotizacion/aptitud-credito') return route.fulfill({ json: opciones.aptitud ?? aptitud(VENTA_DISPONIBLE) });
         if (pathname === '/api/cotizacion/guardar') {
             guardadas.push(req.postDataJSON());
+            // Un rechazo del servidor (la respuesta que arme el test) o, sin él, la cotización guardada.
+            const rechazo = opciones.guardar?.(guardadas.length);
+            if (rechazo) return route.fulfill(rechazo);
             const id = proximoId++;
             return route.fulfill({ json: { id, numero: `COT-${id}`, detalleUrl: `/Cotizacion/Detalles/${id}` } });
         }
@@ -419,6 +423,47 @@ test('B-9: un cálculo rechazado por falta del dólar de hoy ofrece «Configurar
     // Sin permiso el servidor no manda `configurar`: el aviso queda como siempre.
     configurar = null;
     await page.getByLabel('Tipo de envío').selectOption('');
+    await expect(feedback(page)).toHaveText(RECHAZO);
+    await expect(feedback(page).getByRole('link')).toHaveCount(0);
+    expect(h.errores).toEqual([]);
+});
+
+// El dólar de hoy dejó de estar vigente entre el cálculo y el guardado (textos de CotizacionService y CotizacionApiController).
+const CONFIGURAR_DOLAR = { texto: 'Configurar el dólar de hoy', url: '/ConfiguracionMoneda?tab=hoy' };
+const HREF_CONFIGURAR_DOLAR = '/ConfiguracionMoneda?tab=hoy&returnUrl=%2Fcotizador';
+
+test('B-9: el guardado rechazado por falta del dólar de hoy ofrece «Configurar el dólar de hoy»; sin permiso, el aviso de siempre', async ({ page }) => {
+    const RECHAZO = 'No se puede calcular el presupuesto en dólares: no hay una cotización del dólar vigente.';
+    let configurar = CONFIGURAR_DOLAR;
+    const h = await montarCotizador(page, { guardar: () => ({ status: 400, json: { error: RECHAZO, configurar } }) });
+    const guardar = page.getByRole('button', { name: 'Guardar cotización' });
+
+    await guardar.click();
+    await expect(feedback(page)).toContainText(RECHAZO);
+    await expect(feedback(page).getByRole('link', { name: 'Configurar el dólar de hoy' })).toHaveAttribute('href', HREF_CONFIGURAR_DOLAR);
+
+    configurar = null;
+    await guardar.click();
+    await expect.poll(() => h.guardadas.length).toBe(2);
+    await expect(feedback(page)).toHaveText(RECHAZO);
+    await expect(feedback(page).getByRole('link')).toHaveCount(0);
+    expect(h.errores).toEqual([]);
+});
+
+test('B-9: pasar a venta rechazado por falta del dólar de hoy ofrece «Configurar el dólar de hoy»; sin permiso, el aviso de siempre', async ({ page }) => {
+    const RECHAZO = 'No hay una cotización del dólar vigente: el presupuesto en dólares no se puede convertir. Actualizá la cotización y volvé a intentar.';
+    let configurar = CONFIGURAR_DOLAR;
+    const h = await montarCotizador(page, { convertir: () => ({ status: 400, json: { errores: [RECHAZO], advertencias: [], configurar } }) });
+
+    await completar(page).click();
+    await expect(feedback(page)).toContainText(RECHAZO);
+    await expect(feedback(page).getByRole('link', { name: 'Configurar el dólar de hoy' })).toHaveAttribute('href', HREF_CONFIGURAR_DOLAR);
+    await expect(completar(page)).toBeEnabled();
+
+    configurar = null;
+    await completar(page).click();
+    await expect.poll(() => h.convertidas.length).toBe(2);
+    await expect(completar(page)).toBeEnabled();
     await expect(feedback(page)).toHaveText(RECHAZO);
     await expect(feedback(page).getByRole('link')).toHaveCount(0);
     expect(h.errores).toEqual([]);

@@ -283,15 +283,19 @@
         if (!response.ok) {
             let message = `HTTP ${response.status}`;
             let preciosCambiaron = false;
+            let configurar = null;
             try {
                 const data = await response.json();
                 message = data.error || data.title || message;
                 preciosCambiaron = data.preciosCambiaron === true;
+                configurar = data.configurar ?? null;
             } catch {
                 // Keep HTTP fallback.
             }
             const error = new Error(message);
             error.preciosCambiaron = preciosCambiaron;
+            // B-9: «Configurar…» junto al rechazo, si el servidor lo mandó.
+            error.configurar = configurar;
             throw error;
         }
         return response.json();
@@ -985,11 +989,15 @@
     }
 
     // B-9: `configurar` ({ texto, url }) llega solo si falta configurar algo (el dólar de hoy) y el usuario puede arreglarlo;
-    // configurar-faltante.js valida la dirección y le suma la vuelta a esta pantalla.
+    // configurar-faltante.js valida la dirección y le suma la vuelta a esta pantalla. Lo usan el cálculo, el guardado y el paso a venta.
+    function accionesConfigurar(configurar) {
+        const enlace = window.TheBury?.enlaceConfigurar?.(configurar);
+        return enlace ? [{ texto: enlace.textContent, href: enlace.getAttribute('href') }] : [];
+    }
+
     function mostrarErroresDeCalculo(data) {
-        const enlace = window.TheBury?.enlaceConfigurar?.(data.configurar);
         showFeedback((data.errores || []).join(' ') || 'No se pudo calcular con estos datos. Revisalos.', 'error',
-            enlace ? [{ texto: enlace.textContent, href: enlace.getAttribute('href') }] : []);
+            accionesConfigurar(data.configurar));
     }
 
     async function simular() {
@@ -1302,7 +1310,8 @@
                 showFeedback(error.message, 'warning');
                 return null;
             }
-            showFeedback(esErrorTecnico(error) ? 'No se pudo guardar. Revisá la conexión y volvé a intentar.' : error.message, 'error');
+            if (esErrorTecnico(error)) showFeedback('No se pudo guardar. Revisá la conexión y volvé a intentar.', 'error');
+            else showFeedback(error.message, 'error', accionesConfigurar(error.configurar));
             return null;
         }
 
@@ -1512,7 +1521,7 @@
             }
 
             if (!resp.ok || !data.exitoso || !data.ventaId) {
-                showFeedback(erroresDeConversion(data, 'No se pudo crear la venta.'), 'error');
+                showFeedback(erroresDeConversion(data, 'No se pudo crear la venta.'), 'error', accionesConfigurar(data.configurar));
                 return;
             }
 
@@ -1564,7 +1573,7 @@
                 facturar: false
             });
             if (!resp.ok || !conversion.exitoso || !conversion.ventaId) {
-                showFeedback(erroresDeConversion(conversion, 'No se pudo guardar la venta.'), 'error');
+                showFeedback(erroresDeConversion(conversion, 'No se pudo guardar la venta.'), 'error', accionesConfigurar(conversion.configurar));
                 return;
             }
             window.location.assign(`${urls.ventaEdit}${conversion.ventaId}?paso=pago`);
@@ -1605,10 +1614,12 @@
         };
     }
 
-    function creditoMostrarError(mensaje) {
+    // configurar (B-9, opcional): «Configurar…» que mandó el servidor junto al rechazo; va a continuación del mensaje.
+    function creditoMostrarError(mensaje, configurar) {
         const e = creditoEls().error;
         if (!e) return;
-        e.textContent = mensaje || '';
+        if (configurar && window.TheBury?.mostrarConConfigurar) window.TheBury.mostrarConConfigurar(e, mensaje, configurar);
+        else e.textContent = mensaje || '';
         e.classList.toggle('hidden', !mensaje);
     }
 
@@ -1676,7 +1687,7 @@
         if (!data) return false;
         const { resp, data: conv } = await postConversion('convertir', { confirmarVenta: false, facturar: false });
         if (!resp.ok || !conv.exitoso || !conv.ventaId) {
-            creditoMostrarError((conv.errores && conv.errores.length) ? conv.errores.join(' ') : (conv.error || 'No se pudo crear la venta.'));
+            creditoMostrarError((conv.errores && conv.errores.length) ? conv.errores.join(' ') : (conv.error || 'No se pudo crear la venta.'), conv.configurar);
             return false;
         }
         credito.ventaId = conv.ventaId;

@@ -57,6 +57,8 @@
     let cotizacionPactoReconfirmada = null;
     let clienteSearchTimer = null;
     let clienteSearchController = null;
+    // B-9: el «Configurar…» que se dibujó debajo de los motivos, si hay uno.
+    let configurarEl = null;
 
     function clearChildren(el) {
         while (el.firstChild) el.removeChild(el.firstChild);
@@ -102,6 +104,7 @@
         [loading, contenido, erroresPanel, errorGeneralPanel, totalPesosEl, sinCambios, advertenciasPanel, detallesPreviewPanel,
             clienteOverridePanel, clienteDropdown, clienteNombreEl, politicaPrecios, confirmarAdvertenciasPanel].forEach(hide);
         [erroresLista, advertenciasLista, detallesPreviewPanel].forEach(clearChildren);
+        ponerConfigurar(null);
         clienteIdInput.value = '';
         clienteBuscarInput.value = '';
         checkAdvertencias.checked = false;
@@ -148,9 +151,22 @@
         }
     }
 
-    function mostrarErrores(titulo, errores) {
+    // B-9: «Configurar…» ({ texto, url }) llega solo si el rechazo se arregla configurando algo (el dólar de hoy) y el usuario puede
+    // hacerlo; va debajo de los motivos, en el mismo aviso. configurar-faltante.js valida la dirección y le suma la vuelta a esta pantalla.
+    function ponerConfigurar(configurar) {
+        if (configurarEl) configurarEl.remove();
+        configurarEl = null;
+        const enlace = window.TheBury.enlaceConfigurar ? window.TheBury.enlaceConfigurar(configurar) : null;
+        if (!enlace) return;
+        configurarEl = crear('p');
+        configurarEl.appendChild(enlace);
+        erroresLista.after(configurarEl);
+    }
+
+    function mostrarErrores(titulo, errores, configurar) {
         erroresTitulo.textContent = titulo;
         appendItems(erroresLista, errores);
+        ponerConfigurar(configurar);
         show(erroresPanel);
     }
 
@@ -160,7 +176,7 @@
 
         // Sin nada que decidir: solo el motivo.
         if (!data.convertible) {
-            mostrarErrores('No se puede pasar a venta', data.errores);
+            mostrarErrores('No se puede pasar a venta', data.errores, data.configurar);
             actualizarBotonConfirmar();
             return;
         }
@@ -280,7 +296,7 @@
                 cotizacionPactoReconfirmada = data.cotizacionVigenteId;
                 errores.push('Si estás de acuerdo con el nuevo importe en pesos, volvé a tocar «Pasar a venta».');
             }
-            mostrarErrores(reconfirmar ? 'Cambió el dólar: hace falta que confirmes' : 'No se puede pasar a venta', errores);
+            mostrarErrores(reconfirmar ? 'Cambió el dólar: hace falta que confirmes' : 'No se puede pasar a venta', errores, data.configurar);
             erroresPanel.focus();
         } catch (_) {
             show(errorGeneralPanel);

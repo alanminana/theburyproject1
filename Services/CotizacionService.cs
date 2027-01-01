@@ -111,6 +111,10 @@ public sealed class CotizacionService : ICotizacionService
         if (!simulacion.Exitoso)
         {
             var error = simulacion.Errores.FirstOrDefault() ?? "La cotizacion no pudo ser recalculada.";
+            // B-9: en dólares sin cotización vigente el cálculo ya lo dijo (es su primer error: la moneda se resuelve antes que todo lo
+            // demás). Mismo texto; solo suma qué falta para que la pantalla ofrezca «Configurar el dólar de hoy».
+            if (simulacion.Falta is { } falta)
+                throw new ConfiguracionFaltanteException(falta, error);
             throw new InvalidOperationException(error);
         }
 
@@ -294,7 +298,13 @@ public sealed class CotizacionService : ICotizacionService
         if (request.Simulacion.MonedaComercial != CodigoMoneda.USD)
             return null;
         if (simulacion.Moneda is not { Disponible: true, Cotizacion: { } q, CotizacionId: { } id } moneda)
-            throw new InvalidOperationException("No se puede guardar el presupuesto en dólares: " + (simulacion.Moneda?.Motivo ?? "no hay una cotización vigente."));
+        {
+            var mensaje = "No se puede guardar el presupuesto en dólares: " + (simulacion.Moneda?.Motivo ?? "no hay una cotización vigente.");
+            // B-9: si la causa es que no hay cotización vigente (el cálculo lo marca), se ofrece «Configurar el dólar de hoy».
+            if (simulacion.Falta is { } falta)
+                throw new ConfiguracionFaltanteException(falta, mensaje);
+            throw new InvalidOperationException(mensaje);
+        }
         var vigente = new Moneda.CotizacionPacto(q, id, moneda.Fuente ?? string.Empty, moneda.FechaUtc ?? DateTime.UtcNow);
         if (request.CotizacionPactoMostradaId != id)
             throw new Moneda.CotizacionPactoCambiadaException(
