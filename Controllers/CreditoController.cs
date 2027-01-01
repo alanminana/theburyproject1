@@ -1231,6 +1231,8 @@ namespace TheBuryProject.Controllers
 
                 Response.StatusCode = statusConflicto;
                 ModelState.AddModelError(resultadoConfiguracion.ErrorKey ?? string.Empty, resultadoConfiguracion.ErrorMessage ?? string.Empty);
+                // B-9: lo que falta configurar (p. ej. el recargo general) para que el aviso de errores sume «Configurar…», como en el embebido.
+                ViewData[DestinosConfiguracion.ClaveTempData] = resultadoConfiguracion.Falta;
                 ViewData["ReturnUrl"] = Url.GetSafeReturnUrl(returnUrl);
                 return await RetornarVistaConPerfilesAsync(modelo);
             }

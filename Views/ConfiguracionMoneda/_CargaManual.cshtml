@@ -7,9 +7,15 @@
     var manual = Model.Manual;
     var rechazada = Model.FormularioConErrores == ConfiguracionMonedaViewModel.FormularioManual;
     var abrir = rechazada || ViewData[TheBuryProject.Controllers.ConfiguracionMonedaController.AbrirCargaManual] is true;
+    // B-9: la vuelta a la pantalla de origen (ya validada) sigue después de guardar o de un rechazo.
+    var vuelta = ViewData["ReturnUrl"] as string;
 }
 <dialog id="dolar-manual" class="erp-dialogo erp-legible" aria-labelledby="dolar-manual-titulo" @(abrir ? "data-dialogo-al-cargar" : null)>
     <form asp-action="CargarManual" method="post" class="dolar-manual" data-prevent-double-submit data-moneda-manual>
+        @if (!string.IsNullOrEmpty(vuelta))
+        {
+            <input type="hidden" name="returnUrl" value="@vuelta" />
+        }
         <h2 id="dolar-manual-titulo" class="erp-dialogo__titulo">Cargar el dólar a mano</h2>
         <div class="erp-dialogo__cuerpo">
             @if (rechazada)

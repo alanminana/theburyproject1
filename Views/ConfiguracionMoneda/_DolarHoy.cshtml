@@ -13,6 +13,8 @@
     var retenida = puedeActualizar ? estado.RechazoConfirmable : null;
     // Una sola acción principal: con un valor por revisar es «Revisar»; con uno cargado a mano, consultar la fuente no lo cambia.
     var principal = retenida is null && !manualVigente;
+    // B-9: se llegó desde otra pantalla («Configurar el dólar de hoy»); cada acción la conserva para que «Volver» siga (ya validada).
+    var vuelta = ViewData["ReturnUrl"] as string;
 }
 
 <div class="dolar-hoy">
@@ -57,6 +59,10 @@
         {
             <div class="dolar-acciones" data-ayuda-ancla="moneda-manual">
                 <form data-ayuda-ancla="moneda-actualizar" asp-action="Actualizar" method="post" data-prevent-double-submit>
+                    @if (!string.IsNullOrEmpty(vuelta))
+                    {
+                        <input type="hidden" name="returnUrl" value="@vuelta" />
+                    }
                     <button type="submit" class="@(principal ? "btn-erp-primary" : "btn-erp-secondary")">
                         <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
                         Actualizar ahora
@@ -71,6 +77,10 @@
                     <form data-ayuda-ancla="moneda-quitar-manual" asp-action="FinalizarManual" method="post" data-prevent-double-submit
                           data-confirm="¿Dejar de usar el valor cargado a mano? Vuelve a usarse el último valor automático." data-confirm-tone="primary">
                         <input type="hidden" name="id" value="@enUso!.Id" />
+                        @if (!string.IsNullOrEmpty(vuelta))
+                        {
+                            <input type="hidden" name="returnUrl" value="@vuelta" />
+                        }
                         <button type="submit" class="btn-erp-ghost">Quitar el valor a mano</button>
                     </form>
                 }
@@ -192,6 +202,10 @@
             <form asp-action="ConfirmarRechazada" method="post" data-prevent-double-submit
                   data-confirm="¿Aceptar @DolarHoyUi.Pesos(retenida.CompraRecibida) como dólar oficial?" data-confirm-tone="primary">
                 <input type="hidden" name="id" value="@retenida.Id" />
+                @if (!string.IsNullOrEmpty(vuelta))
+                {
+                    <input type="hidden" name="returnUrl" value="@vuelta" />
+                }
                 <button type="submit" class="btn-erp-primary">Aceptar este valor</button>
             </form>
         </div>
