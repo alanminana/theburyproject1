@@ -5,6 +5,7 @@ using TheBuryProject.Data;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services;
+using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Models;
 using TheBuryProject.Tests.Helpers;
 
@@ -145,6 +146,184 @@ public class ProveedorBajaConSaldoCxpTests : IDisposable
         Assert.True((await _cxp.AnularAnticipoAsync(anticipoId, "carga errónea", "tester")).Ok);
 
         Assert.True(await _proveedores.DeleteAsync(prov.Id));
+    }
+
+    // ── S-13: el listado no ofrece «Eliminar» si la baja lo rechazaría. La lectura por lote y la baja usan las mismas condiciones ──
+
+    /// <summary>Lo que tiene el proveedor antes de intentar darlo de baja.</summary>
+    public enum Historia
+    {
+        Nada, OrdenBorrador, OrdenCancelada, OrdenEliminada, ChequeVigente, ChequeCobrado, ChequeAnulado, FacturaConSaldo,
+        NotaCreditoSinAplicar, FacturaAnulada, AnticipoSinAplicar, AnticipoAplicadoEntero, AnticipoAnulado, Todo
+    }
+
+    // Los textos de siempre de la baja: los comparan tal cual las pruebas de concurrencia (BajaProveedorYOrdenMlSqlServerTests).
+    private static readonly Dictionary<MotivoNoEliminarProveedor, string> RechazoDeSiempre = new()
+    {
+        [MotivoNoEliminarProveedor.OrdenesDeCompra] = "No se puede eliminar el proveedor porque tiene órdenes de compra asociadas",
+        [MotivoNoEliminarProveedor.ChequesVigentes] = "No se puede eliminar el proveedor porque tiene cheques vigentes asociados",
+        [MotivoNoEliminarProveedor.SaldoEnComprobantes] =
+            "No se puede eliminar el proveedor porque tiene comprobantes con saldo pendiente o notas de crédito sin aplicar. Cancelá o aplicá esos saldos primero.",
+        [MotivoNoEliminarProveedor.AnticiposSinAplicar] =
+            "No se puede eliminar el proveedor porque tiene anticipos con saldo a favor sin aplicar. Aplicalos o anulalos primero.",
+    };
+
+    private async Task<int> ProveedorConAsync(Historia historia)
+    {
+        var prov = await SeedProveedorAsync();
+        var hoy = Hoy.ToDateTime(TimeOnly.MinValue);
+
+        async Task OrdenAsync(EstadoOrdenCompra estado, bool eliminada = false)
+        {
+            _context.OrdenesCompra.Add(new OrdenCompra
+            {
+                Numero = $"OC-S13-{prov.Id}-{estado}", ProveedorId = prov.Id, Estado = estado, FechaEmision = hoy, IsDeleted = eliminada
+            });
+            await _context.SaveChangesAsync();
+        }
+
+        async Task ChequeAsync(EstadoCheque estado)
+        {
+            _context.Cheques.Add(new Cheque
+            {
+                ProveedorId = prov.Id, Numero = $"CH-S13-{prov.Id}-{estado}", Banco = "Banco S13", Monto = 100m, FechaEmision = hoy,
+                FechaVencimiento = hoy.AddDays(30), Estado = estado
+            });
+            await _context.SaveChangesAsync();
+        }
+
+        switch (historia)
+        {
+            case Historia.OrdenBorrador: await OrdenAsync(EstadoOrdenCompra.Borrador); break;
+            case Historia.OrdenCancelada: await OrdenAsync(EstadoOrdenCompra.Cancelada); break;
+            case Historia.OrdenEliminada: await OrdenAsync(EstadoOrdenCompra.Borrador, eliminada: true); break;
+            case Historia.ChequeVigente: await ChequeAsync(EstadoCheque.Emitido); break;
+            case Historia.ChequeCobrado: await ChequeAsync(EstadoCheque.Cobrado); break;
+            case Historia.ChequeAnulado: await ChequeAsync(EstadoCheque.Anulado); break;
+            case Historia.FacturaConSaldo: await FacturaAsync(prov.Id, 1210m); break;
+            case Historia.NotaCreditoSinAplicar:
+                var neto = Math.Round(300m / 1.21m, 2);
+                Assert.True((await _cxp.RegistrarComprobanteAsync(new ComprobanteProveedorRequest
+                {
+                    ProveedorId = prov.Id, Tipo = TipoComprobanteProveedor.NotaCredito, NumeroComprobante = "NC-0001-0001",
+                    FechaEmision = new DateTime(2026, 11, 1), ImporteNeto = neto, ImporteIva = 300m - neto, ImporteTotal = 300m
+                }, "tester")).Ok);
+                break;
+            case Historia.FacturaAnulada:
+                Assert.True((await _cxp.AnularComprobanteAsync(await FacturaAsync(prov.Id, 1000m), "carga errónea", "tester")).Ok);
+                break;
+            case Historia.AnticipoSinAplicar: await AnticipoAsync(prov.Id, 500m); break;
+            case Historia.AnticipoAplicadoEntero:
+                var factura = await FacturaAsync(prov.Id, 1000m);
+                var anticipo = await AnticipoAsync(prov.Id, 1000m);
+                Assert.True((await _cxp.AplicarAnticipoAsync(anticipo,
+                    new[] { new ImputacionRequest { ComprobanteId = factura, Monto = 1000m } }, null, "tester")).Ok);
+                break;
+            case Historia.AnticipoAnulado:
+                Assert.True((await _cxp.AnularAnticipoAsync(await AnticipoAsync(prov.Id, 200m), "carga errónea", "tester")).Ok);
+                break;
+            case Historia.Todo:
+                await AnticipoAsync(prov.Id, 500m);
+                await FacturaAsync(prov.Id, 1210m);
+                await ChequeAsync(EstadoCheque.Emitido);
+                await OrdenAsync(EstadoOrdenCompra.Confirmada);
+                break;
+        }
+        _context.ChangeTracker.Clear();
+        return prov.Id;
+    }
+
+    [Theory]
+    [InlineData(Historia.Nada, null)]
+    [InlineData(Historia.OrdenBorrador, MotivoNoEliminarProveedor.OrdenesDeCompra)]
+    [InlineData(Historia.OrdenCancelada, MotivoNoEliminarProveedor.OrdenesDeCompra)]
+    [InlineData(Historia.OrdenEliminada, null)]
+    [InlineData(Historia.ChequeVigente, MotivoNoEliminarProveedor.ChequesVigentes)]
+    [InlineData(Historia.ChequeCobrado, null)]
+    [InlineData(Historia.ChequeAnulado, null)]
+    [InlineData(Historia.FacturaConSaldo, MotivoNoEliminarProveedor.SaldoEnComprobantes)]
+    [InlineData(Historia.NotaCreditoSinAplicar, MotivoNoEliminarProveedor.SaldoEnComprobantes)]
+    [InlineData(Historia.FacturaAnulada, null)]
+    [InlineData(Historia.AnticipoSinAplicar, MotivoNoEliminarProveedor.AnticiposSinAplicar)]
+    [InlineData(Historia.AnticipoAplicadoEntero, null)]
+    [InlineData(Historia.AnticipoAnulado, null)]
+    [InlineData(Historia.Todo, MotivoNoEliminarProveedor.OrdenesDeCompra)] // con varios, el primero que controla la baja
+    public async Task LecturaPorLote_DiceLoMismoQueLaBaja(Historia historia, MotivoNoEliminarProveedor? esperado)
+    {
+        var id = await ProveedorConAsync(historia);
+
+        var motivos = await _proveedores.MotivosParaNoEliminarAsync([id]);
+
+        if (esperado is { } motivo)
+        {
+            Assert.Equal(motivo, Assert.Single(motivos).Value);
+            var rechazo = await Assert.ThrowsAsync<InvalidOperationException>(() => _proveedores.DeleteAsync(id));
+            Assert.Equal(RechazoDeSiempre[motivo], rechazo.Message);
+            Assert.True(await EstaActivoAsync(id));
+
+            // La baja del listado devuelve el mismo motivo, con el nombre para el aviso, y tampoco elimina.
+            _context.ChangeTracker.Clear();
+            var baja = await _proveedores.EliminarAsync(id);
+            Assert.Equal(new ProveedorBaja("Proveedor QA", motivo), baja);
+            Assert.False(baja!.Eliminado);
+            Assert.True(await EstaActivoAsync(id));
+        }
+        else
+        {
+            Assert.Empty(motivos);
+            Assert.True(await _proveedores.DeleteAsync(id));
+            Assert.False(await EstaActivoAsync(id));
+        }
+    }
+
+    [Fact]
+    public async Task LecturaPorLote_DeUnaPagina_DaElMotivoDeCadaUno_YSoloDeLosQueNoSePueden()
+    {
+        var casos = new[]
+        {
+            Historia.Nada, Historia.OrdenBorrador, Historia.ChequeVigente, Historia.FacturaConSaldo, Historia.AnticipoSinAplicar,
+            Historia.ChequeCobrado, Historia.Todo
+        };
+        var ids = new List<int>();
+        foreach (var caso in casos)
+            ids.Add(await ProveedorConAsync(caso));
+
+        var motivos = await _proveedores.MotivosParaNoEliminarAsync([.. ids, ids[1], 999_999]); // repetido e inexistente: no molestan
+
+        Assert.Equal(
+            new[]
+            {
+                (ids[1], MotivoNoEliminarProveedor.OrdenesDeCompra),
+                (ids[2], MotivoNoEliminarProveedor.ChequesVigentes),
+                (ids[3], MotivoNoEliminarProveedor.SaldoEnComprobantes),
+                (ids[4], MotivoNoEliminarProveedor.AnticiposSinAplicar),
+                (ids[6], MotivoNoEliminarProveedor.OrdenesDeCompra),
+            },
+            motivos.OrderBy(m => m.Key).Select(m => (m.Key, m.Value)).ToArray());
+        Assert.Empty(await _proveedores.MotivosParaNoEliminarAsync([]));
+    }
+
+    [Fact]
+    public async Task Eliminar_UnProveedorQueNoExiste_DevuelveNull()
+    {
+        var id = await ProveedorConAsync(Historia.Nada);
+        Assert.True(await _proveedores.DeleteAsync(id));
+
+        Assert.Null(await _proveedores.EliminarAsync(id));
+        Assert.False(await _proveedores.DeleteAsync(id));
+    }
+
+    [Theory]
+    [InlineData(MotivoNoEliminarProveedor.OrdenesDeCompra, "No se puede eliminar a «Gómez SRL» porque tiene órdenes de compra asociadas.")]
+    [InlineData(MotivoNoEliminarProveedor.ChequesVigentes, "No se puede eliminar a «Gómez SRL» porque tiene cheques vigentes asociados.")]
+    [InlineData(MotivoNoEliminarProveedor.SaldoEnComprobantes,
+        "No se puede eliminar a «Gómez SRL» porque tiene comprobantes con saldo pendiente o notas de crédito sin aplicar. Cancelá o aplicá esos saldos primero.")]
+    [InlineData(MotivoNoEliminarProveedor.AnticiposSinAplicar,
+        "No se puede eliminar a «Gómez SRL» porque tiene anticipos con saldo a favor sin aplicar. Aplicalos o anulalos primero.")]
+    public void ElRechazoConNombre_NombraAlProveedor_YSinNombreEsElDeSiempre(MotivoNoEliminarProveedor motivo, string conNombre)
+    {
+        Assert.Equal(conNombre, ProveedorBaja.Rechazo(motivo, "Gómez SRL"));
+        Assert.Equal(RechazoDeSiempre[motivo], ProveedorBaja.Rechazo(motivo));
     }
 
     [Fact]
