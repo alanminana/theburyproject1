@@ -97,7 +97,7 @@ completas: 4897 correctas.
   el Dólar, en T4); la barra de una sección con subsecciones sigue ocupando la primera pantalla a 200 % (M-01 de
   [diagnostico.md](diagnostico.md)).
 - **Lector de pantalla real:** no se probó.
-- **Aceptación del propietario:** pendiente.
+- **Aceptación del propietario:** aceptada el 2027-01-01, para las tres PR.
 
 # PR-2 (T4 y T5)
 
@@ -163,7 +163,7 @@ Chromium a 390, 683 (1366 con zoom al 200 %), 768, 1366 y 1920, sin desbordes ni
 
 - **Bloque B:** en la PR-3, abajo.
 - **Lector de pantalla real:** no se probó.
-- **Aceptación del propietario:** pendiente.
+- **Aceptación del propietario:** aceptada el 2027-01-01, para las tres PR.
 
 # PR-3 (Bloque B)
 
@@ -247,4 +247,4 @@ Chromium a 1366 y 390, sin desbordes ni errores de consola:
 - **B-6:** al guardar límites desde Clientes quedan dos eventos.
 - **B-8:** quien solo tiene `configuracion.update` ya no cambia los datos de la empresa desde la plantilla.
 - **Lector de pantalla real:** no se probó.
-- **Aceptación del propietario:** pendiente.
+- **Aceptación del propietario:** aceptada el 2027-01-01, para las tres PR.

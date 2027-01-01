@@ -5773,4 +5773,5 @@ Tercera PR de la reevaluación integral: el Bloque B funcional del plan (`docs/u
 - **Componentes:** `Shared/_ConfigurarFaltante` + `configurar-faltante.js` y `ConfiguracionCliente/_VolverConfiguracion`, registrados en el catálogo. En la plantilla del contrato, «Volver» lleva a la pantalla de origen y la miga «Crédito personal» va siempre a Crédito personal.
 - **Revisión independiente:** un hallazgo (medio) en B-2, el bloqueo de los clientes durante todo el recálculo, corregido con su prueba. Sin hallazgos en el resto.
 - **Regla reusable:** ninguna nueva para STANDARD.
-- **Pendientes:** la aceptación del propietario; un lector de pantalla real; ver en pantalla los rechazos de B-9 dentro de la venta y del cotizador (en el contrato se vieron a 1366 y a 390, con SuperAdmin y Vendedor); la conversión de un presupuesto en dólares sin cotización y el Guardar del cotizador todavía no llevan enlace.
+- **Aceptación:** el propietario aceptó la reevaluación integral (las tres PR) el 2027-01-01, sobre la página «antes y después».
+- **Pendientes:** un lector de pantalla real; ver en pantalla los rechazos de B-9 dentro de la venta y del cotizador (en el contrato se vieron a 1366 y a 390, con SuperAdmin y Vendedor); la conversión de un presupuesto en dólares sin cotización y el Guardar del cotizador todavía no llevan enlace.
