@@ -241,6 +241,26 @@ public partial class CuentaPorPagarHttpTests
     }
 
     [Fact]
+    public async Task Crear_ElAvisoNoDuplicaElPunto_CuandoElProveedorTerminaEnSA()
+    {
+        int prov;
+        await using (var ctx = await NuevoContextoAsync())
+        {
+            var p = new Proveedor { Cuit = Interlocked.Increment(ref _cuit).ToString(), RazonSocial = $"Distribuidora {_cuit} S.A.", Activo = true };
+            ctx.Proveedores.Add(p);
+            await ctx.SaveChangesAsync();
+            prov = p.Id;
+        }
+        using var admin = _factory.CreateAuthenticatedClient();
+
+        var alta = await PostFormAsync(admin, "/CuentaPorPagar/Crear", CamposComprobante(prov, "T5-SA-" + prov));
+        var detalle = await HtmlAsync(admin, DestinoRedireccion(alta));
+
+        Assert.Matches(@"Registraste la factura T5-SA-\d+ de Distribuidora \d+ S\.A\.<", detalle);
+        Assert.DoesNotContain("S.A..", detalle);
+    }
+
+    [Fact]
     public async Task Detalle_AccionesArriba_SinSeccionesVacias_YLosPagosPorNumero()
     {
         var (prov, _) = await SembrarProveedorConOrdenAsync("Detalle tanda 5");

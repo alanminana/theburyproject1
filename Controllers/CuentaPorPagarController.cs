@@ -148,6 +148,8 @@ namespace TheBuryProject.Controllers
             var registrado = await ComprobanteAsync(resultado.Id) is { } nuevo
                 ? CuentaPorPagarUiHelper.NombreComprobante(nuevo)
                 : "el comprobante";
+            // «… de Distribuidora S.A.» ya termina en punto: no se agrega otro.
+            var registraste = "Registraste " + registrado + (registrado.EndsWith('.') ? "" : ".");
             var vuelta = Url.GetSafeReturnUrl(returnUrl);
 
             // Tanda 5: una nota de crédito nueva se usa enseguida si el proveedor tiene facturas con saldo; la vuelta es la del alta
@@ -155,11 +157,11 @@ namespace TheBuryProject.Controllers
             if (datos.Tipo == TipoComprobanteProveedor.NotaCredito && User.TienePermiso("cuentasporpagar", "pay")
                 && (await _service.ObtenerPendientesAsync(datos.ProveedorId)).Count > 0)
             {
-                TempData["Success"] = $"Registraste {registrado}. Ahora podés usarla en sus facturas.";
+                TempData["Success"] = registraste + " Ahora podés usarla en sus facturas.";
                 return RedirectToAction(nameof(ImputarNotaCredito), new { id = resultado.Id, returnUrl = vuelta });
             }
 
-            TempData["Success"] = $"Registraste {registrado}.";
+            TempData["Success"] = registraste;
 
             // La factura de una orden vuelve a la orden: tal como estaba si de ahí se vino, o a su ficha.
             if (datos.OrdenCompraId is { } ordenId && User.TienePermiso("ordenescompra", "view"))
