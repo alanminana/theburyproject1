@@ -4346,6 +4346,11 @@
         "nombre": "input",
         "tipo": "EmpresaInput",
         "fuente": "Auto"
+      },
+      {
+        "nombre": "returnUrl",
+        "tipo": "String",
+        "fuente": "Auto"
       }
     ],
     "excluidaPorDiseno": false
