@@ -817,6 +817,37 @@ public class CuentaPorPagarServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Antiguedad_LoQueEstaAFavorVaEnSuColumnaSinTocarLosTramos_YUnProveedorSoloConSaldoAFavorTambienFigura()
+    {
+        // S-02 (tanda 2 de Proveedores): la antigüedad muestra aparte lo que está a favor sin aplicar (notas de crédito y anticipos
+        // vigentes), lo mismo que resta «Le debés»; los tramos siguen siendo solo las facturas y notas de débito sin pagar.
+        var conDeuda = await SeedProveedorAsync("A con deuda");
+        var soloAFavor = await SeedProveedorAsync("B solo a favor");
+        var f = await NuevoComprobanteAsync(conDeuda.Id, "F-1", 1000m, vencimiento: new DateTime(2026, 10, 1));
+        var nc = await NuevoComprobanteAsync(conDeuda.Id, "NC-1", 300m, TipoComprobanteProveedor.NotaCredito);
+        Assert.True((await _service.ImputarNotaCreditoAsync(nc, new[] { new ImputacionRequest { ComprobanteId = f, Monto = 100m } }, null, "t")).Ok);
+        var anulada = await NuevoComprobanteAsync(conDeuda.Id, "NC-2", 50m, TipoComprobanteProveedor.NotaCredito);
+        Assert.True((await _service.AnularComprobanteAsync(anulada, "error", "t")).Ok);
+        Assert.True((await _service.RegistrarAnticipoAsync(new AnticipoProveedorRequest
+        {
+            ProveedorId = soloAFavor.Id, Fecha = new DateTime(2026, 11, 2), Monto = 80m, OrigenFondosId = 1, Medio = MedioPagoProveedor.Transferencia
+        }, "t")).Ok);
+
+        var todos = await _service.ObtenerAntiguedadAsync();
+        var propio = await _service.ObtenerAntiguedadAsync(soloAFavor.Id);
+
+        Assert.Equal(new[] { "A con deuda", "B solo a favor" }, todos.Proveedores.Select(p => p.ProveedorNombre));
+        var a = todos.Proveedores[0];
+        Assert.Equal((900m, 200m), (a.Vencido31a60, a.AFavorSinAplicar)); // la nota aplicada en parte: queda 200 a favor; la anulada no cuenta
+        Assert.Equal(900m, a.Total);                                        // lo que está a favor no se descuenta de los tramos
+        var b = Assert.Single(propio.Proveedores);
+        Assert.Equal((0m, 80m), (b.Total, b.AFavorSinAplicar));
+        Assert.Equal((900m, 280m), (todos.Total, todos.AFavorSinAplicar));
+        // Tramos menos lo que está a favor es «Le debés».
+        Assert.Equal((await _service.ObtenerDeudaAsync()).LeDebes, todos.Total - todos.AFavorSinAplicar);
+    }
+
+    [Fact]
     public async Task Antiguedad_UsaElDiaComercialNoElUtc()
     {
         var prov = await SeedProveedorAsync();

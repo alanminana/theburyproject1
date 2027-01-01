@@ -407,14 +407,31 @@ test('TheBury.formatCurrency produce la misma salida que el formateador que reem
 });
 
 // Backlog residual (DEF-06): a 390 px el saldo pendiente se salía de su tarjeta. Ahora es un erp-total dentro de erp-datos.
+// Tanda 2 de Proveedores (S-02): el saldo es «Le debés» (parcial _LeDebes, con su desglose) y al lado van «Vencido» y «Vence en
+// 7 días»; se arma el resumen real de Index_tw con el marcado real de _LeDebes en lugar del <partial>.
+const LE_DEBES = (/<div class="erp-total" data-le-debes>[\s\S]*?<\/div>/.exec(vista('_LeDebes'))?.[0] ?? '');
+function resumenIndex(importe) {
+    const leDebes = LE_DEBES
+        .replace('@etiqueta', 'Les debés')
+        .replace('@CuentaPorPagarUiHelper.Moneda(Math.Abs(d.LeDebes))', importe)
+        // Las ramas de Razor del desglose: queda el desglose, el renglón más largo.
+        .replace(/@if \(desglose[\s\S]*$/, `<dd class="erp-total__otra">Facturas sin pagar ${importe} − a favor tuyo ${importe} (notas de crédito ${importe} · anticipos ${importe})</dd>\n</div>`);
+    return (/<dl class="erp-datos[\s\S]*?<\/dl>/.exec(vista('Index_tw'))?.[0] ?? '')
+        .replace(/<partial name="_LeDebes"[^>]*\/>/, leDebes)
+        .replace(/^\s*@if \(Model\.Deuda is \{ \} deuda\)\s*$/m, '')
+        .replace(/^\s*[{}]\s*$/gm, '')
+        .replace(/@CuentaPorPagarUiHelper\.Moneda\(deuda\.(Vencido|VenceEn7Dias)\)/g, importe)
+        .replace(/@l\.Total/g, '3');
+}
+
 for (const importe of ['$ 987.762.362,49', '-$ 9.999.999.999,99']) {
     test(`Index: el saldo ${importe} no sale de su recuadro a 390 px`, async ({ page }) => {
         const raiz = path.join(__dirname, '..');
-        const resumen = (/<dl class="erp-datos[\s\S]*?<\/dl>/.exec(vista('Index_tw'))?.[0] ?? '')
-            .replace('@CuentaPorPagarUiHelper.Moneda(l.SaldoDeuda)', importe)
-            .replace(/@\(filtroActivo[^)]*\)/g, '')
-            .replace(/@l\.Total/g, '3');
-        expect(resumen).toContain(importe);
+        const resumen = resumenIndex(importe);
+        expect(LE_DEBES).toContain('data-le-debes-importe');
+        expect(resumen).toContain('data-le-debes-importe');
+        expect(resumen).toContain('Vence en 7 días');
+        expect(resumen).not.toContain('@');
         await page.setViewportSize({ width: 390, height: 800 });
         await page.setContent(`<!doctype html><html class="dark"><body><main style="padding:16px"><div class="erp-legible"><section class="erp-seccion">${resumen}</section></div></main></body></html>`);
         for (const hoja of ['theme-ml.css', 'tailwind.css', 'shared-components.css', 'erp-legible.css']) {
@@ -429,6 +446,34 @@ for (const importe of ['$ 987.762.362,49', '-$ 9.999.999.999,99']) {
         expect(sobresale).toBeLessThanOrEqual(0);
     });
 }
+
+// Tanda 2 de Proveedores: la búsqueda en vivo reemplaza solo la región; el script copia la cantidad al resumen (el saldo ya no: «Le
+// debés» no depende de la búsqueda) y pone al día la vuelta (returnUrl, S-11) de «Registrar pago» y «Nuevo comprobante», que están
+// fuera de la región, con la dirección nueva.
+test('búsqueda en vivo: el resumen copia la cantidad y «Registrar pago» y «Nuevo comprobante» vuelven con lo buscado', async ({ page }) => {
+    const index = vista('Index_tw');
+    expect(index).toMatch(/<a asp-action="Pagar" asp-route-proveedorId="@f\.ProveedorId" asp-route-returnUrl="@aca" data-cxp-vuelta/);
+    expect(index).toMatch(/<a asp-action="Crear" asp-route-proveedorId="@f\.ProveedorId" asp-route-returnUrl="@aca" data-cxp-vuelta/);
+    const { errores } = await montar(page, `<dl><div><dt>Comprobantes</dt><dd data-cxp-resumen-cantidad>5</dd></div></dl>
+<a id="pagar" data-cxp-vuelta href="/CuentaPorPagar/Pagar?proveedorId=3&amp;returnUrl=%2FCuentaPorPagar">Registrar pago</a>
+<a id="nuevo" data-cxp-vuelta href="/CuentaPorPagar/Crear?returnUrl=%2FCuentaPorPagar">Nuevo comprobante</a>
+<a id="otro" href="/CuentaPorPagar/Antiguedad">Antigüedad de deuda</a>
+<div id="cxp-resultados" data-cxp-cantidad="5"></div>`, ['cuenta-por-pagar-listado.js']);
+
+    await page.evaluate(() => {
+        // Lo que hace erp-listado.js al terminar: la dirección nueva, la región nueva y el aviso.
+        history.replaceState(null, '', '/CuentaPorPagar?ProveedorId=3&Busqueda=A-1');
+        document.getElementById('cxp-resultados')?.setAttribute('data-cxp-cantidad', '1');
+        document.dispatchEvent(new CustomEvent('listado:resultados'));
+    });
+
+    const vuelta = encodeURIComponent('/CuentaPorPagar?ProveedorId=3&Busqueda=A-1');
+    await expect(page.locator('[data-cxp-resumen-cantidad]')).toHaveText('1');
+    await expect(page.locator('#pagar')).toHaveAttribute('href', `/CuentaPorPagar/Pagar?proveedorId=3&returnUrl=${vuelta}`);
+    await expect(page.locator('#nuevo')).toHaveAttribute('href', `/CuentaPorPagar/Crear?returnUrl=${vuelta}`);
+    await expect(page.locator('#otro')).toHaveAttribute('href', '/CuentaPorPagar/Antiguedad');
+    expect(errores).toEqual([]);
+});
 
 // H-11 con D1-A: el cheque emitido solo se ofrece con medio Cheque (el servidor rechaza un cheque con otro medio). El bloque
 // tiene el mismo contrato que Pagar_tw y Anticipar_tw: [data-cxp-cheque="Cheque"], oculto y deshabilitado si el medio es otro.

@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using TheBuryProject.Models.Enums;
 
 namespace TheBuryProject.Tests.Unit;
 
@@ -279,6 +280,58 @@ public class CuentaPorPagarUiContractTests
         Assert.DoesNotContain("$@", html.Replace("$@\"", "").Replace("$\"", ""));
     }
 
+    [Theory]
+    [InlineData(EstadoComprobanteProveedor.Pendiente, TipoComprobanteProveedor.Factura, "Sin pagar")]
+    [InlineData(EstadoComprobanteProveedor.ParcialmentePagado, TipoComprobanteProveedor.Factura, "Pago parcial")]
+    [InlineData(EstadoComprobanteProveedor.Pagado, TipoComprobanteProveedor.Factura, "Pagada")]
+    [InlineData(EstadoComprobanteProveedor.Anulado, TipoComprobanteProveedor.Factura, "Anulada")]
+    [InlineData(EstadoComprobanteProveedor.Pendiente, TipoComprobanteProveedor.NotaDebito, "Sin pagar")]
+    [InlineData(EstadoComprobanteProveedor.Pagado, TipoComprobanteProveedor.NotaDebito, "Pagada")]
+    [InlineData(EstadoComprobanteProveedor.Pendiente, TipoComprobanteProveedor.NotaCredito, "Sin aplicar")]
+    [InlineData(EstadoComprobanteProveedor.ParcialmentePagado, TipoComprobanteProveedor.NotaCredito, "Aplicada en parte")]
+    [InlineData(EstadoComprobanteProveedor.Pagado, TipoComprobanteProveedor.NotaCredito, "Aplicada")]
+    [InlineData(EstadoComprobanteProveedor.Anulado, TipoComprobanteProveedor.NotaCredito, "Anulada")]
+    public void ElEstadoDeUnComprobanteSeNombraIgualEnLaInsigniaYEnElFiltro(EstadoComprobanteProveedor estado, TipoComprobanteProveedor tipo, string esperado)
+    {
+        // P-33 (tanda 2 de Proveedores): la insignia decía «Pendiente» y «Pagado» y el filtro, «Sin pagar» y «Pagados». Ahora los dos
+        // dicen «Sin pagar», «Pago parcial», «Pagada» y «Anulada» (se lee «factura»); la nota de crédito se aplica, no se paga.
+        Assert.Equal(esperado, TheBuryProject.Helpers.CuentaPorPagarUiHelper.NombreEstado(estado, tipo));
+    }
+
+    [Fact]
+    public void LosFiltrosDeEstadoUsanLosMismosNombresQueLaInsignia()
+    {
+        var resultados = Leer("Views", "CuentaPorPagar", "_CxpResultados.cshtml");
+        var index = Leer("Views", "CuentaPorPagar", "Index_tw.cshtml");
+
+        Assert.Contains("(\"Pagadas\", EstadoComprobanteProveedor.Pagado, false, false)", resultados);
+        Assert.DoesNotContain("\"Pagados\"", resultados);
+        Assert.DoesNotContain("Pagado o aplicada", resultados + index);
+        Assert.Contains(">Pagada o aplicada</option>", index);
+        Assert.Contains(">Anulada</option>", index);
+    }
+
+    [Fact]
+    public void ElListadoMuestraLeDebesSinDependerDeLaBusqueda_YLaRegionSoloTraeLaCantidad()
+    {
+        // S-02 (tanda 2 de Proveedores): «Le debés» sale de _LeDebes con la deuda del proveedor elegido (o de todos) y no viaja en la
+        // región de la búsqueda en vivo. Antes la región traía el saldo de lo buscado (data-cxp-saldo, data-cxp-filtrado) y el script
+        // lo copiaba; ahora solo trae y copia la cantidad.
+        var index = Leer("Views", "CuentaPorPagar", "Index_tw.cshtml");
+        var resultados = Leer("Views", "CuentaPorPagar", "_CxpResultados.cshtml");
+        var js = Leer("wwwroot", "js", "cuenta-por-pagar-listado.js");
+
+        Assert.Contains("<partial name=\"_LeDebes\" model=\"new LeDebesViewModel(deuda, Todos: !f.ProveedorId.HasValue)\" />", index);
+        Assert.Contains("<dd data-cxp-resumen-cantidad>@l.Total</dd>", index);
+        Assert.Contains("<div id=\"cxp-resultados\" data-cxp-cantidad=\"@l.Total\">", resultados);
+        foreach (var viejo in new[] { "data-cxp-saldo", "data-cxp-filtrado", "data-cxp-resumen-saldo", "data-cxp-resumen-nota", "l.SaldoDeuda" })
+        {
+            Assert.DoesNotContain(viejo, index);
+            Assert.DoesNotContain(viejo, resultados);
+            Assert.DoesNotContain(viejo, js);
+        }
+    }
+
     [Fact]
     public void ElHelperDeUiFormateaEnEsArYNoDependeDeLaCulturaDelProceso()
     {
@@ -408,7 +461,10 @@ public class CuentaPorPagarUiContractTests
         Assert.Contains("<partial name=\"_CxpResultados\"", index);
         Assert.Contains("<div id=\"cxp-resultados\"", resultados);
         Assert.Contains("Index(FiltroComprobantesProveedor filtro, bool parcial = false)", controller);
-        Assert.Contains("parcial ? PartialView(\"_CxpResultados\", vm) : View(\"Index_tw\", vm)", controller);
+        // Tanda 2 de Proveedores (S-02): con parcial, solo la región, como antes; sin parcial, además «Le debés», que la región no trae.
+        var codigoIndex = controller.Replace("\r\n", "\n");
+        Assert.Contains("if (parcial)\n                return PartialView(\"_CxpResultados\", vm);", codigoIndex);
+        Assert.Contains("vm.Deuda = await _service.ObtenerDeudaAsync(filtro.ProveedorId);\n            return View(\"Index_tw\", vm);", codigoIndex);
 
         // El conteo siempre a la vista, con un botón por cada filtro aplicado que lo quita.
         Assert.Contains("<p id=\"cxp-conteo\" class=\"erp-listado__aplicados erp-listado__conteo\" role=\"status\">", resultados);

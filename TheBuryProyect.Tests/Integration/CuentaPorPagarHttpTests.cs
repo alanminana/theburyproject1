@@ -13,7 +13,7 @@ namespace TheBuryProject.Tests.Integration;
 /// servicio + vistas Razor): orden de compra → factura → pago parcial → nota de crédito → saldo final.
 /// </summary>
 [Collection("HttpIntegration.3")]
-public class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicationFactory>, IAsyncLifetime
+public partial class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicationFactory>, IAsyncLifetime
 {
     private static long _cuit = 30_000_000_000;
     private readonly CustomWebApplicationFactory _factory;
@@ -422,10 +422,12 @@ public class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicationFactory
     }
 
     [Fact]
-    public async Task Listado_LaBusquedaEnVivoRecibeSoloLaRegionDeResultados_ConElSaldoDeLoBuscado()
+    public async Task Listado_LaBusquedaEnVivoRecibeSoloLaRegionDeResultados_ConLaCantidadDeLoBuscado()
     {
-        // Formato de Clientes: erp-listado.js pide ?parcial=true y reemplaza solo #cxp-resultados; el saldo de lo buscado viaja en
-        // la región (data-cxp-saldo) para el resumen de arriba. Sin parcial, la pantalla entera con la tarjeta y la búsqueda en vivo.
+        // Formato de Clientes: erp-listado.js pide ?parcial=true y reemplaza solo #cxp-resultados; la cantidad de lo buscado viaja en
+        // la región (data-cxp-cantidad) para el resumen de arriba. Sin parcial, la pantalla entera con la tarjeta y la búsqueda en vivo.
+        // S-02 (tanda 2 de Proveedores): el saldo ya no viaja en la región (antes data-cxp-saldo y data-cxp-filtrado): «Le debés» no
+        // depende de la búsqueda, así que la región no lo trae y la pantalla lo muestra fijo.
         var (prov, _) = await SembrarProveedorConOrdenAsync();
         await SembrarComprobanteAsync(prov, "VIVO-" + prov + "-A", 300m);
         await SembrarComprobanteAsync(prov, "VIVO-" + prov + "-B", 500m);
@@ -439,15 +441,16 @@ public class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicationFactory
         Assert.DoesNotContain("data-listado=", region);
         Assert.Contains($"VIVO-{prov}-A", region);
         Assert.DoesNotContain($"VIVO-{prov}-B", region);
-        Assert.Matches(@"data-cxp-saldo=""\$\s300,00""", region);
+        Assert.DoesNotContain("data-cxp-saldo", region);
+        Assert.DoesNotContain("data-le-debes", region);
         Assert.Contains("data-cxp-cantidad=\"1\"", region);
-        Assert.Contains("data-cxp-filtrado=\"true\"", region);
         Assert.Contains("class=\"erp-listado__quitar\"", region);
         // Un filtro que se quita conserva los demás y deja de pedir la región sola.
         Assert.Contains($"href=\"/CuentaPorPagar?ProveedorId={prov}\"", region);
         Assert.DoesNotContain("parcial=", region);
 
         var pantalla = await (await client.GetAsync("/CuentaPorPagar")).Content.ReadAsStringAsync();
+        Assert.Contains("data-le-debes", pantalla);
         Assert.Contains("data-listado=\"cxp-resultados\"", pantalla);
         Assert.Contains("<div id=\"cxp-resultados\"", pantalla);
         Assert.Contains("data-cxp-resumen-listado", pantalla);
