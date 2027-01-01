@@ -1,10 +1,10 @@
 @model TheBuryProject.ViewModels.OrdenCompraViewModel
 @using System.Text.Json
+@using System.Text.RegularExpressions
 @{
     var esEdicion = Model != null && Model.Id > 0;
     var tituloPagina = esEdicion ? $"Editar la orden {Model!.Numero}" : "Nueva orden de compra";
     ViewData["Title"] = tituloPagina;
-    var proveedores = ViewBag.Proveedores as Microsoft.AspNetCore.Mvc.Rendering.SelectList;
     var jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     var productosJson = ViewBag.ProductosJson != null
         ? JsonSerializer.Serialize(ViewBag.ProductosJson, jsonOptions)
@@ -27,16 +27,31 @@
             jsonOptions)
         : "[]";
     var descuentoInicial = Model?.Descuento.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) ?? "0.00";
+    var observacionesInicial = Model?.Observaciones;
 
-    // Desde la ficha del proveedor (Create?proveedorId=) el proveedor viene fijo; «Elegir otro proveedor» vuelve al selector.
-    var nombreFijo = !esEdicion && ViewData["ProveedorFijo"] is true && Model?.ProveedorId > 0
-        ? proveedores?.FirstOrDefault(p => p.Value == Model.ProveedorId.ToString())?.Text
-        : null;
-    var productoInicial = Context.Request.Query["productoId"].ToString();
+    // A-4 y S-07: qué ofrece el formulario según los permisos (lo decide OrdenCompraController.CargarDatosSelectListsAsync).
+    var permisos = ViewData["PermisosFormulario"] as OrdenCompraFormularioPermisos ?? OrdenCompraFormularioPermisos.Para(User, esEdicion);
+    var proveedorNombre = ViewData["ProveedorNombre"] as string;
+
+    // Desde la ficha del proveedor (Create?proveedorId=) el proveedor viene fijo. «Elegir otro proveedor» muestra el buscador en el
+    // mismo lugar, sin salir ni borrar las líneas (OC-11).
+    var nombreFijo = !esEdicion && ViewData["ProveedorFijo"] is true && Model?.ProveedorId > 0 ? proveedorNombre : null;
+    // El buscador de proveedor pone primero a los que tienen el producto traído o, si no, el primero de la orden (el formulario lo
+    // actualiza al cambiar las líneas).
+    var productoDelBuscador = int.TryParse(Context.Request.Query["productoId"].ToString(), out var productoTraido)
+        ? productoTraido
+        : Model?.Detalles?.FirstOrDefault()?.ProductoId;
+    var buscadorProveedor = new BuscadorProveedorVista(
+        Id: "ProveedorId",
+        Name: "ProveedorId",
+        ProveedorId: Model?.ProveedorId > 0 ? Model.ProveedorId : null,
+        ProveedorNombre: Model?.ProveedorId > 0 ? proveedorNombre : null,
+        SoloActivos: true,
+        ProductoId: productoDelBuscador);
 
     // S-11: «‹ Volver a …» y «Cancelar» llevan adonde estaba la persona (la ficha del proveedor, el listado con sus filtros, la ficha
     // de la orden); sin vuelta, como antes: al listado o, al editar, a la ficha. La vuelta viaja oculta en el formulario, así un
-    // rechazo la conserva, y «Elegir otro proveedor» también la lleva.
+    // rechazo la conserva.
     var vuelta = ViewData["Vuelta"] as VolverAlLugar;
     var volverA = vuelta?.Url;
     var salir = volverA ?? (esEdicion ? Url.Action("Details", "OrdenCompra", new { id = Model!.Id }) : Url.Action("Index", "OrdenCompra"));
@@ -48,7 +63,6 @@
             returnUrl = OrdenCompraUiHelper.EsDeLaOrden(volverA, Model.Id) ? OrdenCompraUiHelper.VueltaDe(volverA) : volverA
         })
         : null;
-    var elegirOtro = Url.Action("Create", "OrdenCompra", new { productoId = string.IsNullOrEmpty(productoInicial) ? null : productoInicial, returnUrl = volverA });
 
     // P-18: los mismos límites que OrdenCompraViewModel.Validate (del 01/01/2000 a mañana en UTC).
     var emisionMinima = OrdenCompraUiHelper.FechaEmisionMinima.ToString("yyyy-MM-dd");
@@ -61,7 +75,9 @@
     <partial name="_OrdenCompraModuleStyles" />
 }
 
-<div id="ordencompra-form" class="erp-legible oc-alta">
+@* data-oc-asociar-url: solo con permiso para editar proveedores (S-07, «Agregarlo a sus productos»); sin él, va vacío y el formulario no lo ofrece. *@
+<div id="ordencompra-form" class="erp-legible oc-alta"
+     data-oc-asociar-url="@(permisos.AsociarProductos ? Url.Action("AsociarProducto", "OrdenCompra") : null)">
     <header class="oc-alta__cabecera">
         @* data-oc-salir: con productos cargados, salir por acá pregunta antes (ordencompra-form.js, P-05). *@
         <nav aria-label="Ruta de navegación" class="oc-ficha__ruta">
@@ -106,27 +122,42 @@
 
     @if (!ViewData.ModelState.IsValid)
     {
-        @* P-47: el resumen común (Shared/_ErroresFormulario). Cada error dice de qué campo es («Proveedor: …», porque el mensaje
-           del enlace de datos no lo nombra) y lleva un enlace al campo; el proveedor fijo (la orden nace desde su ficha) no tiene
-           selector y va sin enlace ni nombre. *@
-        var etiquetas = new Dictionary<string, string>
+        @* P-47 y OC-14: el resumen común (Shared/_ErroresFormulario), con todos los datos para revisar juntos. Cada error dice de qué
+           campo es («Proveedor: …», porque el mensaje del enlace de datos no lo nombra) y lleva un enlace al campo: el proveedor va al
+           buscador y la cantidad o el precio de una línea, a su campo en la tabla. El proveedor fijo (la orden nace desde su ficha) no
+           muestra el buscador y va sin enlace ni nombre. *@
+        var etiquetas = new Dictionary<string, (string Etiqueta, string Campo)>
         {
-            ["ProveedorId"] = "Proveedor",
-            ["FechaEmision"] = "Fecha de emisión",
-            ["FechaEntregaEstimada"] = "Entrega estimada",
-            ["Observaciones"] = "Observaciones"
+            ["ProveedorId"] = ("Proveedor", "ProveedorId-buscar"),
+            ["FechaEmision"] = ("Fecha de emisión", "FechaEmision"),
+            ["FechaEntregaEstimada"] = ("Entrega estimada", "FechaEntregaEstimada"),
+            ["Observaciones"] = ("Observaciones", "Observaciones")
         };
         if (nombreFijo != null) etiquetas.Remove("ProveedorId");
+        ErrorFormulario Traducir(string clave, string mensaje)
+        {
+            if (etiquetas.TryGetValue(clave, out var campo))
+                return new ErrorFormulario(campo.Campo, $"{campo.Etiqueta}: {mensaje}");
+            var linea = Regex.Match(clave, @"^Detalles\[(\d+)\]\.(Cantidad|PrecioUnitario)$");
+            if (linea.Success && int.TryParse(linea.Groups[1].Value, out var i) && Model?.Detalles is { } detalles && i < detalles.Count)
+            {
+                var esCantidad = linea.Groups[2].Value == "Cantidad";
+                return new ErrorFormulario(
+                    $"oc-linea-{(esCantidad ? "cantidad" : "precio")}-{detalles[i].ProductoId}",
+                    $"{(esCantidad ? "Cantidad" : "Precio")} de «{detalles[i].ProductoNombre}»: {mensaje}");
+            }
+            return new ErrorFormulario(null, mensaje);
+        }
         var errores = ViewData.ModelState
-            .SelectMany(entrada => entrada.Value!.Errors.Select(error =>
-                etiquetas.TryGetValue(entrada.Key, out var etiqueta)
-                    ? new ErrorFormulario(entrada.Key, $"{etiqueta}: {error.ErrorMessage}")
-                    : new ErrorFormulario(null, error.ErrorMessage)))
+            .SelectMany(entrada => entrada.Value!.Errors.Select(error => Traducir(entrada.Key, error.ErrorMessage)))
             .ToList();
         <partial name="_ErroresFormulario" model="@(new ErroresFormularioVista("banner-errores", errores))" />
     }
 
-    <form asp-action="@(esEdicion ? "Edit" : "Create")" asp-route-id="@(esEdicion ? Model!.Id : (int?)null)" method="post" id="form-orden" data-prevent-double-submit class="oc-alta__form">
+    @* OC-14: data-erp-errores (erp-errores.js) junta en el navegador, antes de enviar, todo lo que falta o no entra, con un enlace a
+       cada campo. *@
+    <form asp-action="@(esEdicion ? "Edit" : "Create")" asp-route-id="@(esEdicion ? Model!.Id : (int?)null)" method="post" id="form-orden"
+          data-prevent-double-submit data-erp-errores class="oc-alta__form">
         <input type="hidden" asp-for="Numero" />
         <input type="hidden" name="returnUrl" value="@volverA" />
         @if (esEdicion)
@@ -139,68 +170,37 @@
 
         <div class="oc-alta__cuerpo">
             <div class="oc-alta__principal">
-                <section data-ayuda-ancla="compras-proveedor" class="erp-seccion" aria-labelledby="oc-alta-proveedor-titulo">
+                @* S-07: una franja con el proveedor y las fechas; enseguida, los productos, a la vista al entrar. *@
+                <section data-ayuda-ancla="compras-proveedor" class="erp-seccion oc-alta__franja" aria-labelledby="oc-alta-proveedor-titulo">
                     <h2 id="oc-alta-proveedor-titulo" class="erp-seccion__titulo">Proveedor y fechas</h2>
-                    <div class="erp-campos">
-                        @if (nombreFijo != null)
-                        {
-                            <div class="erp-campo erp-campo--ancho">
-                                <span class="erp-campo__etiqueta">Proveedor</span>
-                                <p class="oc-alta__fijo">
-                                    <strong>@nombreFijo</strong>
-                                    <a class="erp-enlace" href="@elegirOtro" data-oc-salir>Elegir otro proveedor</a>
-                                </p>
-                                <input type="hidden" asp-for="ProveedorId" />
-                                <input type="hidden" name="proveedorFijo" value="true" />
-                                <p id="ordencompra-proveedor-info" class="erp-campo__ayuda" aria-live="polite"></p>
+                    <div class="oc-alta__campos">
+                        <div class="oc-alta__proveedor">
+                            @if (nombreFijo != null)
+                            {
+                                <div class="erp-campo" data-oc-proveedor-fijo>
+                                    <span class="erp-campo__etiqueta">Proveedor</span>
+                                    <p class="oc-alta__fijo">
+                                        <strong>@nombreFijo</strong>
+                                        <button type="button" class="erp-enlace oc-alta__otro" data-oc-elegir-otro aria-controls="oc-alta-buscador-proveedor">Elegir otro proveedor</button>
+                                    </p>
+                                    <input type="hidden" name="proveedorFijo" value="true" data-oc-proveedor-fijo-valor />
+                                </div>
+                            }
+                            <div id="oc-alta-buscador-proveedor" hidden="@(nombreFijo != null)">
+                                <partial name="_BuscadorProveedor" model="buscadorProveedor" />
                             </div>
-                        }
-                        else
-                        {
-                            <div class="erp-campo erp-campo--ancho">
-                                <label for="ProveedorId">Proveedor</label>
-                                <select asp-for="ProveedorId" class="select-erp" aria-describedby="ordencompra-proveedor-info">
-                                    <option value="">Elegí un proveedor</option>
-                                    @if (proveedores != null)
-                                    {
-                                        @foreach (var p in proveedores)
-                                        {
-                                            <option value="@p.Value" selected="@p.Selected">@p.Text</option>
-                                        }
-                                    }
-                                </select>
-                                <span asp-validation-for="ProveedorId" class="erp-campo__error"></span>
-                                <p id="ordencompra-proveedor-info" class="erp-campo__ayuda" aria-live="polite"></p>
-                            </div>
-                        }
-                        <div class="erp-campo">
+                            <p id="ordencompra-proveedor-info" class="erp-campo__ayuda" aria-live="polite"></p>
+                        </div>
+                        <div class="erp-campo oc-alta__fecha">
                             <label for="FechaEmision">Fecha de emisión</label>
                             @* hoy-libre: hoy por defecto, sin el mínimo de hoy (fecha-defaults.js); una orden pedida antes se carga con su fecha. *@
                             <input type="date" data-fecha="hoy-libre" asp-for="FechaEmision" min="@emisionMinima" max="@emisionMaxima" class="input-erp" />
                             <span asp-validation-for="FechaEmision" id="FechaEmision-error" class="erp-campo__error"></span>
                         </div>
-                        <div class="erp-campo">
+                        <div class="erp-campo oc-alta__fecha">
                             <label for="FechaEntregaEstimada">Entrega estimada</label>
                             <input type="date" data-fecha="futura" asp-for="FechaEntregaEstimada" class="input-erp" />
                             <span asp-validation-for="FechaEntregaEstimada" class="erp-campo__error"></span>
-                        </div>
-                        @if (!esEdicion)
-                        {
-                            @* D3: nace en Borrador; con la casilla, Enviada. El campo oculto va después: sin la casilla manda Borrador. *@
-                            <div data-ayuda-ancla="compras-enviada" class="erp-campo erp-campo--ancho">
-                                <label class="erp-opcion">
-                                    <input type="checkbox" id="oc-ya-enviada" name="Estado" value="@EstadoOrdenCompra.Enviada"
-                                           checked="@(Model!.Estado == EstadoOrdenCompra.Enviada)" aria-describedby="oc-ya-enviada-ayuda" />
-                                    Ya se la mandé al proveedor
-                                </label>
-                                <input type="hidden" name="Estado" value="@EstadoOrdenCompra.Borrador" />
-                                <p id="oc-ya-enviada-ayuda" class="erp-campo__ayuda">Si la marcás, la orden queda Enviada. Si no, queda en Borrador para revisarla antes de mandarla.</p>
-                            </div>
-                        }
-                        <div class="erp-campo erp-campo--ancho">
-                            <label for="Observaciones">Observaciones</label>
-                            <textarea asp-for="Observaciones" rows="2" class="input-erp" placeholder="Notas para vos o para el proveedor"></textarea>
-                            <span asp-validation-for="Observaciones" class="erp-campo__error"></span>
                         </div>
                     </div>
                 </section>
@@ -218,6 +218,8 @@
                             <span class="material-symbols-outlined" aria-hidden="true">close</span>
                         </button>
                     </div>
+                    @* Cantidad y precio para agregar van con form="oc-agregar" (el formulario vacío del pie): no son datos de la orden, así que
+                       ni se envían ni los revisa el resumen de errores. *@
                     <div data-ayuda-ancla="compras-agregar" class="oc-alta__agregar">
                         <div class="erp-campo oc-alta__buscar">
                             <label for="inp-buscar-producto">Buscar producto</label>
@@ -233,11 +235,11 @@
                         </div>
                         <div class="erp-campo oc-alta__corto">
                             <label for="inp-cantidad">Cantidad</label>
-                            <input type="number" id="inp-cantidad" min="1" step="1" value="1" inputmode="numeric" class="input-erp" />
+                            <input type="number" id="inp-cantidad" form="oc-agregar" min="1" step="1" value="1" inputmode="numeric" class="input-erp" />
                         </div>
                         <div class="erp-campo oc-alta__corto">
                             <label for="inp-precio">Precio</label>
-                            <input data-rule="monto" type="number" id="inp-precio" step="0.01" placeholder="0,00" class="input-erp" />
+                            <input data-rule="monto" type="number" id="inp-precio" form="oc-agregar" step="0.01" placeholder="0,00" class="input-erp" />
                         </div>
                         <button type="button" id="btn-agregar" data-exige-montos="#inp-precio" class="btn-erp-secondary oc-alta__boton-agregar">
                             <span class="material-symbols-outlined" aria-hidden="true">add</span>
@@ -246,7 +248,7 @@
                     </div>
                     <p class="sr-only" id="ordencompra-resultados-estado" role="status"></p>
                     @* Tabla de datos de la sección, como la de Clientes (erp-listado.css): lo último de la sección, de borde a borde. Las
-                       filas las dibuja ordencompra-form.js; la fila no abre nada, así que el producto va en erp-listado__cliente. *@
+                       filas las dibuja ordencompra-form.js, con la cantidad y el precio de cada línea como campos (S-07): se corrigen ahí. *@
                     <div class="erp-listado__region" role="region" aria-label="Productos agregados a la orden" tabindex="0">
                         <table data-erp-cards class="erp-tabla erp-listado__tabla oc-alta__lista">
                             <caption class="sr-only">Productos de la orden</caption>
@@ -270,6 +272,28 @@
                         </table>
                     </div>
                 </section>
+
+                @* S-07: al pie y plegados, lo que no hace falta en cada orden. Se abren solos si ya tienen algo. *@
+                <div data-ayuda-ancla="compras-descuento" class="oc-alta__pie">
+                    <details class="erp-seccion oc-alta__plegable oc-alta__descuento" open="@(Model!.Descuento > 0)">
+                        <summary>Descuento <span class="erp-seccion__resumen">Opcional</span></summary>
+                        <div class="erp-seccion__cuerpo erp-campo">
+                            <label for="inp-descuento">Descuento en pesos</label>
+                            <input data-rule="monto" type="number" id="inp-descuento" step="0.01" min="0" placeholder="0,00" value="@descuentoInicial" class="input-erp" />
+                            @* P-19: un descuento mayor que el subtotal se avisa acá (ordencompra-form.js). *@
+                            <p id="oc-descuento-aviso" class="erp-campo__error"></p>
+                        </div>
+                    </details>
+                    <details class="erp-seccion oc-alta__plegable" open="@(!string.IsNullOrWhiteSpace(observacionesInicial))">
+                        <summary>Observaciones <span class="erp-seccion__resumen">Opcional</span></summary>
+                        <div class="erp-seccion__cuerpo erp-campo">
+                            @* El título del plegable ya lo dice a la vista; el rótulo es el mismo para el lector de pantalla y el resumen de errores. *@
+                            <label for="Observaciones" class="sr-only">Observaciones</label>
+                            <textarea asp-for="Observaciones" rows="2" class="input-erp" placeholder="Notas para vos o para el proveedor"></textarea>
+                            <span asp-validation-for="Observaciones" class="erp-campo__error"></span>
+                        </div>
+                    </details>
+                </div>
             </div>
 
             <section data-ayuda-ancla="compras-total" class="erp-seccion oc-alta__total" aria-labelledby="oc-alta-total-titulo">
@@ -278,18 +302,10 @@
                 <dl class="erp-datos erp-datos--renglones">
                     <div><dt>Productos</dt><dd id="lbl-productos">Sin productos</dd></div>
                     <div><dt>Subtotal</dt><dd id="lbl-subtotal">$ 0,00</dd></div>
-                    <div><dt>Descuento</dt><dd id="lbl-descuento">- $ 0,00</dd></div>
+                    @* El descuento aparece en el total solo si hay uno (S-07). *@
+                    <div id="oc-total-descuento" hidden="@(!(Model!.Descuento > 0))"><dt>Descuento</dt><dd id="lbl-descuento">- $ 0,00</dd></div>
                     <div><dt>IVA incluido</dt><dd id="lbl-iva">$ 0,00</dd></div>
                 </dl>
-                <details class="oc-alta__descuento" open="@(Model!.Descuento > 0)">
-                    <summary>Descuento</summary>
-                    <div class="erp-campo">
-                        <label for="inp-descuento">Descuento en pesos</label>
-                        <input data-rule="monto" type="number" id="inp-descuento" step="0.01" min="0" placeholder="0,00" value="@descuentoInicial" class="input-erp" />
-                        @* P-19: un descuento mayor que el subtotal se avisa acá (ordencompra-form.js). *@
-                        <p id="oc-descuento-aviso" class="erp-campo__error"></p>
-                    </div>
-                </details>
                 <p class="erp-total">
                     <span class="erp-total__etiqueta">Total</span>
                     <strong class="erp-total__importe" id="lbl-total">$ 0,00</strong>
@@ -302,7 +318,24 @@
         </div>
 
         <div data-ayuda-ancla="compras-guardar" class="erp-barra-accion oc-alta__barra">
-            <p class="oc-alta__barra-texto">@(esEdicion ? "Los cambios se guardan en esta orden." : "Revisá el proveedor y los productos antes de guardar.")</p>
+            @if (!esEdicion)
+            {
+                @* D3: nace en Borrador; con la casilla, Enviada. El campo oculto va después: sin la casilla manda Borrador. S-07: la casilla va
+                   junto a «Guardar orden», porque es la última decisión antes de guardar. *@
+                <div data-ayuda-ancla="compras-enviada" class="oc-alta__enviada">
+                    <label class="erp-opcion">
+                        <input type="checkbox" id="oc-ya-enviada" name="Estado" value="@EstadoOrdenCompra.Enviada"
+                               checked="@(Model!.Estado == EstadoOrdenCompra.Enviada)" aria-describedby="oc-ya-enviada-ayuda" />
+                        Ya se la mandé al proveedor
+                    </label>
+                    <input type="hidden" name="Estado" value="@EstadoOrdenCompra.Borrador" />
+                    <p id="oc-ya-enviada-ayuda" class="oc-alta__barra-texto">Si la marcás, la orden queda Enviada. Si no, queda en Borrador para revisarla antes de mandarla.</p>
+                </div>
+            }
+            else
+            {
+                <p class="oc-alta__barra-texto">Los cambios se guardan en esta orden.</p>
+            }
             <div class="erp-barra-accion__botones">
                 <a href="@salir" class="btn-erp-ghost" data-oc-salir>Cancelar</a>
                 <button type="submit" class="btn-erp-primary">
@@ -312,6 +345,8 @@
             </div>
         </div>
     </form>
+    @* Dueño de la cantidad y el precio para agregar (form="oc-agregar"): nunca se envía. *@
+    <form id="oc-agregar" hidden></form>
 </div>
 
 <partial name="_AyudaOrdenCompra" />
@@ -320,5 +355,6 @@
     <script id="ordencompra-productos-data" type="application/json">@Html.Raw(productosJson)</script>
     <script id="ordencompra-proveedores-data" type="application/json">@Html.Raw(proveedoresJson)</script>
     <script id="ordencompra-detalles-data" type="application/json">@Html.Raw(detallesJson)</script>
+    <script src="~/js/erp-errores.js" asp-append-version="true"></script>
     <script src="~/js/ordencompra-form.js" asp-append-version="true"></script>
 }

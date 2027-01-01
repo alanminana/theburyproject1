@@ -147,6 +147,56 @@ public class OrdenCompraUiContractTests
     }
 
     [Fact]
+    public void LaOrdenSeArmaSinDejarLaPantalla()
+    {
+        var vista = Leer("Views", "OrdenCompra", "Create_tw.cshtml");
+        var js = Leer("wwwroot", "js", "ordencompra-form.js");
+
+        // S-07: la cantidad y el precio de cada línea se corrigen en la tabla, con los controles de siempre (enteros, importe ambiguo).
+        Assert.Contains("id=\"oc-linea-cantidad-${id}\" data-oc-linea=\"cantidad\"", js);
+        Assert.Contains("data-rule=\"monto\" type=\"number\" id=\"oc-linea-precio-${id}\"", js);
+        // P-17: con un importe sin corregir, el subtotal y el total dicen «—» en lugar de un número falso.
+        Assert.Contains("window.montoSinCorregir", js);
+        Assert.Contains("pendiente ? '—'", js);
+        // OC-11: cambiar de proveedor no borra las líneas: las que no son suyas quedan marcadas.
+        Assert.Contains("data-oc-no-asociado", js);
+        Assert.DoesNotContain("filas = []", js);
+        // S-07: asociar en el lugar solo con permiso para editar proveedores (el servidor pone la dirección) y con antiforgery.
+        Assert.Contains("data-oc-asociar-url=\"@(permisos.AsociarProductos ? Url.Action(\"AsociarProducto\", \"OrdenCompra\") : null)\"", vista);
+        Assert.Contains("__RequestVerificationToken: token", js);
+        Assert.Contains("redirect: 'manual'", js);
+        // OC-14: el resumen de errores común también en el navegador.
+        Assert.Contains("data-prevent-double-submit data-erp-errores", vista);
+        Assert.Contains("<script src=\"~/js/erp-errores.js\"", vista);
+        Assert.Contains("form.addEventListener('erp:validar'", js);
+        // Cantidad y precio para agregar no son datos de la orden: no se envían ni entran en el resumen.
+        Assert.Contains("<form id=\"oc-agregar\" hidden></form>", vista);
+        Assert.Contains("id=\"inp-cantidad\" form=\"oc-agregar\"", vista);
+        // B-5: el texto del número no cambia.
+        Assert.Contains("El número se asigna al guardar.", vista);
+    }
+
+    [Theory]
+    [InlineData(false, new string[0], false, false)]
+    [InlineData(false, new[] { "productos.update" }, true, false)]
+    [InlineData(false, new[] { "ordenescompra.create" }, true, false)]
+    [InlineData(true, new[] { "ordenescompra.create" }, false, false)]
+    [InlineData(true, new[] { "ordenescompra.update" }, true, false)]
+    [InlineData(false, new[] { "ordenescompra.update" }, false, false)]
+    [InlineData(false, new[] { "proveedores.update" }, false, true)]
+    public void ElFormularioOfreceCostoYAsociarSegunLosPermisos(bool esEdicion, string[] permisos, bool verCosto, bool asociar)
+    {
+        // A-4 (excepción acotada de D7): el costo lo ve quien puede editar productos o quien arma la orden; asociar pide proveedores.update.
+        var usuario = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+            permisos.Select(p => new System.Security.Claims.Claim("Permission", p)), "test"));
+
+        var resultado = TheBuryProject.ViewModels.OrdenCompraFormularioPermisos.Para(usuario, esEdicion);
+
+        Assert.Equal(verCosto, resultado.VerCosto);
+        Assert.Equal(asociar, resultado.AsociarProductos);
+    }
+
+    [Fact]
     public void ElAltaNaceEnBorradorOEnviadaSegunLaCasilla()
     {
         var vista = Leer("Views", "OrdenCompra", "Create_tw.cshtml");
@@ -157,7 +207,10 @@ public class OrdenCompraUiContractTests
         Assert.True(casilla > 0 && oculto > casilla, "La casilla «Ya se la mandé al proveedor» debe ir antes del oculto con Borrador.");
         Assert.Contains("Ya se la mandé al proveedor", vista);
         Assert.DoesNotContain("asp-items=\"ViewBag.Estados\"", vista);
-        Assert.Contains("Elegí un proveedor", vista);
+        // S-07: el proveedor se elige con el buscador común (solo activos), no con un desplegable con todos.
+        Assert.Contains("<partial name=\"_BuscadorProveedor\" model=\"buscadorProveedor\" />", vista);
+        Assert.Contains("SoloActivos: true", vista);
+        Assert.DoesNotContain("<select asp-for=\"ProveedorId\"", vista);
     }
 
     [Fact]
@@ -236,8 +289,10 @@ public class OrdenCompraUiContractTests
         var vista = Leer("Views", "OrdenCompra", "Create_tw.cshtml");
         var js = Leer("wwwroot", "js", "ordencompra-form.js");
 
-        // P-05: «Cancelar», «Elegir otro proveedor» y la ruta preguntan antes de salir con productos cargados.
-        Assert.Contains("href=\"@elegirOtro\" data-oc-salir>Elegir otro proveedor</a>", vista);
+        // P-05: «Cancelar» y la ruta preguntan antes de salir con productos cargados. OC-11: «Elegir otro proveedor» ya no sale de la
+        // pantalla (muestra el buscador en el lugar y las líneas quedan).
+        Assert.Contains("<button type=\"button\" class=\"erp-enlace oc-alta__otro\" data-oc-elegir-otro", vista);
+        Assert.DoesNotContain("@elegirOtro", vista);
         Assert.Contains("class=\"btn-erp-ghost\" data-oc-salir>Cancelar</a>", vista);
         Assert.Contains("class=\"erp-enlace\" data-oc-salir>Órdenes de compra</a>", vista);
         Assert.Contains("confirmLabel: 'Salir sin guardar', cancelLabel: 'Seguir editando'", js);

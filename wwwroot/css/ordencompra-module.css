@@ -393,9 +393,39 @@
     }
 }
 
-/* P-47: el resumen de errores es el común (Shared/_ErroresFormulario); en la grilla del alta el espacio lo da el gap. */
-.oc-alta > #banner-errores {
+/* P-47: el resumen de errores es el común (Shared/_ErroresFormulario); en la grilla del alta el espacio lo da el gap. El del
+   navegador (erp-errores.js) va al principio del formulario, con el mismo espacio. */
+.oc-alta > #banner-errores,
+.oc-alta__form > [data-erp-resumen-errores] {
     margin-block-end: 0;
+}
+
+/* S-07: proveedor y fechas en una franja; si no entran, el proveedor conserva su ancho y las fechas bajan juntas. */
+.oc-alta__franja > .erp-seccion__titulo + * {
+    margin-top: .625rem;
+}
+
+.oc-alta__campos {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: .75rem 1rem;
+}
+
+.oc-alta__proveedor {
+    display: grid;
+    gap: .25rem;
+    flex: 2 1 16rem;
+    min-width: 0;
+}
+
+.oc-alta__fecha {
+    flex: 1 1 9.5rem;
+    min-width: 0;
+}
+
+.oc-alta__proveedor > #ordencompra-proveedor-info:empty {
+    display: none;
 }
 
 .oc-alta__fijo {
@@ -403,6 +433,19 @@
     flex-wrap: wrap;
     align-items: baseline;
     gap: .25rem 1rem;
+    min-height: var(--erp-control-principal);
+    padding-block: .5rem;
+}
+
+/* «Elegir otro proveedor» es un botón (no sale de la pantalla) con el aspecto del enlace de siempre. */
+.oc-alta__otro {
+    min-height: var(--erp-control);
+    padding: 0;
+    font: inherit;
+    font-weight: 600;
+    background: none;
+    border: 0;
+    cursor: pointer;
 }
 
 .oc-alta__productos {
@@ -527,6 +570,27 @@
     color: var(--pal-warning-200);
 }
 
+/* S-07: con permiso para editar proveedores, cada producto que no es del proveedor lleva su «Agregarlo a sus productos y seguir». */
+.oc-dropdown__aviso-items {
+    display: grid;
+    gap: .5rem;
+    margin-top: .5rem;
+}
+
+.oc-dropdown__aviso-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .375rem .75rem;
+}
+
+.oc-dropdown__aviso-producto {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--pal-warning-200);
+}
+
 .oc-dropdown__aviso-enlace {
     display: inline-flex;
     align-items: center;
@@ -551,7 +615,51 @@
     vertical-align: top;
 }
 
-/* La línea a la que se sumó un producto repetido recibe el foco (P-16): se marca hasta que se vuelve a dibujar la tabla. */
+/* S-07: la cantidad y el precio de cada línea se corrigen en la tabla, alineados a la derecha como los números. */
+.oc-linea__campo {
+    inline-size: 7.5rem;
+    max-inline-size: 100%;
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+}
+
+.oc-alta__lista [data-col="cantidad"] .oc-linea__campo {
+    inline-size: 6rem;
+}
+
+/* OC-11: la línea de un producto que no es del proveedor elegido queda, marcada, con lo que hay que hacer. */
+.oc-alta__lista tbody tr[data-oc-no-asociado] {
+    background: color-mix(in srgb, var(--pal-warning-500) 7%, transparent);
+    box-shadow: inset 3px 0 0 var(--pal-warning-500);
+}
+
+.oc-linea__aviso:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .375rem .75rem;
+    margin-top: .5rem;
+    font-size: var(--erp-fs-apoyo);
+    color: var(--pal-warning-300);
+}
+
+.oc-linea__aviso-texto {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    font-weight: 600;
+}
+
+.oc-linea__aviso-texto .material-symbols-outlined {
+    font-size: 1.125rem;
+}
+
+.oc-linea__aviso-ayuda {
+    flex-basis: 100%;
+    color: var(--pal-warning-200);
+}
+
+/* La línea a la que se sumó un producto repetido recibe el foco (P-16): se marca hasta que el foco sale de ella. */
 .oc-alta__lista tbody tr[data-oc-repetida] {
     background: color-mix(in srgb, var(--pal-accent) 10%, transparent);
 }
@@ -580,33 +688,65 @@
     grid-column: 1 / -1;
 }
 
-/* Tarjeta de cada producto (erp-listado.css): el nombre usa todo el ancho; cantidad y precio debajo, con el subtotal a la
-   derecha, y «Quitar» al pie. */
+/* Tarjeta de cada producto (erp-listado.css): el nombre usa todo el ancho; debajo, cantidad y precio lado a lado, con su rótulo
+   arriba; el subtotal a la derecha y «Quitar» al pie. */
+.oc-alta__lista:where([data-erp-tarjetas]) > tbody > tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .oc-alta__lista:where([data-erp-tarjetas]) > tbody > tr > td[data-col="producto"] {
     grid-column: 1 / -1;
+}
+
+.oc-alta__lista:where([data-erp-tarjetas]) > tbody > tr > td:is([data-col="cantidad"], [data-col="precio"]) {
+    display: grid;
+    gap: .25rem;
+    grid-row: 2;
+    text-align: start !important;
+}
+
+.oc-alta__lista:where([data-erp-tarjetas]) > tbody > tr > td[data-col="cantidad"] {
+    grid-column: 1;
+}
+
+.oc-alta__lista:where([data-erp-tarjetas]) > tbody > tr > td[data-col="precio"] {
+    grid-column: 2;
+}
+
+.oc-alta__lista:where([data-erp-tarjetas]) > tbody > tr > td:is([data-col="cantidad"], [data-col="precio"]) > .erp-listado__solo-tarjeta {
+    display: block;
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-1);
+}
+
+.oc-alta__lista:where([data-erp-tarjetas]) .oc-linea__campo {
+    inline-size: 100%;
+}
+
+.oc-alta__lista:where([data-erp-tarjetas]) > tbody > tr > td[data-col="total"] {
+    grid-column: 1 / -1;
+    grid-row: 3;
+}
+
+/* S-07: al pie y plegados, descuento y observaciones (details.erp-seccion de erp-legible.css). */
+.oc-alta__pie {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    align-items: start;
+    gap: .75rem;
+}
+
+.oc-alta__plegable > .erp-seccion__cuerpo {
+    display: grid;
+    gap: .375rem;
 }
 
 .oc-alta__total .erp-datos {
     margin-top: .75rem;
 }
 
-.oc-alta__descuento {
-    margin-top: .5rem;
-    border-top: 1px solid var(--erp-linea);
-    padding-top: .5rem;
-}
-
-.oc-alta__descuento > summary {
-    display: flex;
-    align-items: center;
-    min-height: var(--erp-control-principal);
-    font-weight: 600;
-    color: var(--erp-primary);
-    cursor: pointer;
-}
-
-.oc-alta__descuento > .erp-campo {
-    margin-block: .25rem .75rem;
+.oc-alta__total .erp-datos > [hidden] {
+    display: none;
 }
 
 .oc-alta__total .erp-total {
@@ -614,6 +754,19 @@
     margin-top: .5rem;
     padding-top: .75rem;
     border-top: 1px solid var(--erp-linea);
+}
+
+/* La casilla «Ya se la mandé al proveedor» va en la barra, junto a «Guardar orden» (S-07). */
+.oc-alta__enviada {
+    display: grid;
+    gap: .125rem;
+    flex: 1 1 18rem;
+    min-width: 0;
+}
+
+.oc-alta__enviada .erp-opcion {
+    min-height: var(--erp-control);
+    font-weight: 600;
 }
 
 .oc-alta__barra-texto {
