@@ -963,6 +963,9 @@ Cada tanda es una PR, con QA a 390 y 1366 de lo que cambia, más los anchos de l
 - **La QA de la tanda** encontró y corrigió, en las piezas compartidas, la página que se corría al seguir un enlace (`#main-content` sin `position: relative`), la tarjeta genérica con zoom en los listados y el foco bajo una barra que aparece junto con él.
 - **Formato de la tabla de Clientes** (2026-12-31, pedido del propietario, misma rama): las 16 tablas del menú con el formato del listado de Clientes. Detalle: historial de STATUS, «Proveedores / Tablas con el formato de Clientes». Para la tanda 6, S-15 («el listado como Inventario») queda en el formato de Clientes, el pedido más nuevo del propietario: esa tanda suma la deuda y las órdenes abiertas sobre este listado.
 - **Las medidas de §8** (clics y pasos) se repiten en las tandas que cambian esos recorridos (3 a 7); la 0 y la 1 no los cambian.
+- **Tanda 2** (2027-01-01, rama `task/ux-proveedores-t2`): hecha con tres ejecutores en paralelo sobre piezas comunes del coordinador (`ObtenerDeudaAsync` y `_LeDebes`, `VueltaAlLugar` y `_VolverAlLugar`, `redirectUrl` en `modal-form-base.js`). Detalle y validación: historial de STATUS, «Proveedores / Rediseño integral — tanda 2».
+- **La tanda técnica** (B-2, B-4, B-5, B-6 y B-10) la hace otra sesión en paralelo, en `task/prov-tecnica`: primero servicios y pruebas, y después de fusionada la tanda 2, lo que cae en sus archivos (la condición de «Eliminar» de la orden, la versión en el cambio de estado y el número al guardar).
+- **Quedan de la tanda 2 para la 3 y la 5:** la vuelta en Anular (comprobante, pago y anticipo) y la columna Proveedor del listado de Cuentas por pagar con nombres largos.
 
 ## 10. Pruebas y QA por tanda
 

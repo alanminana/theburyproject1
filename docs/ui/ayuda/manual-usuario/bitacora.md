@@ -431,3 +431,16 @@ Qué se hizo en la ayuda del ERP, en orden de fecha, con su evidencia. Matriz: [
   ya pasa, la lista lo avisa y se arregla con «Editar».
 - **Recorridos:** sin cambios. Ningún botón, rótulo ni ancla cambió de nombre o de lugar.
 - **Pruebas.** `AyudaRotulosTests` y `AyudaCatalogoTests`.
+
+## 2027-01-01 — Proveedores: «Le debés» en todas las pantallas, la vuelta al lugar y «Eliminar» solo si se puede
+
+- **Qué cambió en las pantallas** (rediseño integral de Proveedores, tanda 2):
+  - «Le debés» con su desglose en la ficha, el listado de Cuentas por pagar («Les debés»), la cuenta corriente, el pago y la antigüedad;
+  - estados «Sin pagar», «Pago parcial», «Pagada» y «Anulada»; «Compras y cargos» y «Pagos y créditos»;
+  - «Eliminar proveedor» solo para un proveedor sin historia; si no, «Desactivar proveedor»;
+  - el alta abre la ficha; «‹ Volver a …» y «Cancelar» llevan al lugar de origen.
+- **Guías:** «Cargar un proveedor», «La cuenta corriente», «Anticipos y notas de crédito», «Registrar un pago», «Anular», «Orígenes de fondos», «Orden de compra» y «Recibir mercadería».
+- **Recorridos:** `proveedores-deuda` («Les debés»), `proveedores-cuenta-corriente`, `proveedores-antiguedad`, `proveedores-eliminar` (con su requisito: un proveedor sin órdenes, cheques ni saldos) y `proveedores-cargar` (se abre su ficha).
+- **Capturas:** los listados de Proveedores y de Órdenes de compra, a 1366 y a 390.
+- **Resultado del runner.** 9 recorridos del módulo, a 1366 y a 390, contra :5394: los 9 llegan al final.
+- **Pruebas.** `AyudaRotulosTests`, `AyudaCatalogoTests` y `AyudaManualHttpTests`.

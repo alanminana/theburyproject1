@@ -231,7 +231,7 @@
                                             <p class="erp-menu__titulo">@p.RazonSocial</p>
                                             @if (eliminaFila)
                                             {
-                                                <form asp-action="Delete" asp-route-id="@p.Id" method="post" data-proveedor-delete-form data-proveedor-name="@p.RazonSocial" data-confirm="Se da de baja a «@p.RazonSocial». No se puede si tiene órdenes de compra, cheques vigentes o saldo en la cuenta corriente." data-confirm-title="Eliminar proveedor" data-confirm-label="Eliminar" data-prevent-double-submit>
+                                                <form asp-action="Delete" asp-route-id="@p.Id" method="post" data-proveedor-delete-form data-proveedor-name="@p.RazonSocial" data-confirm="Se da de baja a «@p.RazonSocial»: deja de aparecer en el listado. No tiene órdenes de compra, cheques ni saldos, así que no se pierde ningún registro." data-confirm-title="Eliminar proveedor" data-confirm-label="Eliminar" data-prevent-double-submit>
                                                     @Html.AntiForgeryToken()
                                                     <input type="hidden" name="returnUrl" value="@vuelta" />
                                                     <button type="submit" class="erp-menu__item erp-menu__item--danger" data-ayuda-ancla="proveedores-eliminar">
