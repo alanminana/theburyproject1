@@ -166,6 +166,15 @@
     white-space: nowrap;
 }
 
+/* Sin cuentas de pago: «Crear una cuenta» y «Ir a Tesorería» en un renglón si entran, la principal primero (también en el orden del foco). */
+.cxp-vacio__acciones {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: safe center;
+    gap: .75rem;
+}
+
 /* La barra del adelanto: el texto se achica antes de que los botones bajen de renglón, así quedan a la derecha como en el pago. */
 .cxp-barra-adelanto > p {
     flex: 1 1 18rem;

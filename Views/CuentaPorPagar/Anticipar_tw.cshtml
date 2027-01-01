@@ -28,16 +28,18 @@
             <p class="erp-vacio__titulo">No hay orígenes de fondos activos.</p>
             @if (configuraTesoreria)
             {
-                <p>Para registrar el adelanto hay que decir de dónde sale el dinero. Creá al menos un origen en Tesorería.</p>
-                <a asp-controller="Tesoreria" asp-action="Index" class="btn-erp-secondary">Ir a Tesorería</a>
+                @* CXP-12: crear la primera cuenta sin salir; «Crear una cuenta» es la acción principal y va primero (sin select que la reciba, el
+                   diálogo recarga la página); «Ir a Tesorería» queda como secundaria. La ventana pide también tesoreria.view. *@
+                <p>Para registrar el adelanto hay que decir de qué cuenta sale el dinero. @(User.TienePermiso("tesoreria", "view") ? "Creá una acá: queda guardada en Tesorería." : "Creá al menos una en Tesorería.")</p>
+                <div class="cxp-vacio__acciones">
+                    <partial name="~/Views/Tesoreria/_NuevoOrigenDialogo.cshtml" model='new NuevoOrigenDialogoVista("OrigenFondosId") { SinCuentas = true }' />
+                    <a asp-controller="Tesoreria" asp-action="Index" class="btn-erp-secondary">Ir a Tesorería</a>
+                </div>
             }
             else
             {
-                <p>Para registrar el adelanto hay que decir de dónde sale el dinero. Pedile a un administrador que cree un origen de fondos en Tesorería.</p>
+                <p>Para registrar el adelanto hay que decir de qué cuenta sale el dinero. Pedile a un administrador que cree una en Tesorería.</p>
             }
-            @* CXP-12: crear la primera cuenta sin salir; «Crear una cuenta» es la acción principal (sin select que la reciba, el diálogo
-               recarga la página) y «Ir a Tesorería» queda como secundaria. *@
-            <partial name="~/Views/Tesoreria/_NuevoOrigenDialogo.cshtml" model='new NuevoOrigenDialogoVista("OrigenFondosId") { SinCuentas = true }' />
         </section>
     }
     else
