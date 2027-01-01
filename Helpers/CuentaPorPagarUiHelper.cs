@@ -17,9 +17,14 @@ namespace TheBuryProject.Helpers
         public static string Fecha(DateTime? fecha) => fecha.HasValue ? fecha.Value.ToString("dd/MM/yyyy", Ar) : "—";
 
         /// <summary>
-        /// El desglose de «Le debés» (S-02): «Facturas sin pagar $ A − a favor tuyo $ B (notas de crédito $ C · anticipos $ D)».
+        /// El desglose de «Le debés» (S-02): «Facturas sin pagar $ A − a favor tuyo $ B (notas de crédito $ C · adelantos $ D)».
         /// Null si no hay nada a favor: entonces «Le debés» es lo que falta pagar de las facturas.
         /// </summary>
+        /// <summary>
+        /// El aviso termina con un solo punto aunque lo último sea un nombre que ya lo trae («… a Abastecedora Demo Norte S.A.»).
+        /// </summary>
+        public static string Frase(string texto) => texto.EndsWith('.') ? texto : texto + ".";
+
         public static string? DesgloseDeuda(DeudaConProveedor deuda)
         {
             if (deuda.AFavorSinUsar == 0m)
@@ -30,7 +35,7 @@ namespace TheBuryProject.Helpers
             if (deuda.NotasCreditoSinUsar != 0m)
                 partes.Add($"notas de crédito {Importe(deuda.NotasCreditoSinUsar)}");
             if (deuda.AnticiposSinUsar != 0m)
-                partes.Add($"anticipos {Importe(deuda.AnticiposSinUsar)}");
+                partes.Add($"adelantos {Importe(deuda.AnticiposSinUsar)}");
             return $"Facturas sin pagar {Importe(deuda.FacturasSinPagar)} \u2212 a favor tuyo {Importe(deuda.AFavorSinUsar)} ({string.Join(" · ", partes)})";
         }
 

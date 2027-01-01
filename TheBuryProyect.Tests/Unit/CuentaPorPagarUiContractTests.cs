@@ -672,6 +672,12 @@ public class CuentaPorPagarUiContractTests
     }
 
     [Theory]
+    [InlineData("Registraste el pago de $ 100,00 a Abastecedora Demo Norte S.A.", "Registraste el pago de $ 100,00 a Abastecedora Demo Norte S.A.")]
+    [InlineData("Usaste el adelanto en facturas de Gómez SRL", "Usaste el adelanto en facturas de Gómez SRL.")]
+    public void ElAvisoTerminaConUnSoloPunto(string texto, string esperado) =>
+        Assert.Equal(esperado, CuentaPorPagarUiHelper.Frase(texto));
+
+    [Theory]
     [InlineData("/CuentaPorPagar/Pagar?proveedorId=4&returnUrl=%2FProveedor", "Volver a Registrar pago")]
     [InlineData("/CuentaPorPagar/Anticipar?proveedorId=4", "Volver a Registrar pago")]
     [InlineData("/CuentaPorPagar/Detalle/9", null)]

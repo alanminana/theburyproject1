@@ -166,6 +166,12 @@
     white-space: nowrap;
 }
 
+/* La barra del adelanto: el texto se achica antes de que los botones bajen de renglón, así quedan a la derecha como en el pago. */
+.cxp-barra-adelanto > p {
+    flex: 1 1 18rem;
+    min-width: 0;
+}
+
 /* Sin proveedor: el buscador (S-04) y «Continuar» en un renglón; en un teléfono, uno debajo del otro. */
 .cxp-elegir-proveedor {
     display: flex;

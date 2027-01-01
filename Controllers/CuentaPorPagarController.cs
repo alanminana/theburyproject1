@@ -214,7 +214,7 @@ namespace TheBuryProject.Controllers
             TempData["Success"] = resultado.YaRegistrado
                 ? "Ese pago ya estaba registrado; no se duplicó."
                 : await PagoAsync(resultado.Id) is { } pago
-                    ? $"Registraste el pago de {CuentaPorPagarUiHelper.Moneda(pago.Monto)} a {pago.ProveedorNombre}."
+                    ? CuentaPorPagarUiHelper.Frase($"Registraste el pago de {CuentaPorPagarUiHelper.Moneda(pago.Monto)} a {pago.ProveedorNombre}")
                     : "Registraste el pago.";
             return IrConLaVuelta(nameof(Pago), resultado.Id, returnUrl);
         }
@@ -271,10 +271,10 @@ namespace TheBuryProject.Controllers
             }
 
             TempData["Success"] = resultado.YaRegistrado
-                ? "Ese anticipo ya estaba registrado; no se duplicó."
+                ? "Ese adelanto ya estaba registrado; no se duplicó."
                 : await AnticipoAsync(resultado.Id) is { } anticipo
-                    ? $"Registraste el anticipo de {CuentaPorPagarUiHelper.Moneda(anticipo.Monto)} a {anticipo.ProveedorNombre}."
-                    : "Registraste el anticipo.";
+                    ? CuentaPorPagarUiHelper.Frase($"Registraste el adelanto de {CuentaPorPagarUiHelper.Moneda(anticipo.Monto)} a {anticipo.ProveedorNombre}")
+                    : "Registraste el adelanto.";
             return IrConLaVuelta(nameof(Anticipo), resultado.Id, returnUrl);
         }
 
@@ -325,10 +325,10 @@ namespace TheBuryProject.Controllers
             }
 
             TempData["Success"] = resultado.YaRegistrado
-                ? "Esa aplicación ya estaba registrada; no se duplicó."
+                ? "Ese uso ya estaba registrado; no se duplicó."
                 : await AnticipoAsync(id) is { } aplicado
-                    ? $"Aplicaste el anticipo de {CuentaPorPagarUiHelper.Moneda(aplicado.Monto)} a facturas de {aplicado.ProveedorNombre}."
-                    : "Aplicaste el anticipo a las facturas.";
+                    ? CuentaPorPagarUiHelper.Frase($"Usaste el adelanto de {CuentaPorPagarUiHelper.Moneda(aplicado.Monto)} en facturas de {aplicado.ProveedorNombre}")
+                    : "Usaste el adelanto en las facturas.";
             // S-10(b): se vuelve adonde se estaba (desde el pago, al pago con los saldos nuevos); sin vuelta, al anticipo.
             return this.VolverO(returnUrl, RedirectToAction(nameof(Anticipo), new { id }));
         }
@@ -387,10 +387,10 @@ namespace TheBuryProject.Controllers
             }
 
             TempData["Success"] = resultado.YaRegistrado
-                ? "Esa aplicación ya estaba registrada; no se duplicó."
+                ? "Ese uso ya estaba registrado; no se duplicó."
                 : await ComprobanteAsync(id) is { } nota
-                    ? $"Aplicaste {CuentaPorPagarUiHelper.NombreComprobante(nota)}."
-                    : "Aplicaste la nota de crédito.";
+                    ? CuentaPorPagarUiHelper.Frase($"Usaste {CuentaPorPagarUiHelper.NombreComprobante(nota)}")
+                    : "Usaste la nota de crédito.";
             // S-10(b): se vuelve adonde se estaba (desde el pago, al pago con los saldos nuevos); sin vuelta, a la nota de crédito.
             return this.VolverO(returnUrl, RedirectToAction(nameof(Detalle), new { id }));
         }

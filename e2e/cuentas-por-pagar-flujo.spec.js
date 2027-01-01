@@ -218,7 +218,7 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
         await page.getByRole('button', { name: /Completar con el saldo disponible de A-E2E/ }).click();
         await expect(importeNc).toHaveValue('100.00');
         await page.getByRole('button', { name: /^Usar/ }).click();
-        await expect(page.getByText(/^Aplicaste la nota de crédito /)).toBeVisible();
+        await expect(page.getByText(/^Usaste la nota de crédito /)).toBeVisible();
         await expect(page.getByText('Aplicada', { exact: true }).first()).toBeVisible();
         // Sin saldo para aplicar, la URL directa explica el estado y no ofrece el formulario.
         await page.goto(`/CuentaPorPagar/ImputarNotaCredito/${ncId}`, { waitUntil: 'domcontentloaded' });
@@ -336,7 +336,7 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
         await page.locator('#Monto').fill('600');
         await page.getByRole('button', { name: 'Registrar adelanto' }).click();
         await expect(page).toHaveURL(/\/CuentaPorPagar\/Anticipo\/\d+/);
-        await expect(page.getByText(/^Registraste el anticipo de /)).toBeVisible();
+        await expect(page.getByText(/^Registraste el adelanto de /)).toBeVisible();
         const anticipoUrl = page.url();
 
         // Se reparte entre las dos facturas (la pantalla ya trae la sugerencia: 300 y 300); aplicar mas que el saldo a favor se rechaza.
@@ -351,7 +351,7 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
         await page.getByRole('button', { name: `Completar con el saldo disponible de A-ANT2-${sufijo}` }).click();
         await expect(importes.nth(1)).toHaveValue('300.00');
         await page.getByRole('button', { name: /^Usar/ }).click();
-        await expect(page.getByText(/^Aplicaste el anticipo de /)).toBeVisible();
+        await expect(page.getByText(/^Usaste el adelanto de /)).toBeVisible();
 
         await page.goto(`/CuentaPorPagar/Detalle/${f1}`, { waitUntil: 'domcontentloaded' });
         await expect(page.getByText('Pagada', { exact: true }).first()).toBeVisible();

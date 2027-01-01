@@ -90,7 +90,7 @@ public partial class CuentaPorPagarHttpTests
         // De vuelta en el pago: ya no hay nada a favor ni desglose, y la factura tiene el saldo nuevo (700). «Le debés» sigue en 700:
         // lo que estaba a favor ya estaba restado.
         var despues = await HtmlAsync(operador, pagar);
-        Assert.Contains($"Aplicaste la nota de crédito T3V-{prov}-NC", despues);
+        Assert.Contains($"Usaste la nota de crédito T3V-{prov}-NC", despues);
         Assert.Equal(("Le debés", Moneda(700m)), LeDebesDe(despues, "pago después"));
         Assert.DoesNotContain("data-le-debes-desglose", despues);
         Assert.DoesNotContain("data-cxp-a-favor", despues);

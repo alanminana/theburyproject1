@@ -417,7 +417,7 @@ function resumenIndex(importe) {
         .replace('@etiqueta', 'Les debés')
         .replace('@CuentaPorPagarUiHelper.Moneda(Math.Abs(d.LeDebes))', importe)
         // Las ramas de Razor del desglose: queda el desglose, el renglón más largo.
-        .replace(/@if \(desglose[\s\S]*$/, `<dd class="erp-total__otra">Facturas sin pagar ${importe} − a favor tuyo ${importe} (notas de crédito ${importe} · anticipos ${importe})</dd>\n</div>`);
+        .replace(/@if \(desglose[\s\S]*$/, `<dd class="erp-total__otra">Facturas sin pagar ${importe} − a favor tuyo ${importe} (notas de crédito ${importe} · adelantos ${importe})</dd>\n</div>`);
     return (/<dl class="erp-datos[\s\S]*?<\/dl>/.exec(vista('Index_tw'))?.[0] ?? '')
         .replace(/<partial name="_LeDebes"[^>]*\/>/, leDebes)
         .replace(/^\s*@if \(Model\.Deuda is \{ \} deuda\)\s*$/m, '')
