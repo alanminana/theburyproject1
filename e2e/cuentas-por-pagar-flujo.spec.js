@@ -206,7 +206,7 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
             tipo: 'NotaCredito', numero: `NC-E2E-${sufijo}`, emision: '2020-03-01', vencimiento: '',
             neto: '100.00', iva: '0', total: '100.00',
         });
-        await page.getByRole('link', { name: /Aplicar a facturas/ }).click();
+        await page.getByRole('link', { name: /Aplicar a facturas|Usar en facturas/ }).click();
         await expect(page).toHaveURL(new RegExp(`/CuentaPorPagar/ImputarNotaCredito/${ncId}`));
         const importeNc = page.getByLabel(/Importe a aplicar a la factura/);
         // Sobreimputar a mano (810 contra una nota de 100): el servidor lo rechaza.
@@ -340,7 +340,7 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
         const anticipoUrl = page.url();
 
         // Se reparte entre las dos facturas (la pantalla ya trae la sugerencia: 300 y 300); aplicar mas que el saldo a favor se rechaza.
-        await page.getByRole('link', { name: /Aplicar a facturas/ }).click();
+        await page.getByRole('link', { name: /Usar en facturas/ }).click();
         const importes = page.locator('input[name$=".Monto"]');
         await importes.nth(0).fill('300');
         await importes.nth(1).fill('400');

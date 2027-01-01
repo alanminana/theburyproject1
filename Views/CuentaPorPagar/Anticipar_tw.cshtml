@@ -28,12 +28,12 @@
             <p class="erp-vacio__titulo">No hay orígenes de fondos activos.</p>
             @if (configuraTesoreria)
             {
-                <p>Para registrar el anticipo hay que decir de dónde sale el dinero. Creá al menos un origen en Tesorería.</p>
+                <p>Para registrar el adelanto hay que decir de dónde sale el dinero. Creá al menos un origen en Tesorería.</p>
                 <a asp-controller="Tesoreria" asp-action="Index" class="btn-erp-secondary">Ir a Tesorería</a>
             }
             else
             {
-                <p>Para registrar el anticipo hay que decir de dónde sale el dinero. Pedile a un administrador que cree un origen de fondos en Tesorería.</p>
+                <p>Para registrar el adelanto hay que decir de dónde sale el dinero. Pedile a un administrador que cree un origen de fondos en Tesorería.</p>
             }
             @* CXP-12: crear la primera cuenta sin salir; «Crear una cuenta» es la acción principal (sin select que la reciba, el diálogo
                recarga la página) y «Ir a Tesorería» queda como secundaria. *@
@@ -51,7 +51,7 @@
             </div>
         }
         @* B-1: sin restaurar lo escrito al volver con «Atrás» (ver Pagar_tw.cshtml). *@
-        <form asp-action="Anticipar" method="post" autocomplete="off" data-prevent-double-submit data-erp-errores aria-label="Registro de anticipo a proveedor" class="grid gap-4" data-cxp-adelanto>
+        <form asp-action="Anticipar" method="post" autocomplete="off" data-prevent-double-submit data-erp-errores aria-label="Registro de adelanto a proveedor" class="grid gap-4" data-cxp-adelanto>
             <input type="hidden" name="ProveedorId" value="@Model.Proveedor.Id" />
             <input type="hidden" name="ClaveIdempotencia" value="@d.ClaveIdempotencia" />
             @if (vuelta is not null)
@@ -63,7 +63,7 @@
                 <section class="erp-seccion min-w-0" data-ayuda-ancla="proveedores-anticipo-cuanto" aria-labelledby="cxp-ant-cuanto">
                     <h2 id="cxp-ant-cuanto" class="erp-seccion__titulo">Cuánto le adelantás</h2>
                     <div class="erp-campo max-w-md">
-                        <label for="Monto">Monto del anticipo</label>
+                        <label for="Monto">Importe del adelanto</label>
                         <input id="Monto" name="Monto" type="number" step="0.01" min="0.01" inputmode="decimal" required class="input-erp"
                                autocomplete="off" data-rule="monto" data-monto-max="@CuentaPorPagarImportesUi.Maximo" data-cxp-adelanto-monto
                                value="@(d.Monto == 0 ? "" : d.Monto.ToString(inv))" />

@@ -624,13 +624,13 @@ test('el adelanto: el botón repite el monto escrito', async ({ page }) => {
     const boton = botonDe('Anticipar_tw');
     expect(boton).toContain('<span data-cxp-submit-importe=" de "></span>');
     const { envios, errores } = await montar(page, `<form id="f" data-cxp-adelanto>
-<label for="Monto">Monto del anticipo</label><input id="Monto" name="Monto" type="number" step="0.01" min="0.01" data-cxp-adelanto-monto>
+<label for="Monto">Importe del adelanto</label><input id="Monto" name="Monto" type="number" step="0.01" min="0.01" data-cxp-adelanto-monto>
 ${boton}</form>`);
     const go = page.locator('#go');
     expect(await textoDe(go)).toBe('Registrar adelanto');
-    await page.getByLabel('Monto del anticipo').fill('600');
+    await page.getByLabel('Importe del adelanto').fill('600');
     expect(await textoDe(go)).toBe('Registrar adelanto de $ 600,00');
-    await page.getByLabel('Monto del anticipo').fill('0');
+    await page.getByLabel('Importe del adelanto').fill('0');
     expect(await textoDe(go)).toBe('Registrar adelanto');
     await asentar(page);
     expect(envios).toEqual([]);
@@ -642,7 +642,7 @@ test.describe('el adelanto con la regla de montos', () => {
 
     test('con un monto ambiguo («18.150») el botón no dice un importe falso', async ({ page }) => {
         const { errores } = await montar(page, `<form id="f" data-cxp-adelanto>
-<label for="Monto">Monto del anticipo</label><input id="Monto" name="Monto" type="number" step="0.01" data-rule="monto" data-cxp-adelanto-monto>
+<label for="Monto">Importe del adelanto</label><input id="Monto" name="Monto" type="number" step="0.01" data-rule="monto" data-cxp-adelanto-monto>
 ${botonDe('Anticipar_tw')}</form>`, ['shared-ui.js', 'input-rules.js', 'cuenta-por-pagar-imputacion.js']);
         const go = page.locator('#go');
         await page.locator('#Monto').click();

@@ -68,6 +68,11 @@ namespace TheBuryProject.Helpers.Ayuda
         private const string VistaEstadoCuenta = "Views/CuentaPorPagar/EstadoCuenta_tw.cshtml";
         private const string VistaAnular = "Views/CuentaPorPagar/_CxpAnular.cshtml";
         private const string VistaImputacion = "Views/CuentaPorPagar/_CxpImputacion.cshtml";
+        // Tanda 3: «Registrar pago» en sus dos modos (Pagar_tw y Anticipar_tw) comparte el encabezado y «Cómo pagás»; usar una nota de
+        // crédito o un adelanto es una sola vista.
+        private const string VistaPagoEncabezado = "Views/CuentaPorPagar/_PagoEncabezado.cshtml";
+        private const string VistaPagoComoPagas = "Views/CuentaPorPagar/_PagoComoPagas.cshtml";
+        private const string VistaUsarSaldo = "Views/CuentaPorPagar/_UsarSaldoAFavor.cshtml";
         private const string VistaTesoreria = "Views/Tesoreria/Index_tw.cshtml";
         private const string VistaOrigen = "Views/Tesoreria/Form_tw.cshtml";
 
@@ -182,7 +187,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 PermisosTarea: [ComprasRecibir],
                 Requisito: new("una orden de compra Confirmada o En tránsito", "compras-avanzar-estado")),
             new("proveedores-registrar-pago", "Registrar un pago a un proveedor", Introduccion, CuentasIndex, [CuentasVer],
-                [VistaCuentas, VistaCuentasResultados, "Views/CuentaPorPagar/Pagar_tw.cshtml"],
+                [VistaCuentas, VistaCuentasResultados, "Views/CuentaPorPagar/Pagar_tw.cshtml", VistaPagoEncabezado, VistaPagoComoPagas],
                 [
                     new(Ancla("proveedores-cuentas-buscar"), "Buscá la factura",
                         "Si son muchas, buscala por su número. «Más filtros» te deja elegir el proveedor.", AccionPaso.Completar),
@@ -194,7 +199,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("proveedores-pago-medio"), "Medio",
                         "Elegí cómo le pagás: «Efectivo», «Transferencia», «Cheque» u «Otro».", AccionPaso.Completar, Pantalla: CuentasPagarPantalla),
                     new(Ancla("proveedores-pago-origen"), "Origen de los fondos",
-                        "Elegí la cuenta o caja de Tesorería de la que sale la plata. No descuenta nada de la caja de ventas.",
+                        "Elegí la cuenta o caja de Tesorería de la que sale la plata. Si hay una sola, ya viene elegida; si falta la tuya, tocá «Crear otra cuenta». No descuenta nada de la caja de ventas.",
                         AccionPaso.Completar, Pantalla: CuentasPagarPantalla),
                     new(Ancla("proveedores-pago-fecha"), "Fecha y referencia",
                         "Revisá la «Fecha del pago». En «Referencia (opcional)» podés anotar el número de transferencia, de recibo o de cheque.",
@@ -371,56 +376,60 @@ namespace TheBuryProject.Helpers.Ayuda
                 ],
                 PermisosTarea: [CuentasVer, CuentasComprobantes],
                 Requisito: new("al menos un proveedor", "proveedores-cargar")),
-            new("proveedores-registrar-anticipo", "Registrar un anticipo a un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
-                [VistaProveedores, VistaProveedoresFilas, VistaProveedorContexto, "Views/CuentaPorPagar/Anticipar_tw.cshtml"],
+            new("proveedores-registrar-anticipo", "Adelantarle dinero a un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
+                [VistaProveedores, VistaProveedoresFilas, VistaProveedorContexto, "Views/CuentaPorPagar/Anticipar_tw.cshtml", VistaPagoEncabezado,
+                 VistaPagoComoPagas],
                 [
                     BuscarProveedor,
                     VerProveedor,
                     MasDelProveedor,
-                    new("#proveedor-contexto-mas", "Registrar anticipo", "Tocá «Registrar anticipo».", AccionPaso.Tocar, Pantalla: ProveedorDetails),
+                    new("#proveedor-contexto-mas", "Adelantar dinero", "Tocá «Adelantar dinero».", AccionPaso.Tocar, Pantalla: ProveedorDetails),
                     new(Ancla("proveedores-anticipo-cuanto"), "Cuánto le adelantás",
-                        "Escribí el «Monto del anticipo» y revisá la fecha.", AccionPaso.Completar, Pantalla: CuentasAnticipar),
+                        "Escribí el «Importe del adelanto».", AccionPaso.Completar, Pantalla: CuentasAnticipar),
                     new(Ancla("proveedores-anticipo-como"), "Cómo pagás",
-                        "Elegí el medio y el origen de fondos de Tesorería del que sale el dinero.", AccionPaso.Completar, Pantalla: CuentasAnticipar),
+                        "Elegí el medio, el origen de fondos de Tesorería del que sale el dinero y revisá la «Fecha del adelanto».", AccionPaso.Completar,
+                        Pantalla: CuentasAnticipar),
                     new(Ancla("proveedores-anticipo-registrar"), "Registrar",
-                        "Tocá «Registrar anticipo». Queda como saldo a favor, para aplicarlo después a sus facturas. El recorrido termina acá: registrás vos.",
+                        "Tocá «Registrar adelanto». Queda como saldo a favor, para usarlo después en sus facturas. El recorrido termina acá: registrás vos.",
                         Pantalla: CuentasAnticipar)
                 ],
                 PermisosTarea: [CuentasVer, CuentasPagar],
                 Requisito: new("un proveedor y un origen de fondos en Tesorería", "proveedores-cargar")),
-            new("proveedores-aplicar-anticipo", "Aplicar un anticipo a facturas", Introduccion, ProveedorIndex, [ProveedoresVer],
+            new("proveedores-aplicar-anticipo", "Usar un adelanto en facturas", Introduccion, ProveedorIndex, [ProveedoresVer],
                 [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaEstadoCuenta, "Views/CuentaPorPagar/Anticipo_tw.cshtml",
-                 "Views/CuentaPorPagar/AplicarAnticipo_tw.cshtml", VistaImputacion],
+                 "Views/CuentaPorPagar/AplicarAnticipo_tw.cshtml", VistaUsarSaldo, VistaImputacion],
                 [
                     BuscarProveedor,
                     VerProveedor,
                     VerCuentaCorriente,
                     new(Ancla("proveedores-ec-anticipo"), "El anticipo", "En «Anticipos», tocá el anticipo que vas a aplicar.", AccionPaso.Tocar,
                         Pantalla: CuentasEstadoCuenta),
-                    new(Ancla("proveedores-anticipo-aplicar"), "Aplicar a facturas",
-                        "Tocá «Aplicar a facturas». Aparece si al anticipo le queda saldo.", AccionPaso.Tocar, Pantalla: CuentasAnticipo),
-                    new(Ancla("proveedores-imputar-facturas"), "A qué facturas",
-                        "Escribí cuánto le aplicás a cada factura. «Completar» pone el saldo de la factura sin pasar lo que queda del anticipo.",
+                    new(Ancla("proveedores-anticipo-aplicar"), "Usar en facturas",
+                        "Tocá «Usar en facturas». Aparece si al adelanto le queda saldo.", AccionPaso.Tocar, Pantalla: CuentasAnticipo),
+                    new(Ancla("proveedores-imputar-facturas"), "En qué facturas",
+                        "Ya viene repartido de la factura más vieja a la más nueva. Cambialo si querés: «Completar» pone el saldo de la factura sin pasar lo que queda.",
                         AccionPaso.Completar, Pantalla: CuentasAplicarAnticipo),
-                    new(Ancla("proveedores-aplicar-confirmar"), "Aplicar",
-                        "«Aplicás» suma lo que elegiste. Tocá «Aplicar anticipo». El recorrido termina acá: aplicás vos.",
+                    new(Ancla("proveedores-usar-confirmar"), "Usar",
+                        "«Usás» suma lo que elegiste. Tocá «Usar», que dice el importe. El recorrido termina acá: lo usás vos.",
                         Pantalla: CuentasAplicarAnticipo)
                 ],
                 PermisosTarea: [CuentasVer, CuentasPagar],
                 Requisito: new("un anticipo con saldo sin aplicar y una factura del mismo proveedor con saldo", "proveedores-registrar-anticipo")),
-            new("proveedores-aplicar-nota-credito", "Aplicar una nota de crédito a facturas", Introduccion, CuentasIndex, [CuentasVer],
-                [VistaCuentas, VistaCuentasResultados, "Views/CuentaPorPagar/Detalle_tw.cshtml", "Views/CuentaPorPagar/ImputarNotaCredito_tw.cshtml", VistaImputacion],
+            new("proveedores-aplicar-nota-credito", "Usar una nota de crédito en facturas", Introduccion, CuentasIndex, [CuentasVer],
+                [VistaCuentas, VistaCuentasResultados, "Views/CuentaPorPagar/Detalle_tw.cshtml", "Views/CuentaPorPagar/ImputarNotaCredito_tw.cshtml",
+                 VistaUsarSaldo, VistaImputacion],
                 [
                     new(Ancla("proveedores-cuentas-buscar"), "Buscá la nota de crédito",
                         "Si son muchos comprobantes, buscala por su número.", AccionPaso.Completar),
                     new(Ancla("proveedores-cuentas-nc"), "Abrí la nota de crédito", "Tocá el número de la nota de crédito.", AccionPaso.Tocar),
                     new(Ancla("proveedores-nc-aplicar"), "Aplicar a facturas",
                         "Tocá «Aplicar a facturas». Aparece si a la nota de crédito le queda saldo.", AccionPaso.Tocar, Pantalla: CuentasDetalle),
-                    new(Ancla("proveedores-imputar-facturas"), "A qué facturas",
-                        "Escribí cuánto le aplicás a cada factura del mismo proveedor. «Completar» pone lo que se puede.", AccionPaso.Completar,
-                        Pantalla: CuentasImputarNotaCredito),
-                    new(Ancla("proveedores-nc-confirmar"), "Aplicar",
-                        "Tocá «Aplicar nota de crédito». El recorrido termina acá: aplicás vos.", Pantalla: CuentasImputarNotaCredito)
+                    new(Ancla("proveedores-imputar-facturas"), "En qué facturas",
+                        "Ya viene repartida de la factura más vieja a la más nueva del mismo proveedor. Cambiala si querés: «Completar» pone lo que se puede.",
+                        AccionPaso.Completar, Pantalla: CuentasImputarNotaCredito),
+                    new(Ancla("proveedores-usar-confirmar"), "Usar",
+                        "«Usás» suma lo que elegiste. Tocá «Usar», que dice el importe. El recorrido termina acá: la usás vos.",
+                        Pantalla: CuentasImputarNotaCredito)
                 ],
                 PermisosTarea: [CuentasPagar],
                 Requisito: new("una nota de crédito de proveedor con saldo y una factura del mismo proveedor", "proveedores-registrar-comprobante")),
@@ -647,8 +656,8 @@ namespace TheBuryProject.Helpers.Ayuda
                 [],
                 ["Views/CuentaPorPagar/Pagar_tw.cshtml", "Views/CuentaPorPagar/_CxpImputacion.cshtml", "wwwroot/js/cuenta-por-pagar-imputacion.js",
                  "Controllers/CuentaPorPagarController.cs (Pagar)", "Services/CuentaPorPagarService.cs (RegistrarPagoAsync)"]),
-            new("proveedores-anticipos-notas-credito", Clave, "Anticipos y notas de crédito del proveedor",
-                "Adelantarle plata a un proveedor, cargar una nota de crédito y aplicarlas a sus facturas.",
+            new("proveedores-anticipos-notas-credito", Clave, "Adelantos y notas de crédito del proveedor",
+                "Adelantarle dinero a un proveedor, cargar una nota de crédito y usarlas en sus facturas.",
                 ["anticipo", "adelanto", "adelantar", "seña", "nota de credito", "saldo a favor", "aplicar", "imputar", "descuento", "devolucion"],
                 [CuentasPagar],
                 [CuentasAnticipar, CuentasAnticipo, CuentasAplicarAnticipo, CuentasImputarNotaCredito, CuentasEstadoCuenta],

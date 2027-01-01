@@ -5,7 +5,7 @@ una tarea, y se tacha cuando tiene **guía escrita**, **recorrido** «Mostrame c
 paso a 1366 y a 390) y **probada sin datos** (en un ERP recién instalado llega al final o avisa qué falta y ofrece cómo crearlo). Lo que
 quede en «Pendiente» también la deja abierta, salvo los problemas de uso informados aparte en [`usabilidad.md`](usabilidad.md).
 
-**Avance:** 270 de 304 tareas tachadas.
+**Avance:** 266 de 304 tareas tachadas.
 
 ## Para empezar (inicio)
 - [x] Moverse con el menú lateral y las pestañas de cada módulo (plegar el menú; botón de menú en el teléfono) — `menu-y-encabezado`
@@ -207,10 +207,18 @@ quede en «Pendiente» también la deja abierta, salvo los problemas de uso info
 
 ### Cuentas por pagar y Tesorería
 - [x] Registrar un comprobante del proveedor: ficha › «Más» › «Nuevo comprobante» → Factura / Nota de débito / Nota de crédito, «Neto», «IVA» → «Registrar comprobante» — `proveedores-registrar-comprobante`
-- [x] Pagarle a un proveedor: «Pagar» (fila) → importe, medio, «Origen de los fondos» → «Registrar pago» — `proveedores-registrar-pago`
-- [x] Registrar un anticipo: ficha › «Más» › «Registrar anticipo» → monto, medio y origen → «Registrar anticipo» — `proveedores-registrar-anticipo`
-- [x] Aplicar un anticipo a facturas: cuenta corriente › el anticipo → «Aplicar a facturas» → «Aplicar anticipo» — `proveedores-aplicar-anticipo`
-- [x] Aplicar una nota de crédito a facturas: el número de la nota → «Aplicar a facturas» → «Aplicar nota de crédito» — `proveedores-aplicar-nota-credito`
+- [ ] Pagarle a un proveedor: «Pagar» (fila) → lo a favor con «Usar en facturas», importe, medio, «Origen de los fondos» (o «Crear otra cuenta») → «Registrar pago de $ …» — `proveedores-registrar-pago`
+    - Falta probada con datos: Parcial — pantalla rediseñada en la tanda 3 (2027-01-01); recorrido por repetir
+    - Falta probada sin datos: Parcial
+- [ ] Adelantarle dinero: ficha › «Más» › «Adelantar dinero» (o la pestaña de «Registrar pago») → importe, medio y origen → «Registrar adelanto de $ …» — `proveedores-registrar-anticipo`
+    - Falta probada con datos: Parcial — pantalla rediseñada en la tanda 3 (2027-01-01); recorrido por repetir
+    - Falta probada sin datos: Parcial
+- [ ] Usar un adelanto en facturas: cuenta corriente › el adelanto → «Usar en facturas» (o desde «Tenés … a favor» del pago) → «Usar $ …» — `proveedores-aplicar-anticipo`
+    - Falta probada con datos: Parcial — pantalla rediseñada en la tanda 3 (2027-01-01); recorrido por repetir
+    - Falta probada sin datos: Parcial
+- [ ] Usar una nota de crédito en facturas: el número de la nota → «Aplicar a facturas» (o desde «Tenés … a favor» del pago) → «Usar $ …» — `proveedores-aplicar-nota-credito`
+    - Falta probada con datos: Parcial — pantalla rediseñada en la tanda 3 (2027-01-01); recorrido por repetir
+    - Falta probada sin datos: Parcial
 - [x] Anular un comprobante: el número → «Anular comprobante» → «Motivo de la anulación» → «Confirmar anulación» — `proveedores-anular-comprobante`
 - [x] Anular un pago: cuenta corriente › el pago → «Anular pago» → motivo → «Confirmar anulación» — `proveedores-anular-pago`
 - [x] Anular un anticipo: cuenta corriente › el anticipo → «Anular anticipo» → motivo → «Confirmar anulación» — `proveedores-anular-anticipo`
