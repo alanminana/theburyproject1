@@ -32,6 +32,8 @@ const sinRazor = (html, accion) => html
     .replace(/<form asp-action="[^"]*"/, `<form action="${accion}"`)
     .replace(/\sasp-[\w-]+="(?:@\([^)]*\)|[^"])*"/g, '')
     .replace(/@\(\(int\)[\w.]+\)/g, '1')
+    // Una expresión entre paréntesis (p. ej. la versión de la orden, B-2), con un nivel de paréntesis adentro.
+    .replace(/@\((?:[^()]|\([^()]*\))*\)/g, '1')
     .replace(/@[\w.]+(\([^()"<>]*\))?/g, '1');
 
 /** Los data-* que la vista arma con OrdenCompraUiHelper/OrdenCompraAccionesUi, con lo que el servidor genera para OC-1. */
@@ -171,8 +173,9 @@ test('cambio de estado: un solo POST, botón bloqueado y sin segunda confirmaci�
     await insistir(page, () => page.evaluate(() => /** @type {HTMLFormElement} */ (document.getElementById('form-cambiar-estado')).requestSubmit()));
     await expect(dialogo(page)).toBeHidden();
     expect(envios).toHaveLength(1);
-    // S-11: el formulario también lleva la vuelta (returnUrl, la dirección de la ficha; acá el harness cambia el Razor por «1»).
-    expect(envios[0]).toMatchObject({ metodo: 'POST', datos: 'id=1&nuevoEstado=1&returnUrl=1' });
+    // S-11: el formulario también lleva la vuelta (returnUrl, la dirección de la ficha) y, desde B-2, la versión de la orden
+    // (rowVersion); acá el harness cambia el Razor por «1».
+    expect(envios[0]).toMatchObject({ metodo: 'POST', datos: 'id=1&nuevoEstado=1&returnUrl=1&rowVersion=1' });
     expect(errores).toEqual([]);
 
     await volverDelHistorial(page);
@@ -209,8 +212,9 @@ test('acción principal del listado (data-confirm-message): un solo POST', async
     await expect(boton).toBeDisabled();
     await insistir(page, () => page.evaluate(() => /** @type {HTMLFormElement} */ (document.querySelector('form')).requestSubmit()));
     expect(envios).toHaveLength(1);
-    // S-11: la fila también manda la vuelta (returnUrl, la dirección del listado; acá el harness cambia el Razor por «1»).
-    expect(envios[0].datos).toBe('id=1&nuevoEstado=1&desdeIndex=true&returnUrl=1');
+    // S-11: la fila también manda la vuelta (returnUrl, la dirección del listado) y, desde B-2, la versión de la orden
+    // (rowVersion); acá el harness cambia el Razor por «1».
+    expect(envios[0].datos).toBe('id=1&nuevoEstado=1&desdeIndex=true&returnUrl=1&rowVersion=1');
     expect(errores).toEqual([]);
 });
 

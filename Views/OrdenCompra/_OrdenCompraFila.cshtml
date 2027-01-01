@@ -84,6 +84,7 @@
                     <input type="hidden" name="nuevoEstado" value="@((int)destino)" />
                     <input type="hidden" name="desdeIndex" value="true" />
                     <input type="hidden" name="returnUrl" value="@aqui" />
+                    <input type="hidden" name="rowVersion" value="@(Model.RowVersion != null ? Convert.ToBase64String(Model.RowVersion) : "")" />
                     <button type="submit" class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="compras-avanzar" aria-label="@texto: orden @Model.Numero">@texto</button>
                 </form>
                 break;
@@ -123,6 +124,7 @@
                     <input type="hidden" name="nuevoEstado" value="@((int)EstadoOrdenCompra.EnTransito)" />
                     <input type="hidden" name="desdeIndex" value="true" />
                     <input type="hidden" name="returnUrl" value="@aqui" />
+                    <input type="hidden" name="rowVersion" value="@(Model.RowVersion != null ? Convert.ToBase64String(Model.RowVersion) : "")" />
                     <button type="submit" class="erp-menu__item">
                         <span class="material-symbols-outlined" aria-hidden="true">local_shipping</span>
                         @texto
@@ -151,6 +153,7 @@
                         <input type="hidden" name="nuevoEstado" value="@((int)EstadoOrdenCompra.Cancelada)" />
                         <input type="hidden" name="desdeIndex" value="true" />
                         <input type="hidden" name="returnUrl" value="@aqui" />
+                        <input type="hidden" name="rowVersion" value="@(Model.RowVersion != null ? Convert.ToBase64String(Model.RowVersion) : "")" />
                         <button type="submit" class="erp-menu__item erp-menu__item--danger" data-ayuda-ancla="compras-cancelar">
                             <span class="material-symbols-outlined" aria-hidden="true">block</span>
                             <span class="oc-menu__accion">Cancelar orden <span class="oc-menu__nota">@notaCancelar</span></span>

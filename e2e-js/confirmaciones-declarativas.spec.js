@@ -35,7 +35,11 @@ const CUERPO = `
   <button id="accion" type="button" data-confirm="¿Quitar?" data-action="toggle-hide" data-toggle="t" data-hide="h"><span id="hijo">quitar</span></button>
 </div>
 <div id="t" class="hidden">T</div><div id="h">H</div>
-<a id="enlace" href="/destino" data-confirm="¿Salir?">salir</a>`;
+<a id="enlace" href="/destino" data-confirm="¿Salir?">salir</a>
+<form id="e" method="post" action="/anular" data-erp-errores data-confirm-message="¿Anular los cheques?">
+  <label for="motivo">Motivo</label><input id="motivo" name="motivo" required>
+  <button id="anular" type="submit">Anular</button>
+</form>`;
 
 const PAGINA_JS = `
 window.llamadas = { fn: 0, envios: 0, tab: 0, validar: 0 };
@@ -145,6 +149,25 @@ test('formulario inválido: no pregunta ni envía, y después de corregir funcio
     await aceptar(page).click();
     await expect.poll(() => envios.length).toBe(1);
     expect(envios[0].datos).toBe('monto=5&accion=guardar');
+});
+
+test('con el resumen de errores (data-erp-errores): sin el dato no pregunta, lo muestra; completo, pregunta y envía una vez', async ({ page }) => {
+    const { envios, errores } = await montar(page, { scripts: ['csp-actions.js', 'shared-ui.js', 'erp-errores.js'] });
+    await page.locator('#anular').click();
+    await asentar(page);
+    await expect(dialogo(page)).toBeHidden();
+    await expect(page.locator('#e .alert-erp-error')).toBeVisible();
+    await expect(page.locator('#motivo')).toHaveAttribute('aria-invalid', 'true');
+    expect(envios).toEqual([]);
+
+    await page.locator('#motivo').fill('cheques viejos');
+    await page.locator('#anular').click();
+    await expect(page.locator('#confirmModalBody')).toHaveText('¿Anular los cheques?');
+    await aceptar(page).click();
+    await expect.poll(() => envios.length).toBe(1);
+    await asentar(page);
+    expect(envios).toEqual([{ metodo: 'POST', ruta: '/anular', datos: 'motivo=cheques+viejos' }]);
+    expect(errores).toEqual([]);
 });
 
 test('validación JavaScript que falla tras confirmar no deja estado: se vuelve a preguntar', async ({ page }) => {

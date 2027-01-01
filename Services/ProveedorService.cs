@@ -15,11 +15,13 @@ namespace TheBuryProject.Services
 
         private readonly AppDbContext _context;
         private readonly ILogger<ProveedorService> _logger;
+        private readonly ISeguridadAuditoriaService? _auditoria;
 
-        public ProveedorService(AppDbContext context, ILogger<ProveedorService> logger)
+        public ProveedorService(AppDbContext context, ILogger<ProveedorService> logger, ISeguridadAuditoriaService? auditoria = null)
         {
             _context = context;
             _logger = logger;
+            _auditoria = auditoria;
         }
 
         #endregion
@@ -248,8 +250,10 @@ namespace TheBuryProject.Services
                     return new ProveedorBaja(proveedor.RazonSocial, motivo);
                 }
 
-                // Soft delete
+                // Soft delete. B-10 (P-45): la baja deja su evento de auditoría, en el mismo guardado (si falla, no queda ninguno).
                 proveedor.IsDeleted = true;
+                _auditoria?.AgregarEvento("Proveedores", "EliminarProveedor", $"Proveedor:{proveedor.Id}",
+                    $"RazonSocial={proveedor.RazonSocial}; Cuit={proveedor.Cuit}");
                 await _context.SaveChangesAsync();
                 if (transaccionPropia != null)
                     await transaccionPropia.CommitAsync();
@@ -266,7 +270,7 @@ namespace TheBuryProject.Services
 
         /// <summary>
         /// Lo que impide eliminar a cada proveedor, en el orden de siempre de la baja: órdenes de compra, cheques vigentes, comprobantes con
-        /// saldo y anticipos sin aplicar. Cada paso mira solo los proveedores que todavía no tienen motivo, así que cuenta el primero, como
+        /// saldo, anticipos sin aplicar y, desde B-10, reclamos al proveedor sin resolver. Cada paso mira solo los proveedores que todavía no tienen motivo, así que cuenta el primero, como
         /// cuando la baja se cortaba en la primera comprobación. Lo usan la baja (<see cref="EliminarAsync"/>) y el listado.
         /// </summary>
         public async Task<IReadOnlyDictionary<int, MotivoNoEliminarProveedor>> MotivosParaNoEliminarAsync(IReadOnlyCollection<int> ids)
@@ -322,6 +326,13 @@ namespace TheBuryProject.Services
                         MotivoNoEliminarProveedor.AnticiposSinAplicar);
                 }
             }
+
+            // B-10 (P-45): un reclamo abierto quedaría sin proveedor al que seguirle el reemplazo o la nota de crédito.
+            if (pendientes.Count > 0)
+                Anotar(await _context.RMAs.AsNoTracking()
+                    .Where(r => pendientes.Contains(r.ProveedorId) && !r.IsDeleted &&
+                                r.Estado != EstadoRMA.Resuelto && r.Estado != EstadoRMA.Rechazado)
+                    .Select(r => r.ProveedorId).Distinct().ToListAsync(), MotivoNoEliminarProveedor.ReclamosSinResolver);
 
             return motivos;
         }
@@ -586,6 +597,47 @@ namespace TheBuryProject.Services
                 .Include(pp => pp.Producto)
                 .Where(pp => pp.ProveedorId == proveedorId && !pp.IsDeleted)
                 .ToListAsync();
+        }
+
+        public const int SugerenciasMaximo = 20;
+
+        public async Task<IReadOnlyList<ProveedorSugerido>> BuscarParaElegirAsync(
+            string? texto, bool soloActivos, int? productoId, int cantidad, CancellationToken cancellationToken = default)
+        {
+            var buscado = (texto ?? string.Empty).Trim();
+            if (buscado.Count(char.IsLetterOrDigit) < 2 || buscado.Length > 100)
+                return [];
+
+            var minusculas = buscado.ToLower();
+            // Un CUIT escrito como en el listado (30-12345678-9) o con puntos o espacios se compara sin separadores.
+            var digitos = System.Text.RegularExpressions.Regex.IsMatch(buscado, @"^[\d\-.\s]+$")
+                ? new string(buscado.Where(char.IsDigit).ToArray())
+                : string.Empty;
+
+            var query = _context.Proveedores.AsNoTracking().Where(p => !p.IsDeleted);
+            if (soloActivos)
+                query = query.Where(p => p.Activo);
+            query = query.Where(p =>
+                p.RazonSocial.ToLower().Contains(minusculas) ||
+                (p.NombreFantasia != null && p.NombreFantasia.ToLower().Contains(minusculas)) ||
+                (p.Contacto != null && p.Contacto.ToLower().Contains(minusculas)) ||
+                p.Cuit.Contains(minusculas) ||
+                (digitos != "" && p.Cuit.Contains(digitos)));
+
+            var producto = productoId ?? 0;
+            return await query
+                .Select(p => new
+                {
+                    p.Id, p.RazonSocial, p.Cuit, p.Contacto, p.Activo,
+                    TieneProducto = producto > 0 && p.ProveedorProductos.Any(pp => pp.ProductoId == producto && !pp.IsDeleted)
+                })
+                .OrderByDescending(p => p.TieneProducto)
+                .ThenByDescending(p => p.Activo)
+                .ThenBy(p => p.RazonSocial)
+                .ThenBy(p => p.Id)
+                .Take(Math.Clamp(cantidad, 1, SugerenciasMaximo))
+                .Select(p => new ProveedorSugerido(p.Id, p.RazonSocial, p.Cuit, p.Contacto, p.Activo, p.TieneProducto))
+                .ToListAsync(cancellationToken);
         }
 
         public async Task<List<ProductoProveedorDto>> GetProductosActivosProveedorAsync(int proveedorId)

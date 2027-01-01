@@ -148,11 +148,12 @@ public partial class OrdenCompraServiceTests : IDisposable
     // GenerarNumeroOrdenAsync
     // -------------------------------------------------------------------------
 
+    // B-10: el año es el de la fecha comercial (Argentina), no el de la hora UTC.
     [Fact]
     public async Task GenerarNumero_SinOrdenesExistentes_RetornaPrimero()
     {
         var numero = await _service.GenerarNumeroOrdenAsync();
-        var anio = DateTime.UtcNow.Year;
+        var anio = RelojComercial.Sistema.HoyComercial.Year;
         Assert.Equal($"OC-{anio}-0001", numero);
     }
 
@@ -162,7 +163,7 @@ public partial class OrdenCompraServiceTests : IDisposable
         var proveedor = await SeedProveedorAsync();
         var producto = await SeedProductoAsync();
 
-        var anio = DateTime.UtcNow.Year;
+        var anio = RelojComercial.Sistema.HoyComercial.Year;
 
         // Insertar directamente una orden con número conocido
         _context.Set<OrdenCompra>().Add(new OrdenCompra
@@ -1196,6 +1197,8 @@ public partial class OrdenCompraServiceTests : IDisposable
             new List<RecepcionDetalleViewModel> { new() { DetalleId = detalleId, CantidadARecepcionar = 1 } }));
     }
 
+    // B-2 (P-41): ahora la rechaza primero la regla «solo Borrador» (antes, el control de la mercadería recepcionada). El número
+    // sigue sin liberarse.
     [Fact]
     public async Task Eliminar_OrdenCanceladaConRecepcionParcial_SeRechazaYElNumeroNoSeLibera()
     {
@@ -1207,19 +1210,24 @@ public partial class OrdenCompraServiceTests : IDisposable
         await _service.CambiarEstadoAsync(orden.Id, EstadoOrdenCompra.Cancelada);
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.DeleteAsync(orden.Id));
-        Assert.Contains("recepcionada", ex.Message);
+        Assert.Contains("solo se eliminan las órdenes en Borrador", ex.Message);
 
         Assert.True(await _service.NumeroOrdenExisteAsync(orden.Numero));
     }
 
+    // B-2 (P-41): antes una cancelada sin recepción se podía eliminar. Ahora solo se elimina un borrador, lo mismo que ofrece la
+    // pantalla; la cancelada queda en el historial.
     [Fact]
-    public async Task Eliminar_OrdenCanceladaSinRecepcion_SigueSiendoPosible()
+    public async Task Eliminar_OrdenCanceladaSinRecepcion_SeRechaza_QuedaEnElHistorial()
     {
         var proveedor = await SeedProveedorAsync();
         var producto = await SeedProductoAsync();
         var orden = await SeedOrdenAsync(proveedor.Id, producto.Id, estado: EstadoOrdenCompra.Borrador);
         await _service.CambiarEstadoAsync(orden.Id, EstadoOrdenCompra.Cancelada);
 
-        Assert.True(await _service.DeleteAsync(orden.Id));
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.DeleteAsync(orden.Id));
+
+        Assert.Equal($"La orden {orden.Numero} está Cancelada: solo se eliminan las órdenes en Borrador. Queda en el historial.", ex.Message);
+        Assert.True(await _service.NumeroOrdenExisteAsync(orden.Numero));
     }
 }

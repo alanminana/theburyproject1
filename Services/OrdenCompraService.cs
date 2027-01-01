@@ -18,19 +18,25 @@ namespace TheBuryProject.Services
         private readonly IMovimientoStockService _movimientoStockService;
         private readonly ICurrentUserService _currentUserService;
         private readonly ISeguridadAuditoriaService? _auditoria;
+        private readonly IRelojComercial _reloj;
+
+        /// <summary>El mensaje de siempre cuando el guardado choca con la versión que tenía el formulario.</summary>
+        private const string OrdenModificadaPorOtro = "La orden fue modificada por otro usuario. Recargá la página y volvé a intentar.";
 
         public OrdenCompraService(
             AppDbContext context,
             ILogger<OrdenCompraService> logger,
             IMovimientoStockService movimientoStockService,
             ICurrentUserService currentUserService,
-            ISeguridadAuditoriaService? auditoria = null)
+            ISeguridadAuditoriaService? auditoria = null,
+            IRelojComercial? reloj = null)
         {
             _context = context;
             _logger = logger;
             _movimientoStockService = movimientoStockService;
             _currentUserService = currentUserService;
             _auditoria = auditoria;
+            _reloj = reloj ?? RelojComercial.Sistema;
         }
 
         #endregion
@@ -71,9 +77,15 @@ namespace TheBuryProject.Services
             return orden;
         }
 
+        /// <summary>
+        /// B-5 (P-43): sin número (vacío o en blanco), el alta lo asigna al guardar, dentro de la transacción y serializada con las demás
+        /// altas sin número (<see cref="OrdenCompraNumeracion.ReservarAsync"/>): dos personas a la vez ya no calculan el mismo. Con un número
+        /// explícito (pruebas, semillas) se conserva el control de repetido de siempre.
+        /// </summary>
         public async Task<OrdenCompra> CreateAsync(OrdenCompra ordenCompra)
         {
-            if (await NumeroOrdenExisteAsync(ordenCompra.Numero))
+            var numeroAlGuardar = string.IsNullOrWhiteSpace(ordenCompra.Numero);
+            if (!numeroAlGuardar && await NumeroOrdenExisteAsync(ordenCompra.Numero))
             {
                 throw new InvalidOperationException($"Ya existe una orden con el número {ordenCompra.Numero}");
             }
@@ -87,6 +99,12 @@ namespace TheBuryProject.Services
             await using var transaccion = _context.Database.CurrentTransaction == null ? await _context.Database.BeginTransactionAsync() : null;
             await BloquearProveedorVigenteAsync(ordenCompra.ProveedorId);
             await RestriccionesOperativas.ExigirProveedorActivoAsync(_context, ordenCompra.ProveedorId, "crearle una orden de compra");
+
+            if (numeroAlGuardar)
+            {
+                await OrdenCompraNumeracion.ReservarAsync(_context);
+                ordenCompra.Numero = await CalcularSiguienteNumeroAsync();
+            }
 
             _context.OrdenesCompra.Add(ordenCompra);
             await _context.SaveChangesAsync();
@@ -240,6 +258,19 @@ namespace TheBuryProject.Services
                 throw new InvalidOperationException("Debe agregar al menos un producto a la orden");
             }
 
+            // B-10 (P-45): una línea con Id es una línea de ESTA orden. Con el Id de otra orden (o de una línea ya quitada) entraba como
+            // línea nueva arrastrando un Id ajeno; se rechaza antes de tocar nada.
+            var lineasDeLaOrden = (ordenExistente.Detalles ?? new List<OrdenCompraDetalle>()).Select(d => d.Id).ToHashSet();
+            if (ordenCompra.Detalles.Any(d => d.Id != 0 && !lineasDeLaOrden.Contains(d.Id)))
+            {
+                throw new InvalidOperationException(
+                    "Una de las líneas no pertenece a esta orden. Recargá la página y volvé a intentar.");
+            }
+
+            // B-5: el número lo asigna el alta; una edición que no lo trae conserva el que tiene.
+            if (string.IsNullOrWhiteSpace(ordenCompra.Numero))
+                ordenCompra.Numero = ordenExistente.Numero;
+
             _context.Entry(ordenExistente).Property(o => o.RowVersion).OriginalValue = ordenCompra.RowVersion;
 
             if (await NumeroOrdenExisteAsync(ordenCompra.Numero, ordenCompra.Id))
@@ -308,22 +339,30 @@ namespace TheBuryProject.Services
             }
             catch (DbUpdateConcurrencyException)
             {
-                throw new InvalidOperationException(
-                    "La orden fue modificada por otro usuario. Recargá la página y volvé a intentar.");
+                throw new InvalidOperationException(OrdenModificadaPorOtro);
             }
             if (transaccion != null) await transaccion.CommitAsync();
             _logger.LogInformation("Orden de compra {Numero} actualizada exitosamente", ordenCompra.Numero);
             return ordenExistente;
         }
 
+        /// <summary>
+        /// B-2 (P-41): se elimina solo un borrador, lo mismo que ofrece la pantalla, y sin facturas ni notas del proveedor vigentes
+        /// vinculadas: la factura quedaba apuntando a una orden eliminada y su número quedaba libre para otra. Lo que ya se mandó al
+        /// proveedor se cancela; lo recibido o cancelado queda en el historial.
+        /// </summary>
         public async Task<bool> DeleteAsync(int id)
         {
             var orden = await GetByIdAsync(id);
             if (orden == null) return false;
 
-            if (orden.Estado == EstadoOrdenCompra.Recibida || orden.Estado == EstadoOrdenCompra.EnTransito)
+            if (orden.Estado != EstadoOrdenCompra.Borrador)
             {
-                throw new InvalidOperationException("No se puede eliminar una orden en tránsito o recibida");
+                var queHacer = OrdenCompraTransiciones.EsValida(orden.Estado, EstadoOrdenCompra.Cancelada)
+                    ? "Si ya no la vas a usar, cancelala."
+                    : "Queda en el historial.";
+                throw new InvalidOperationException(
+                    $"La orden {orden.Numero} está {OrdenCompraUiHelper.EstadoNombre(orden.Estado)}: solo se eliminan las órdenes en Borrador. {queHacer}");
             }
 
             // H9-M6: una orden cancelada con recepción parcial conserva el stock ya ingresado y sus movimientos de Kardex
@@ -336,7 +375,8 @@ namespace TheBuryProject.Services
                     "No se puede eliminar una orden con mercadería ya recepcionada: el stock ingresado y el Kardex referencian su número. Dejala como Cancelada.");
             }
 
-            // Mismo candado que toma el cheque al guardarse: sin él, uno en vuelo quedaba vigente sobre la orden eliminada.
+            // Mismo candado que toman el cheque y el comprobante del proveedor al guardarse: sin él, uno en vuelo quedaba vigente sobre
+            // la orden eliminada. Por eso los dos se leen acá, con el candado tomado.
             await using var transaccion = _context.Database.CurrentTransaction == null ? await _context.Database.BeginTransactionAsync() : null;
             await ProveedorConcurrencia.BloquearAsync(_context, orden.ProveedorId);
             if (await _context.Cheques.AnyAsync(c => c.OrdenCompraId == id && !c.IsDeleted))
@@ -344,10 +384,24 @@ namespace TheBuryProject.Services
                 throw new InvalidOperationException("No se puede eliminar una orden con cheques asociados");
             }
 
+            if (await _context.ComprobantesProveedor.AnyAsync(c => c.OrdenCompraId == id && !c.IsDeleted && c.Estado != EstadoComprobanteProveedor.Anulado))
+            {
+                throw new InvalidOperationException(
+                    $"No se puede eliminar la orden {orden.Numero}: tiene facturas o notas del proveedor sin anular. Anulalas primero o, si no corresponde anularlas, cancelá la orden.");
+            }
+
             orden.IsDeleted = true;
             foreach (var detalle in (orden.Detalles ?? new List<OrdenCompraDetalle>()))
                 detalle.IsDeleted = true;
-            await _context.SaveChangesAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                // La orden cambió (por ejemplo, la enviaron) entre la lectura y el guardado: lo que se validó ya no vale.
+                throw new InvalidOperationException(OrdenModificadaPorOtro);
+            }
             if (transaccion != null) await transaccion.CommitAsync();
             _logger.LogInformation("Orden de compra {Id} eliminada exitosamente", id);
             return true;
@@ -474,10 +528,24 @@ namespace TheBuryProject.Services
 
         #region Operaciones
 
-        public async Task<bool> CambiarEstadoAsync(int id, EstadoOrdenCompra nuevoEstado)
+        /// <summary>
+        /// B-10 (P-45): con <paramref name="rowVersion"/> (la versión que tenía la pantalla), el cambio se rechaza si la orden cambió desde
+        /// entonces, como la edición y la recepción: un formulario viejo ya no cancela ni avanza una orden que otro acaba de tocar. Sin
+        /// versión, como antes.
+        /// </summary>
+        public async Task<bool> CambiarEstadoAsync(int id, EstadoOrdenCompra nuevoEstado, byte[]? rowVersion = null)
         {
             var orden = await _context.OrdenesCompra.Include(o => o.Detalles).FirstOrDefaultAsync(o => o.Id == id && !o.IsDeleted);
             if (orden == null) return false;
+
+            if (rowVersion is { Length: > 0 })
+            {
+                // Antes que la transición: con la pantalla vieja, «no se puede pasar de Enviada a Enviada» no dice qué pasó.
+                if (!rowVersion.AsSpan().SequenceEqual(orden.RowVersion))
+                    throw new InvalidOperationException(OrdenModificadaPorOtro);
+                // Y lo que cambie entre esta lectura y el guardado lo frena el UPDATE.
+                _context.Entry(orden).Property(o => o.RowVersion).OriginalValue = rowVersion;
+            }
 
             if (!OrdenCompraTransiciones.EsValida(orden.Estado, nuevoEstado))
             {
@@ -510,7 +578,14 @@ namespace TheBuryProject.Services
                         : "sin mercadería recepcionada"));
             }
 
-            await _context.SaveChangesAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                throw new InvalidOperationException(OrdenModificadaPorOtro);
+            }
             _logger.LogInformation("Estado de orden {Id} cambiado a {Estado}", id, nuevoEstado);
             return true;
         }
@@ -524,32 +599,29 @@ namespace TheBuryProject.Services
                     (excludeId == null || o.Id != excludeId.Value));
         }
 
-        public async Task<string> GenerarNumeroOrdenAsync()
+        /// <summary>
+        /// El número que tendría hoy la próxima orden. Solo orienta: el alta sin número lo vuelve a calcular al guardar
+        /// (<see cref="CreateAsync"/>), que es el que vale.
+        /// </summary>
+        public Task<string> GenerarNumeroOrdenAsync() => CalcularSiguienteNumeroAsync();
+
+        /// <summary>
+        /// «{prefijo}-{año}-{NNNN}» con el año de la fecha comercial y el mayor sufijo numérico del prefijo y el año más uno
+        /// (<see cref="OrdenCompraNumeracion"/>). Los números se traen y se comparan acá: ordenados como texto en la base, «…-10000»
+        /// quedaba antes que «…-9999».
+        /// </summary>
+        private async Task<string> CalcularSiguienteNumeroAsync()
         {
-            var anio = DateTime.UtcNow.Year;
-            var prefijo = $"{await PrefijosNumeracion.ObtenerAsync(_context, TipoPrefijoNumeracion.OrdenCompra)}-{anio}-";
-            
-            // Obtener el último número de orden del año actual
-            var ultimaOrden = await _context.OrdenesCompra
+            var prefijo = await PrefijosNumeracion.ObtenerAsync(_context, TipoPrefijoNumeracion.OrdenCompra);
+            var raiz = OrdenCompraNumeracion.Raiz(prefijo, _reloj.HoyComercial);
+
+            var numeros = await _context.OrdenesCompra
                 .AsNoTracking()
-                .Where(o => o.Numero.StartsWith(prefijo) && !o.IsDeleted)
-                .OrderByDescending(o => o.Numero)
+                .Where(o => o.Numero.StartsWith(raiz) && !o.IsDeleted)
                 .Select(o => o.Numero)
-                .FirstOrDefaultAsync();
+                .ToListAsync();
 
-            int siguienteNumero = 1;
-            
-            if (ultimaOrden != null)
-            {
-                // Extraer el número secuencial del formato OC-YYYY-NNNN
-                var partes = ultimaOrden.Split('-');
-                if (partes.Length >= 3 && int.TryParse(partes[^1], out int numeroActual))
-                {
-                    siguienteNumero = numeroActual + 1;
-                }
-            }
-
-            return $"{prefijo}{siguienteNumero:D4}"; // D4 = 4 dígitos con ceros a la izquierda
+            return OrdenCompraNumeracion.Siguiente(raiz, numeros);
         }
 
         public async Task<OrdenCompra> RecepcionarAsync(int ordenId, byte[] rowVersion, List<RecepcionDetalleViewModel> detallesRecepcion)
@@ -633,8 +705,7 @@ namespace TheBuryProject.Services
             }
             catch (DbUpdateConcurrencyException)
             {
-                throw new InvalidOperationException(
-                    "La orden fue modificada por otro usuario. Recargá la página y volvé a intentar.");
+                throw new InvalidOperationException(OrdenModificadaPorOtro);
             }
 
             await _movimientoStockService.RegistrarEntradasAsync(
@@ -660,8 +731,7 @@ namespace TheBuryProject.Services
             }
             catch (DbUpdateConcurrencyException)
             {
-                throw new InvalidOperationException(
-                    "La orden fue modificada por otro usuario. Recargá la página y volvé a intentar.");
+                throw new InvalidOperationException(OrdenModificadaPorOtro);
             }
             await transaction.CommitAsync();
             return orden;

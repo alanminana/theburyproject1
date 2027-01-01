@@ -116,7 +116,8 @@
                         <div class="erp-campos">
                             <div class="erp-campo">
                                 <label for="FechaEmision">Fecha de emisión</label>
-                                <input id="FechaEmision" name="FechaEmision" type="date" required class="input-erp"
+                                @* B-4 (P-19): el mismo tope que el servidor, hasta mañana con el día comercial. *@
+                                <input id="FechaEmision" name="FechaEmision" type="date" required class="input-erp" max="@Reloj.HoyIso(1)"
                                        value="@((d.FechaEmision ?? Reloj.HoyComercial()).ToString("yyyy-MM-dd"))" />
                             </div>
                             <div class="erp-campo">

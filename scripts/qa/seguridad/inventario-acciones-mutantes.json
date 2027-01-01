@@ -6764,6 +6764,11 @@
         "nombre": "returnUrl",
         "tipo": "String",
         "fuente": "Auto"
+      },
+      {
+        "nombre": "rowVersion",
+        "tipo": "Byte[]",
+        "fuente": "Auto"
       }
     ],
     "excluidaPorDiseno": false
@@ -7916,6 +7921,37 @@
       {
         "nombre": "ajuste",
         "tipo": "ProductoUnidadAjusteViewModel",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "Proveedor.AnularChequesHeredados:POST",
+    "controller": "Proveedor",
+    "accion": "AnularChequesHeredados",
+    "verbo": "POST",
+    "ruta": "/Proveedor/AnularChequesHeredados",
+    "permisos": [
+      "cheques.cancel",
+      "proveedores.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cheques",
+        "tipo": "IChequeService",
+        "fuente": "Services"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "motivo",
+        "tipo": "String",
         "fuente": "Auto"
       }
     ],

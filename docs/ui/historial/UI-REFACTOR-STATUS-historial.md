@@ -5836,3 +5836,50 @@ Tanda 2 del plan (`docs/ux-ui/modulos/proveedores/plan.md` §9): una deuda, la v
 **Revisión independiente:** sin hallazgos medios ni altos. Dos bajos, corregidos: la vuelta del formulario modal compara el origen con `new URL()` (una dirección como «/⇥/otro» pasaba el filtro anterior) y los dos métodos nuevos del servicio de proveedores son obligatorios en la interfaz, así ningún doble de prueba los omite.
 
 **Regla reusable:** ninguna nueva para STANDARD. **Pendientes:** un lector de pantalla real y la aceptación del propietario.
+
+## Proveedores / Rediseño integral — tanda técnica (2027-01-01)
+
+Bloque B del plan (`docs/ux-ui/modulos/proveedores/plan.md` §2.3 y §9): B-2, B-4, B-5, B-6 y B-10, más el aviso de B-7 en Tesorería y el buscador de proveedor compartido que usan las tandas 3 a 5 (S-04). Rama `task/prov-tecnica`, en paralelo con la tanda 2 (otra sesión) y después sobre ella. Las reglas que cambian son las que el propietario aprobó en el plan; ningún cálculo cambia.
+
+**Órdenes de compra.**
+
+- **B-5, el número al guardar.** El alta ya no pide número: la pantalla dice «El número se asigna al guardar.» y el servicio lo asigna dentro de la transacción, con el mismo formato, un candado de numeración (`sp_getapplock`) y la secuencia ordenada por número, no como texto. El año sale de la fecha comercial (B-10). La edición muestra el número. Con dos altas a la vez, la segunda espera y toma el número siguiente (escenario SqlServer `[OC-NUM-01]`).
+- **B-2, eliminar.** Solo en Borrador, también en el servidor, y no con facturas o notas del proveedor vigentes: el mensaje dice qué hacer («Anulalas primero o, si no corresponde anularlas, cancelá la orden»). Con una factura en vuelo, la eliminación espera el candado del proveedor y se rechaza (`[OC-DEL-01]`).
+- **B-10, la versión en el cambio de estado.** Los formularios de la ficha y de la fila mandan `rowVersion`; si otra persona cambió la orden, el aviso lo dice. Una línea con el id de otra orden se rechaza al editar.
+
+**Cuentas por pagar y Tesorería.**
+
+- **B-4.** Facturas, pagos y anticipos con fecha hasta mañana, en el servicio y en el campo de la fecha de emisión.
+- **B-7 (B-10 en el plan).** Editar un origen de fondos que ya se usó avisa que cambiar su nombre o su tipo cambia cómo se ven esos pagos, y sugiere crear uno nuevo.
+
+**Proveedores.**
+
+- **B-6, los cheques heredados.** Sin pantalla de cheques, un cheque emitido viejo bloqueaba para siempre la baja del proveedor. La ficha muestra «Cheques del sistema anterior» solo si hay cheques vigentes y la persona tiene `cheques.cancel`: un motivo obligatorio, «Anular los cheques» y la confirmación «No se puede deshacer». Se anulan de una vez los que no respaldan un pago o un anticipo vigente, con el motivo en cada cheque y un evento de auditoría por cheque; los que respaldan un pago quedan, y el aviso los nombra. Después, la baja procede.
+- **B-10, la baja.** Se rechaza también con reclamos al proveedor sin resolver, y deja un evento de auditoría.
+- **S-04, el buscador de proveedor (pieza compartida).** `Shared/_BuscadorProveedor` y `proveedor-buscador.js` reemplazarán al desplegable con todos en la orden, el comprobante, el pago y el adelanto. Busca por nombre, contacto y CUIT con o sin guiones (`GET /api/proveedores/buscar`, con el permiso de ver cualquiera de esas pantallas), marca los inactivos o los deja afuera y pone primero a los que tienen el producto. La lista, el teclado y la espera salen de `localidad-buscador.js` a un motor común (`erp-sugerencias.js`); el buscador de localidad queda encima sin cambiar su comportamiento.
+
+**Encontrado después de la QA y corregido.**
+
+- **El alta con el número vacío no se guardaba.** `Numero` es un texto no anulable y el enlace de datos lo daba por obligatorio, aunque ya no tuviera `[Required]`. La QA de la tanda miró la pantalla pero no guardó una orden, y las pruebas HTTP mandaban un número. Lo encontró el ejecutor del formulario de la tanda 4. `Numero` ya no se valida en el formulario: lo pone el servicio. Prueba nueva en `ComprasStockCamposValidacionHttpTests`, que falla sin el cambio.
+- **El buscador de proveedor nunca mostraba los inactivos.** Razor escribe un atributo `data-*` aunque su valor sea null, así que «solo activos» quedaba siempre puesto. Lo encontró la prueba HTTP del comprobante de la tanda 5. Ahora el atributo va con «true» o «false».
+- **`PerfilesPorRolQaHttpTests` no sabía que `/api/proveedores/buscar` revisa su permiso por dentro** («cualquiera de los tres»). Ahora figura en `PantallasConControlInterno`, con la misma lista del controlador.
+
+**Pieza compartida corregida.** La confirmación declarativa se abría antes que el resumen de errores en un formulario con `data-erp-errores`, porque ese resumen apaga la validación del navegador. Ahora `csp-actions.js` revisa el formulario primero: si falta un dato, el resumen lo muestra; completo, pregunta y envía una vez.
+
+**Validación.** Instancia propia en :5384 con la base sintética con datos; los cheques se sembraron en esa base.
+
+- **Pruebas versionadas:**
+  - .NET focalizado: Proveedor, Órdenes, Cuentas por pagar, Tesorería, Cheques, Planillas, Ayuda, contratos y mutantes (inventario regenerado con el POST nuevo);
+  - pruebas nuevas: `ChequeServiceAnularHeredadosTests`, `ProveedorAnularChequesHeredadosHttpTests`, `ProveedoresApiBuscarHttpTests`, los casos nuevos de `ProveedorBajaConSaldoCxpTests` y `CuentaPorPagarServiceTests`, y las partes `.Numeracion` e `.Integridad` de `OrdenCompraServiceTests`;
+  - `OrdenCompraIntegridadSqlServerTests` en LocalDB y, por nombre, en el paso H3-Q1 de `fin-dev-sqlserver.yml`;
+  - harness `e2e-js` completo (680), gate en verde; nuevos `proveedor-buscador.spec.js` (5) y un caso de `confirmaciones-declarativas.spec.js`.
+- **QA en navegador, a 390 y 1366:**
+  - el alta y la edición de la orden, con el número;
+  - el aviso de Tesorería;
+  - el tope de la fecha del comprobante;
+  - el bloque de cheques: sin motivo, el resumen sin enviar; con motivo, la confirmación y el resultado «Anulaste 2 cheques…»; el bloque desaparece;
+  - sin desplazamiento lateral, controles de 44 px y consola limpia, salvo el aviso de SignalR al salir de la página mientras se conectaba (no es de esta tanda).
+
+**Ayuda.** La guía «Cargar y consultar un proveedor» suma los reclamos a lo que impide eliminar y cómo anular los cheques del sistema anterior, con el recorrido nuevo `proveedores-anular-cheques`, que termina en el botón sin tocarlo. Runner a 1366 y a 390: con un proveedor con cheques vigentes llega al final (y `proveedores-eliminar` también); con uno sin cheques avisa qué falta. Su requisito no ofrece otro recorrido: los cheques del sistema anterior no se cargan en ninguna pantalla.
+
+**Regla reusable:** ninguna nueva para STANDARD. **Pendientes:** un lector de pantalla real y la aceptación del propietario.

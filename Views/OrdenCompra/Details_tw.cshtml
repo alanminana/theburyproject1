@@ -96,6 +96,7 @@
                             <input type="hidden" name="id" value="@Model.Id" />
                             <input type="hidden" name="nuevoEstado" value="@((int)destino)" />
                             <input type="hidden" name="returnUrl" value="@aqui" />
+                            <input type="hidden" name="rowVersion" value="@(Model.RowVersion != null ? Convert.ToBase64String(Model.RowVersion) : "")" />
                             <button type="submit" id="btn-cambiar-estado" class="btn-erp-primary">
                                 <span class="material-symbols-outlined" aria-hidden="true">@(destino == EstadoOrdenCompra.Enviada ? "send" : destino == EstadoOrdenCompra.Confirmada ? "task_alt" : "local_shipping")</span>
                                 @OrdenCompraAccionesUi.Texto(accion)
@@ -122,6 +123,7 @@
                             <input type="hidden" name="id" value="@Model.Id" />
                             <input type="hidden" name="nuevoEstado" value="@((int)EstadoOrdenCompra.EnTransito)" />
                             <input type="hidden" name="returnUrl" value="@aqui" />
+                            <input type="hidden" name="rowVersion" value="@(Model.RowVersion != null ? Convert.ToBase64String(Model.RowVersion) : "")" />
                             <button type="submit" class="erp-menu__item">
                                 <span class="material-symbols-outlined" aria-hidden="true">local_shipping</span>
                                 @OrdenCompraAccionesUi.Texto(AccionOrdenCompra.MarcarEnTransito)
@@ -150,6 +152,7 @@
                                 <input type="hidden" name="id" value="@Model.Id" />
                                 <input type="hidden" name="nuevoEstado" value="@((int)EstadoOrdenCompra.Cancelada)" />
                                 <input type="hidden" name="returnUrl" value="@aqui" />
+                                <input type="hidden" name="rowVersion" value="@(Model.RowVersion != null ? Convert.ToBase64String(Model.RowVersion) : "")" />
                                 <button type="submit" class="erp-menu__item erp-menu__item--danger">
                                     <span class="material-symbols-outlined" aria-hidden="true">block</span>
                                     <span class="oc-menu__accion">Cancelar orden <span class="oc-menu__nota">@notaCancelar</span></span>

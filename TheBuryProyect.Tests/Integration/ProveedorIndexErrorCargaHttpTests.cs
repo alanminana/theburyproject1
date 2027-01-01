@@ -52,6 +52,8 @@ public class ProveedorIndexErrorCargaHttpTests : IClassFixture<ProveedorIndexErr
             string? orderBy = null, string? orderDirection = "asc") => throw new NotImplementedException();
         public Task<List<ProveedorProducto>> GetProductosProveedorAsync(int proveedorId) => throw new NotImplementedException();
         public Task<List<ProductoProveedorDto>> GetProductosActivosProveedorAsync(int proveedorId) => throw new NotImplementedException();
+        public Task<IReadOnlyList<ProveedorSugerido>> BuscarParaElegirAsync(string? texto, bool soloActivos, int? productoId, int cantidad,
+            CancellationToken cancellationToken = default) => throw new NotImplementedException();
     }
 
     private async Task<string> GetIndexAsync(string url)

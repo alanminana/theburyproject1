@@ -130,6 +130,10 @@ public class PerfilesPorRolQaHttpTests : IClassFixture<CustomWebApplicationFacto
             "configuracion.view", "moneda.view", "configuracion.recalcularscoringglobal", "mora.config",
             "documentos.managetemplates", "documentos.managerules", "documentos.managetypes", "calidaddatos.view",
         },
+        // Sugerencias del buscador de proveedor (S-04): con el permiso de ver cualquiera de las pantallas que lo usan. La misma lista
+        // que el controlador, así no se separan.
+        ["/api/proveedores/buscar"] = TheBuryProject.Controllers.ProveedoresApiController.PermisosQueAlcanzan
+            .Select(p => $"{p.Modulo}.{p.Accion}").ToArray(),
     };
 
     [Theory]

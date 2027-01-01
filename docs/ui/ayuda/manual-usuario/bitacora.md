@@ -444,3 +444,16 @@ Qué se hizo en la ayuda del ERP, en orden de fecha, con su evidencia. Matriz: [
 - **Capturas:** los listados de Proveedores y de Órdenes de compra, a 1366 y a 390.
 - **Resultado del runner.** 9 recorridos del módulo, a 1366 y a 390, contra :5394: los 9 llegan al final.
 - **Pruebas.** `AyudaRotulosTests`, `AyudaCatalogoTests` y `AyudaManualHttpTests`.
+
+## 2027-01-01 — Proveedores: anular los cheques del sistema anterior y los reclamos en la baja
+
+- **Qué cambió en las pantallas** (rediseño integral de Proveedores, tanda técnica):
+  - la ficha muestra «Cheques del sistema anterior» cuando hay cheques vigentes y la persona puede anularlos: motivo, «Anular los cheques» y la confirmación;
+  - eliminar un proveedor también se rechaza con reclamos sin resolver;
+  - la orden de compra nueva dice «El número se asigna al guardar.»;
+  - editar un origen de fondos ya usado avisa que cambia cómo se ven sus pagos.
+- **Guías:** «Cargar y consultar un proveedor» (los reclamos, y los cheques del sistema anterior con su aviso «Importante»).
+- **Recorridos:** `proveedores-anular-cheques`, nuevo. Termina en el botón sin tocarlo. Su requisito no ofrece otro recorrido, porque los cheques del sistema anterior ya no se cargan en ninguna pantalla.
+- **Resultado del runner.** A 1366 y a 390, contra :5384: `proveedores-anular-cheques` y `proveedores-eliminar` llegan al final con datos. Con un proveedor sin cheques, `proveedores-anular-cheques` avisa qué falta.
+- **Observado en el motor, sin cambiar:** el aviso «No encuentro…» dice siempre «Si todavía no hay, empezá por ahí.». No encaja cuando lo que falta no se puede crear desde el ERP, como estos cheques.
+- **Pruebas.** `AyudaRotulosTests`, `AyudaCatalogoTests` y `AyudaManualHttpTests`.

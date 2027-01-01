@@ -133,12 +133,11 @@ namespace TheBuryProject.Controllers
             {
                 await CargarDatosSelectListsAsync(proveedorId);
 
-                // Generar número de orden automáticamente
-                var numeroOrden = await _ordenCompraService.GenerarNumeroOrdenAsync();
-
+                // B-5 (P-43): el número se asigna al guardar (OrdenCompraService.CreateAsync); reservarlo al abrir el formulario
+                // trababa a la segunda persona que cargaba una orden a la vez y le hacía perder lo cargado.
                 var viewModel = new OrdenCompraViewModel
                 {
-                    Numero = numeroOrden,
+                    Numero = string.Empty,
                     FechaEmision = RelojComercial.Sistema.InicioDiaComercial,
                     Estado = EstadoOrdenCompra.Borrador
                 };
@@ -328,9 +327,10 @@ namespace TheBuryProject.Controllers
                     return RedirectToAction(nameof(Index));
                 }
 
-                if (orden.Estado == EstadoOrdenCompra.Recibida || orden.Estado == EstadoOrdenCompra.EnTransito)
+                // B-2 (P-41): se elimina solo un borrador, lo mismo que acepta el servicio.
+                if (orden.Estado != EstadoOrdenCompra.Borrador)
                 {
-                    TempData["Error"] = $"La orden {orden.Numero} está {OrdenCompraUiHelper.EstadoNombre(orden.Estado)}: no se puede eliminar.";
+                    TempData["Error"] = $"La orden {orden.Numero} está {OrdenCompraUiHelper.EstadoNombre(orden.Estado)}: solo se eliminan las órdenes en Borrador.";
                     return this.VolverO(returnUrl, RedirectToAction(nameof(Details), new { id }));
                 }
 
@@ -415,7 +415,9 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = ModuloCompras, Accion = AccionActualizar)]
-        public async Task<IActionResult> CambiarEstado(int id, EstadoOrdenCompra nuevoEstado, bool desdeIndex = false, string? returnUrl = null)
+        // rowVersion (B-10, P-45): la versión que tenía la pantalla; si la orden cambió desde entonces, el servicio no la pisa.
+        public async Task<IActionResult> CambiarEstado(int id, EstadoOrdenCompra nuevoEstado, bool desdeIndex = false, string? returnUrl = null,
+            byte[]? rowVersion = null)
         {
             IActionResult Volver() => this.VolverO(returnUrl, desdeIndex
                 ? RedirectToAction(nameof(Index))
@@ -456,7 +458,7 @@ namespace TheBuryProject.Controllers
                     return Volver();
                 }
 
-                var resultado = await _ordenCompraService.CambiarEstadoAsync(id, nuevoEstado);
+                var resultado = await _ordenCompraService.CambiarEstadoAsync(id, nuevoEstado, rowVersion);
                 if (resultado)
                 {
                     TempData["Success"] = $"La orden {orden.Numero} quedó {OrdenCompraUiHelper.EstadoNombre(nuevoEstado)}.";

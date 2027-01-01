@@ -12,11 +12,16 @@ namespace TheBuryProject.Services
 
         private readonly AppDbContext _context;
         private readonly ILogger<ChequeService> _logger;
+        private readonly ISeguridadAuditoriaService? _auditoria;
 
-        public ChequeService(AppDbContext context, ILogger<ChequeService> logger)
+        /// <summary>Largo máximo del motivo de <see cref="AnularHeredadosVigentesAsync"/>.</summary>
+        public const int MotivoAnulacionMaximo = 200;
+
+        public ChequeService(AppDbContext context, ILogger<ChequeService> logger, ISeguridadAuditoriaService? auditoria = null)
         {
             _context = context;
             _logger = logger;
+            _auditoria = auditoria;
         }
 
         #endregion
@@ -338,6 +343,81 @@ namespace TheBuryProject.Services
 
             _logger.LogInformation("Estado de cheque {Id} cambiado a {Estado}", id, nuevoEstado);
             return true;
+        }
+
+        /// <summary>
+        /// B-6 (P-44, dentro de D1 A y O-1): desde que se retiró la pantalla de cheques, un cheque emitido heredado no se podía anular,
+        /// y mientras siguiera vigente el proveedor no se podía dar de baja ni la orden cambiar de proveedor. Esta acción única anula,
+        /// con un motivo y un evento de auditoría por cheque, los vigentes del proveedor (los mismos que mira la baja: ni cobrados,
+        /// ni rechazados, ni anulados). Los que respaldan un pago o un anticipo vigente no se tocan, como dice el alta del pago: hay
+        /// que anular primero ese pago. Se decide con el candado del proveedor, el mismo del alta del cheque y de la baja.
+        /// </summary>
+        public async Task<AnulacionChequesHeredados> AnularHeredadosVigentesAsync(int proveedorId, string? motivo, string usuario)
+        {
+            var texto = (motivo ?? string.Empty).Trim();
+            if (texto.Length == 0)
+                throw new InvalidOperationException("Escribí el motivo por el que anulás los cheques.");
+            if (texto.Length > MotivoAnulacionMaximo)
+                throw new InvalidOperationException($"El motivo no puede superar los {MotivoAnulacionMaximo} caracteres.");
+            if (_auditoria is null)
+                throw new InvalidOperationException("No se pueden anular los cheques sin registrar la auditoría.");
+
+            await using var transaccion = _context.Database.CurrentTransaction == null ? await _context.Database.BeginTransactionAsync() : null;
+            await ProveedorConcurrencia.BloquearAsync(_context, proveedorId);
+            if (!await _context.Proveedores.AnyAsync(p => p.Id == proveedorId && !p.IsDeleted))
+                throw new InvalidOperationException("El proveedor no existe.");
+
+            var vigentes = await _context.Cheques
+                .Where(c => c.ProveedorId == proveedorId && !c.IsDeleted &&
+                            c.Estado != EstadoCheque.Cobrado && c.Estado != EstadoCheque.Rechazado && c.Estado != EstadoCheque.Anulado)
+                .OrderBy(c => c.Id)
+                .ToListAsync();
+            if (vigentes.Count == 0)
+                return new AnulacionChequesHeredados(Array.Empty<string>(), Array.Empty<string>());
+
+            var ids = vigentes.Select(c => c.Id).ToList();
+            var usadosEnPagos = await _context.PagosProveedor.AsNoTracking()
+                .Where(p => p.ChequeId != null && ids.Contains(p.ChequeId.Value) && !p.Anulado && !p.IsDeleted)
+                .Select(p => p.ChequeId!.Value).ToListAsync();
+            var usadosEnAnticipos = await _context.AnticiposProveedor.AsNoTracking()
+                .Where(a => a.ChequeId != null && ids.Contains(a.ChequeId.Value) && !a.Anulado && !a.IsDeleted)
+                .Select(a => a.ChequeId!.Value).ToListAsync();
+            var enUso = usadosEnPagos.Concat(usadosEnAnticipos).ToHashSet();
+
+            var anulados = new List<string>();
+            foreach (var cheque in vigentes.Where(c => !enUso.Contains(c.Id)))
+            {
+                var estadoPrevio = cheque.Estado;
+                cheque.Estado = EstadoCheque.Anulado;
+                var nota = $"Anulado por {usuario}: {texto}";
+                cheque.Observaciones = string.IsNullOrWhiteSpace(cheque.Observaciones)
+                    ? nota
+                    : $"{cheque.Observaciones.Trim()} | {nota}";
+                if (cheque.Observaciones.Length > 500)
+                    cheque.Observaciones = cheque.Observaciones[^500..];
+                _auditoria.AgregarEvento("Cheques", "AnularChequeHeredado", $"Cheque:{cheque.Id}",
+                    $"Numero={cheque.Numero}; Proveedor={proveedorId}; EstadoPrevio={estadoPrevio}; Monto={cheque.Monto:0.00}; Motivo={texto}; Usuario={usuario}");
+                anulados.Add(cheque.Numero);
+            }
+
+            if (anulados.Count > 0)
+            {
+                try
+                {
+                    await _context.SaveChangesAsync();
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    throw new InvalidOperationException(
+                        "Otro usuario cambió uno de los cheques. Recargá la página y volvé a intentar.");
+                }
+            }
+            if (transaccion != null) await transaccion.CommitAsync();
+
+            _logger.LogInformation("Cheques heredados del proveedor {ProveedorId} anulados: {Cantidad}", proveedorId, anulados.Count);
+            return new AnulacionChequesHeredados(
+                anulados,
+                vigentes.Where(c => enUso.Contains(c.Id)).Select(c => c.Numero).ToList());
         }
 
         public async Task<bool> NumeroExisteAsync(string numero, int? excludeId = null)

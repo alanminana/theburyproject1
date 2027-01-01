@@ -13,6 +13,11 @@ namespace TheBuryProject.Services.Interfaces
     /// <summary>Si el proveedor está activo y la versión que vio la persona: «Desactivar» o «Reactivar» la mandan de vuelta.</summary>
     public sealed record ProveedorActividad(bool Activo, byte[] RowVersion);
 
+    /// <summary>
+    /// Un proveedor del buscador (S-04): nombre, CUIT sin formato, contacto, si está activo y si tiene asociado el producto pedido.
+    /// </summary>
+    public sealed record ProveedorSugerido(int Id, string Nombre, string Cuit, string? Contacto, bool Activo, bool TieneProducto);
+
     /// <summary>Resultado de desactivar o reactivar: el nombre para el aviso y si cambió algo (false: ya estaba así).</summary>
     public sealed record ProveedorCambioActividad(string RazonSocial, bool Cambio);
 
@@ -28,7 +33,9 @@ namespace TheBuryProject.Services.Interfaces
         /// <summary>Tiene comprobantes no anulados con saldo: facturas sin pagar o notas de crédito sin aplicar.</summary>
         SaldoEnComprobantes,
         /// <summary>Tiene anticipos no anulados con algo sin aplicar.</summary>
-        AnticiposSinAplicar
+        AnticiposSinAplicar,
+        /// <summary>B-10 (P-45): tiene reclamos al proveedor (RMA) sin resolver ni rechazar.</summary>
+        ReclamosSinResolver
     }
 
     /// <summary>Resultado de eliminar un proveedor: el nombre para el aviso y, si no se eliminó, por qué.</summary>
@@ -51,6 +58,8 @@ namespace TheBuryProject.Services.Interfaces
                     $"No se puede eliminar {quien} porque tiene comprobantes con saldo pendiente o notas de crédito sin aplicar. Cancelá o aplicá esos saldos primero.",
                 MotivoNoEliminarProveedor.AnticiposSinAplicar =>
                     $"No se puede eliminar {quien} porque tiene anticipos con saldo a favor sin aplicar. Aplicalos o anulalos primero.",
+                MotivoNoEliminarProveedor.ReclamosSinResolver =>
+                    $"No se puede eliminar {quien} porque tiene reclamos al proveedor sin resolver. Cerralos desde la devolución que los originó.",
                 _ => throw new ArgumentOutOfRangeException(nameof(motivo), motivo, null)
             };
             // Los dos primeros textos de siempre no terminan en punto (las pruebas de concurrencia los comparan tal cual); el aviso, sí.
@@ -111,6 +120,15 @@ namespace TheBuryProject.Services.Interfaces
             string? orderDirection,
             int pageNumber,
             int pageSize);
+
+        /// <summary>
+        /// S-04: los proveedores del buscador que reemplaza al desplegable. Busca por razón social, nombre de fantasía, contacto y CUIT
+        /// (con o sin guiones, puntos o espacios). Primero los que tienen asociado <paramref name="productoId"/> (si viene), después
+        /// los activos y por nombre. Con <paramref name="soloActivos"/> deja afuera a los inactivos. Menos de 2 letras o números no
+        /// busca. <paramref name="cantidad"/> va de 1 a 20.
+        /// </summary>
+        Task<IReadOnlyList<ProveedorSugerido>> BuscarParaElegirAsync(
+            string? texto, bool soloActivos, int? productoId, int cantidad, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Obtiene los productos asociados a un proveedor (relaciones activas, no eliminadas).

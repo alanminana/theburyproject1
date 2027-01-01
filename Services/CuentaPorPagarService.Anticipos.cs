@@ -95,6 +95,8 @@ namespace TheBuryProject.Services
                 return ResultadoCxp.Falla("El medio de pago no es válido.");
             if (request.Fecha is null || request.Fecha.Value.Year < 2000)
                 return ResultadoCxp.Falla("La fecha del anticipo es obligatoria.");
+            if (EsPosteriorAManana(request.Fecha.Value))
+                return ResultadoCxp.Falla("La fecha del anticipo no puede ser posterior a mañana.");
             if (request.Monto <= 0 || !TieneMaximoDosDecimales(request.Monto) || request.Monto > ImporteMaximo)
                 return ResultadoCxp.Falla("El monto del anticipo debe ser mayor que cero (máximo 2 decimales).");
             if (request.ChequeId.HasValue && request.Medio != MedioPagoProveedor.Cheque)

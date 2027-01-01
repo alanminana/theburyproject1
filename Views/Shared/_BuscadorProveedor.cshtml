@@ -1,0 +1,32 @@
+@model BuscadorProveedorVista
+@* S-04: buscador de proveedor, en lugar de un desplegable con todos (Pagar, Anticipar, el comprobante y la orden de compra). Se escribe
+   parte del nombre, el CUIT con o sin guiones o el contacto, y se elige de la lista (.erp-sugerencias, proveedor-buscador.js sobre
+   erp-sugerencias.js, los dos en _Layout). Se envía el campo oculto con el id; el texto es solo para buscar. Los datos vienen de
+   GET /api/proveedores/buscar (ProveedoresApiController), con el permiso de quien usa el buscador. El servidor valida el id.
+   Los data-* van siempre con valor: Razor no omite un atributo data-* aunque su valor sea null. *@
+@{
+    var buscar = Model.Id + "-buscar";
+    var ayudaId = Model.Ayuda is null ? null : buscar + "-ayuda";
+    var errorId = Model.Error is null ? null : buscar + "-error";
+    var describe = string.Join(" ", new[] { ayudaId, errorId }.Where(x => x is not null));
+}
+<div class="erp-campo min-w-0">
+    <label for="@buscar">@Model.Etiqueta</label>
+    <input id="@buscar" type="text" class="input-erp" autocomplete="off" spellcheck="false" maxlength="100"
+           value="@Model.ProveedorNombre" required="@Model.Requerido"
+           placeholder="Nombre, CUIT o contacto"
+           data-proveedor-buscador data-proveedor-destino="#@Model.Id"
+           data-proveedor-solo-activos="@(Model.SoloActivos ? "true" : "false")"
+           data-proveedor-producto="@Model.ProductoId"
+           aria-invalid="@(Model.Error is null ? null : "true")"
+           aria-describedby="@(describe.Length > 0 ? describe : null)" />
+    <input type="hidden" id="@Model.Id" name="@Model.Name" value="@Model.ProveedorId" />
+    @if (Model.Ayuda is not null)
+    {
+        <p id="@ayudaId" class="erp-campo__ayuda">@Model.Ayuda</p>
+    }
+    @if (Model.Error is not null)
+    {
+        <p id="@errorId" class="erp-campo__error">@Model.Error</p>
+    }
+</div>
