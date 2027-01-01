@@ -75,9 +75,10 @@ async function registrarComprobante(page, proveedorId, { tipo, numero, neto }) {
     await page.locator('#ImporteNeto').fill(neto);
     await page.locator('#ImporteIva').fill('0');
     await page.getByRole('button', { name: 'Registrar comprobante' }).click();
-    await expect(page).toHaveURL(/\/CuentaPorPagar\/Detalle\/\d+/);
+    // Tanda 5: una nota de crédito con facturas con saldo sigue en «Usar en facturas» (ImputarNotaCredito/{id}, el id de la nota).
+    await expect(page).toHaveURL(/\/CuentaPorPagar\/(Detalle|ImputarNotaCredito)\/\d+/);
     await expect(page.getByText(/^Registraste la (factura|nota de débito|nota de crédito) /)).toBeVisible();
-    return Number(page.url().match(/Detalle\/(\d+)/)[1]);
+    return Number(page.url().match(/(?:Detalle|ImputarNotaCredito)\/(\d+)/)[1]);
 }
 
 function trackFailures(page) {
