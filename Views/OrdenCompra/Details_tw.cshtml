@@ -129,9 +129,10 @@
                         </a>
                         break;
                     case { } accion when OrdenCompraAccionesUi.Destino(accion) is { } destino:
+                        @* Confirmación declarativa (csp-actions.js), como la fila del listado: la acción y su consecuencia. *@
                         <form asp-action="CambiarEstado" method="post" id="form-cambiar-estado" data-prevent-double-submit
-                              data-oc-estado="@OrdenCompraUiHelper.EstadoNombre(destino)" data-oc-accion="@OrdenCompraAccionesUi.Texto(accion)"
-                              data-oc-aviso="@OrdenCompraUiHelper.AvisoCambio(Model.Numero, destino, puedeCancelar)">
+                              data-confirm-tone="primary" data-confirm-title="@OrdenCompraAccionesUi.Texto(accion)" data-confirm-label="@OrdenCompraAccionesUi.Texto(accion)"
+                              data-confirm-message="@OrdenCompraUiHelper.AvisoCambio(Model.Numero, destino, puedeCancelar)">
                             <input type="hidden" name="id" value="@Model.Id" />
                             <input type="hidden" name="nuevoEstado" value="@((int)destino)" />
                             <input type="hidden" name="returnUrl" value="@aqui" />
@@ -143,13 +144,13 @@
                         </form>
                         break;
                 }
-                @* D6 A: mientras la orden se puede cancelar, «Cancelar la orden» está a la vista. Su diálogo (ordencompra-details.js) dice
+                @* D6 A: mientras la orden se puede cancelar, «Cancelar la orden» está a la vista. Su diálogo (csp-actions.js) dice
                    que lo recibido queda en el stock (Q-23). *@
                 @if (puedeCancelar)
                 {
                     <form asp-action="CambiarEstado" method="post" id="form-cancelar-orden" data-prevent-double-submit
-                          data-oc-estado="@OrdenCompraUiHelper.EstadoNombre(EstadoOrdenCompra.Cancelada)"
-                          data-oc-aviso="@OrdenCompraUiHelper.AvisoCambio(Model.Numero, EstadoOrdenCompra.Cancelada, true)">
+                          data-confirm-tone="danger" data-confirm-title="Cancelar la orden" data-confirm-label="Sí, cancelar la orden" data-confirm-cancel-label="No, volver"
+                          data-confirm-message="@OrdenCompraUiHelper.AvisoCambio(Model.Numero, EstadoOrdenCompra.Cancelada, true)">
                         <input type="hidden" name="id" value="@Model.Id" />
                         <input type="hidden" name="nuevoEstado" value="@((int)EstadoOrdenCompra.Cancelada)" />
                         <input type="hidden" name="returnUrl" value="@aqui" />
@@ -175,8 +176,8 @@
                     {
                         var destino = OrdenCompraAccionesUi.Destino(avance)!.Value;
                         <form asp-action="CambiarEstado" method="post" id="@(avance == AccionOrdenCompra.MarcarEnTransito ? "form-marcar-en-transito" : "form-marcar-confirmada")" data-prevent-double-submit
-                              data-oc-estado="@OrdenCompraUiHelper.EstadoNombre(destino)" data-oc-accion="@OrdenCompraAccionesUi.Texto(avance)"
-                              data-oc-aviso="@OrdenCompraUiHelper.AvisoCambio(Model.Numero, destino, puedeCancelar)">
+                              data-confirm-tone="primary" data-confirm-title="@OrdenCompraAccionesUi.Texto(avance)" data-confirm-label="@OrdenCompraAccionesUi.Texto(avance)"
+                              data-confirm-message="@OrdenCompraUiHelper.AvisoCambio(Model.Numero, destino, puedeCancelar)">
                             <input type="hidden" name="id" value="@Model.Id" />
                             <input type="hidden" name="nuevoEstado" value="@((int)destino)" />
                             <input type="hidden" name="returnUrl" value="@aqui" />

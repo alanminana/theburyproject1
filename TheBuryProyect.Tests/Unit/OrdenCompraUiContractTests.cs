@@ -163,8 +163,10 @@ public class OrdenCompraUiContractTests
         // F7: la recepción dice que mueve stock y los diálogos llevan título propio.
         Assert.Contains("al stock de", js);
         Assert.Contains("title: 'Recibir mercadería'", js);
-        Assert.Contains("title: 'Cancelar la orden'", js);
-        Assert.Contains("Los estados solo avanzan", js);
+        // Los cambios de estado los confirma csp-actions.js con data-confirm-*, como la fila (purga de Proveedores, D3).
+        Assert.Contains("data-confirm-title=\"Cancelar la orden\"", ficha);
+        Assert.DoesNotContain("data-oc-aviso", ficha);
+        Assert.Contains("no se puede volver atrás", OrdenCompraUiHelper.AvisoCambio("OC-1", EstadoOrdenCompra.Enviada, true));
         // F2: «Recibir todo lo que falta» y el número de unidades pendientes en cada campo.
         Assert.Contains("id=\"btn-recibir-todo\"", ficha);
         Assert.Contains("data-pendiente=\"@pendiente\"", ficha);
@@ -272,7 +274,10 @@ public class OrdenCompraUiContractTests
         // WCAG 2.5.3 (axe label-content-name-mismatch): quien dicta por voz dice lo que ve.
         var fila = Leer("Views", "OrdenCompra", "_OrdenCompraFila.cshtml");
 
-        Assert.Contains("aria-label=\"Recibir mercadería de la orden @Model.Numero\">Recibir mercadería</a>", fila);
+        // El rótulo y el nombre accesible salen del mismo texto (OrdenCompraAccionesUi).
+        Assert.Contains("aria-label=\"@OrdenCompraAccionesUi.Texto(AccionOrdenCompra.Recibir) de la orden @Model.Numero\">@OrdenCompraAccionesUi.Texto(AccionOrdenCompra.Recibir)</a>", fila);
+        Assert.Contains("aria-label=\"@OrdenCompraAccionesUi.TextoEnFila(AccionOrdenCompra.RegistrarFactura) de la orden @Model.Numero\">@OrdenCompraAccionesUi.TextoEnFila(AccionOrdenCompra.RegistrarFactura)</a>", fila);
+        Assert.Equal("Recibir mercadería", OrdenCompraAccionesUi.Texto(AccionOrdenCompra.Recibir));
         Assert.Contains("aria-label=\"@texto: orden @Model.Numero\">@texto</button>", fila);
         Assert.Contains("aria-label=\"Ver orden @Model.Numero\">Ver</a>", fila);
         Assert.Contains("@Model.TotalRecibido de @Model.TotalItems unidades recibidas", fila);

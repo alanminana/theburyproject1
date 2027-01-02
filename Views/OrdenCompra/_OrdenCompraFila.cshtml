@@ -80,15 +80,15 @@
         @switch (principal)
         {
             case AccionOrdenCompra.Recibir:
-                <a data-ayuda-ancla="compras-recibir" class="btn-erp-secondary btn-erp-sm" href="@(detalle)#recibir" aria-label="Recibir mercadería de la orden @Model.Numero">Recibir mercadería</a>
+                <a data-ayuda-ancla="compras-recibir" class="btn-erp-secondary btn-erp-sm" href="@(detalle)#recibir" aria-label="@OrdenCompraAccionesUi.Texto(AccionOrdenCompra.Recibir) de la orden @Model.Numero">@OrdenCompraAccionesUi.Texto(AccionOrdenCompra.Recibir)</a>
                 break;
             case AccionOrdenCompra.RegistrarFactura:
                 <a data-ayuda-ancla="compras-cargar-factura-fila" class="btn-erp-secondary btn-erp-sm" asp-controller="CuentaPorPagar" asp-action="Crear"
-                   asp-route-ordenCompraId="@Model.Id" asp-route-returnUrl="@detalle" aria-label="Cargar factura de la orden @Model.Numero">Cargar factura</a>
+                   asp-route-ordenCompraId="@Model.Id" asp-route-returnUrl="@detalle" aria-label="@OrdenCompraAccionesUi.TextoEnFila(AccionOrdenCompra.RegistrarFactura) de la orden @Model.Numero">@OrdenCompraAccionesUi.TextoEnFila(AccionOrdenCompra.RegistrarFactura)</a>
                 break;
             case AccionOrdenCompra.Pagar when aPagar is not null:
                 <a class="btn-erp-secondary btn-erp-sm" asp-controller="CuentaPorPagar" asp-action="Pagar" asp-route-proveedorId="@aPagar.ProveedorId"
-                   asp-route-comprobanteId="@aPagar.Id" asp-route-returnUrl="@detalle" aria-label="Pagar la factura de la orden @Model.Numero">Pagar</a>
+                   asp-route-comprobanteId="@aPagar.Id" asp-route-returnUrl="@detalle" aria-label="Pagar la factura de la orden @Model.Numero">@OrdenCompraAccionesUi.Texto(AccionOrdenCompra.Pagar)</a>
                 break;
             case { } accion when OrdenCompraAccionesUi.Destino(accion) is { } destino:
                 var texto = OrdenCompraAccionesUi.Texto(accion);
@@ -151,7 +151,7 @@
             {
                 <a class="erp-menu__item" asp-controller="CuentaPorPagar" asp-action="Crear" asp-route-ordenCompraId="@Model.Id" asp-route-returnUrl="@detalle">
                     <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
-                    Cargar factura
+                    @OrdenCompraAccionesUi.TextoEnFila(AccionOrdenCompra.RegistrarFactura)
                 </a>
             }
             @if (pagarEnMas && aPagar is not null)
@@ -159,7 +159,7 @@
                 <a class="erp-menu__item" asp-controller="CuentaPorPagar" asp-action="Pagar" asp-route-proveedorId="@aPagar.ProveedorId"
                    asp-route-comprobanteId="@aPagar.Id" asp-route-returnUrl="@detalle">
                     <span class="material-symbols-outlined" aria-hidden="true">payments</span>
-                    Pagar
+                    @OrdenCompraAccionesUi.Texto(AccionOrdenCompra.Pagar)
                 </a>
             }
             @if (salidas)

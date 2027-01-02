@@ -2,8 +2,8 @@
  * ordencompra-details.js - ficha de una orden de compra
  *
  * - Auto-dismiss del aviso de éxito; el error (#toast-error) queda a la vista
- * - Confirmación de los cambios de estado (la acción principal, «Marcar como confirmada» y «Marcar en tránsito» de «Más», y
- *   «Cancelar la orden», a la vista) con el diálogo compartido
+ * - Los cambios de estado (la acción principal, «Marcar como confirmada» y «Marcar en tránsito» de «Más», y «Cancelar la orden»)
+ *   los confirma csp-actions.js con data-confirm-*, como la fila del listado
  * - Imprimir (la hoja A4 la arma ordencompra-module.css con @media print)
  * - Recepción: «Recibir mercadería» abre la columna «Recibo ahora» y su barra; resumen en vivo y confirmación. Lo que no se
  *   puede recibir no se corrige solo: se avisa junto al campo y la confirmación espera (P-15). Esc sale de la recepción.
@@ -19,7 +19,6 @@
         window.print();
     });
 
-    const ESTADO_CANCELADA = '5'; // EstadoOrdenCompra.Cancelada: la única destructiva (tono rojo)
     let confirmedSubmit = false;
 
     // Con el envío en vuelo (shared-ui.js, data-prevent-double-submit) no se vuelve a preguntar ni se reenvía.
@@ -38,38 +37,6 @@
             confirmedSubmit = false;
         }
     };
-
-    // Cambios de estado: cada formulario lleva el estado destino (nuevoEstado) y, desde la vista, el nombre del estado
-    // (data-oc-estado), el texto del botón (data-oc-accion) y la consecuencia (data-oc-aviso, OrdenCompraUiHelper.AvisoCambio).
-    document.querySelectorAll('#form-cambiar-estado, form[data-oc-estado]').forEach((form) => {
-        const campo = form.elements.namedItem('nuevoEstado');
-        if (!campo) return;
-
-        form.addEventListener('submit', (e) => {
-            if (confirmedSubmit || yaEnviando(form, e)) {
-                return;
-            }
-
-            e.preventDefault();
-
-            const label = form.dataset.ocEstado || campo.options?.[campo.selectedIndex]?.text?.trim() || '';
-            const accion = form.dataset.ocAccion || `Pasar a ${label}`;
-            const cancelar = campo.value === ESTADO_CANCELADA;
-
-            // El circuito solo avanza (OrdenCompraTransiciones) y cancelar no revierte lo ya recibido
-            // (OrdenCompraService.CambiarEstadoAsync). Sin confirmador no se envía: confirmAction ya cae a confirm() nativo.
-            const aviso = form.dataset.ocAviso || (cancelar
-                ? 'La orden queda cancelada y no se puede volver atrás. Lo que falta recibir ya no se recibe; lo ya recibido queda en stock.'
-                : `La orden pasa a ${label}. Los estados solo avanzan: después no se puede volver al anterior.`);
-            window.TheBury.confirmAction(
-                aviso,
-                () => reenviarConfirmado(form),
-                cancelar
-                    ? { title: 'Cancelar la orden', confirmLabel: 'Sí, cancelar la orden', cancelLabel: 'No, volver', tone: 'danger' }
-                    : { title: accion, confirmLabel: accion, tone: 'primary' }
-            );
-        });
-    });
 
     initRecepcion();
 
