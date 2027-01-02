@@ -9,16 +9,22 @@
     var anteriores = Model.NotasUtilizadas.Concat(Model.NotasVigentes.Where(nc => NotaCreditoUi.Vencida(nc, ahoraUtc)))
         .OrderByDescending(nc => nc.FechaEmision).ToList();
     string Dia(DateTime? fecha) => fecha?.AHoraComercial().ToString("dd/MM/yyyy") ?? "—";
+    // S-11: la devolución que se abre desde una nota vuelve a esta misma pantalla (Volver).
+    var vuelta = Context.Request.DireccionActual();
 }
 
 @{
+    // La primera columna, como en el listado de Clientes: el número de la nota en negrita abre, desde toda la fila, la devolución que
+    // la emitió (ahí están la nota y su comprobante fiscal). Debajo, cuándo se emitió y el comprobante fiscal, si ya se vinculó.
     async Task Nota(NotaCredito nc)
     {
-        <strong class="whitespace-nowrap">@nc.NumeroNotaCredito</strong>
-        <span class="venta-detalle__dato">Emitida el @Dia(nc.FechaEmision) por la <a class="erp-enlace whitespace-nowrap" asp-action="Detalles" asp-route-id="@nc.DevolucionId">devolución @(nc.Devolucion?.NumeroDevolucion ?? $"#{nc.DevolucionId}")</a></span>
+        var devolucion = nc.Devolucion?.NumeroDevolucion ?? $"#{nc.DevolucionId}";
+        <a class="erp-listado__numero" asp-action="Detalles" asp-route-id="@nc.DevolucionId" asp-route-returnUrl="@vuelta"
+           aria-label="@nc.NumeroNotaCredito: ver la devolución @devolucion, que la emitió">@nc.NumeroNotaCredito</a>
+        <span class="erp-listado__dato">Emitida el @Dia(nc.FechaEmision) por la devolución @devolucion</span>
         @if (!string.IsNullOrEmpty(nc.FiscalExternaNumero))
         {
-            <span class="venta-detalle__dato">Comprobante fiscal @nc.FiscalExternaTipo @nc.FiscalExternaPuntoVenta-@nc.FiscalExternaNumero</span>
+            <span class="erp-listado__dato">Comprobante fiscal @nc.FiscalExternaTipo @nc.FiscalExternaPuntoVenta-@nc.FiscalExternaNumero</span>
         }
     }
 
@@ -29,7 +35,8 @@
     }
 }
 
-@* Mismas piezas que el detalle de una venta (venta-detalle.css). *@
+@* Mismas piezas que el detalle de una venta (venta-detalle.css); las tablas, las del listado de Clientes (erp-listado.css), de borde a
+   borde en su sección y, a 640 px o menos, una tarjeta por nota. *@
 <div class="erp-legible venta-detalle">
     @* «‹ Volver a …» (Shared/_Volver): a la dirección de origen o, si no vino, a Devoluciones. *@
     <partial name="_Volver" />
@@ -86,29 +93,32 @@
         }
         else
         {
-            <table data-erp-cards class="erp-tabla venta-detalle__productos devolucion-notas">
-                <thead>
-                    <tr>
-                        <th scope="col" data-card="title">Nota de crédito</th>
-                        <th scope="col" data-card="half">Vence</th>
-                        <th scope="col" data-card="half">Estado</th>
-                        <th scope="col" data-card="half" class="erp-tabla__num">Importe</th>
-                        <th scope="col" data-card="half" class="erp-tabla__num">Saldo</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var nc in conSaldo)
-                    {
+            <div class="erp-listado__region" role="region" aria-label="Notas de crédito con saldo" tabindex="0">
+                <table class="erp-tabla erp-listado__tabla devolucion-notas" data-erp-cards>
+                    <caption class="sr-only">Notas de crédito con saldo de @Model.ClienteNombre</caption>
+                    <thead>
                         <tr>
-                            <td>@{ await Nota(nc); }</td>
-                            <td>@(nc.FechaVencimiento is null ? "No vence" : Dia(nc.FechaVencimiento))</td>
-                            <td>@{ Estado(nc); }</td>
-                            <td class="erp-tabla__num">@nc.MontoTotal.ToString("C2")</td>
-                            <td class="erp-tabla__num"><strong>@nc.MontoDisponible.ToString("C2")</strong></td>
+                            <th scope="col" data-col="numero">Nota de crédito</th>
+                            <th scope="col" data-col="vence">Vence</th>
+                            <th scope="col" data-col="estado">Estado</th>
+                            <th scope="col" data-col="importe" class="erp-tabla__num">Importe</th>
+                            <th scope="col" data-col="total" class="erp-tabla__num">Saldo</th>
                         </tr>
-                    }
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        @foreach (var nc in conSaldo)
+                        {
+                            <tr>
+                                <td data-col="numero">@{ await Nota(nc); }</td>
+                                <td data-col="vence"><span class="erp-listado__solo-tarjeta">Vence el </span>@(nc.FechaVencimiento is null ? "No vence" : Dia(nc.FechaVencimiento))</td>
+                                <td data-col="estado">@{ Estado(nc); }</td>
+                                <td data-col="importe" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Importe </span>@nc.MontoTotal.ToString("C2")</td>
+                                <td data-col="total" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Saldo </span><span class="erp-listado__total">@nc.MontoDisponible.ToString("C2")</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
         }
     </section>
 
@@ -119,30 +129,31 @@
                 Anteriores
                 <span class="erp-seccion__resumen">@anteriores.Count @(anteriores.Count == 1 ? "nota usada, vencida o cancelada" : "notas usadas, vencidas o canceladas")</span>
             </summary>
-            <div class="erp-seccion__cuerpo">
-                <table data-erp-cards class="erp-tabla venta-detalle__productos devolucion-notas">
+            <div class="erp-listado__region devolucion-notas__region" role="region" aria-label="Notas de crédito anteriores" tabindex="0">
+                <table class="erp-tabla erp-listado__tabla devolucion-notas" data-erp-cards>
+                    <caption class="sr-only">Notas de crédito anteriores de @Model.ClienteNombre: usadas, vencidas o canceladas</caption>
                     <thead>
                         <tr>
-                            <th scope="col" data-card="title">Nota de crédito</th>
-                            <th scope="col" data-card="half">Estado</th>
-                            <th scope="col" data-card="half" class="erp-tabla__num">Importe</th>
-                            <th scope="col" data-card="half" class="erp-tabla__num">Usado</th>
+                            <th scope="col" data-col="numero">Nota de crédito</th>
+                            <th scope="col" data-col="estado">Estado</th>
+                            <th scope="col" data-col="total" class="erp-tabla__num">Importe</th>
+                            <th scope="col" data-col="usado" class="erp-tabla__num">Usado</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var nc in anteriores)
                         {
                             <tr>
-                                <td>@{ await Nota(nc); }</td>
-                                <td>
+                                <td data-col="numero">@{ await Nota(nc); }</td>
+                                <td data-col="estado">
                                     @{ Estado(nc); }
                                     @if (NotaCreditoUi.Vencida(nc, ahoraUtc) && nc.FechaVencimiento != null)
                                     {
-                                        <span class="venta-detalle__dato">Venció el @Dia(nc.FechaVencimiento)</span>
+                                        <span class="erp-listado__dato">Venció el @Dia(nc.FechaVencimiento)</span>
                                     }
                                 </td>
-                                <td class="erp-tabla__num">@nc.MontoTotal.ToString("C2")</td>
-                                <td class="erp-tabla__num">@nc.MontoUtilizado.ToString("C2")</td>
+                                <td data-col="total" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Importe </span><span class="erp-listado__total">@nc.MontoTotal.ToString("C2")</span></td>
+                                <td data-col="usado" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Usado </span>@nc.MontoUtilizado.ToString("C2")</td>
                             </tr>
                         }
                     </tbody>
@@ -156,6 +167,7 @@
 <partial name="_AyudaDevolucion" />
 
 @section Styles {
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/venta-detalle.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/devolucion-module.css" asp-append-version="true" />
 }

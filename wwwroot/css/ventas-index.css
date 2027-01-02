@@ -37,16 +37,10 @@
     gap: 1rem;
 }
 
-.ventas-cerradas__lista > li {
-    display: grid;
-    grid-template-columns: 12rem 1fr auto;
-    gap: .25rem 1rem;
-    padding-block: .625rem;
-    border-top: 1px solid var(--pal-neutral-800);
-}
-
-@media (width < 640px) {
-    .ventas-cerradas__lista > li {
-        grid-template-columns: 1fr;
-    }
+/* candidato a erp-listado: la tabla de borde a borde en un <details class="erp-seccion">. Ese <details> no tiene relleno propio (lo
+   tienen su <summary> y su cuerpo), así que la tabla no se corre hacia afuera como en una <section>: solo toma el relleno de la
+   sección en la primera y la última columna (erp-listado.css), alineadas con el título. */
+details.erp-seccion > .erp-listado__region.ventas-cerradas__region {
+    margin-inline: 0;
+    margin-bottom: 0;
 }

@@ -15,6 +15,10 @@
     var ordenActual = filtro.OrderBy?.ToLowerInvariant();
     var texto = filtro.Buscar ?? filtro.Numero;
     var enPanel = new[] { filtro.FechaDesde != null, filtro.FechaHasta != null, filtro.Estado != null, filtro.TipoPago != null, filtro.EstadoAutorizacion != null }.Count(x => x);
+
+    // Armado como el listado de Clientes: las pestañas del módulo van en la tarjeta del listado (no en la barra del layout).
+    ViewData["SinBarraModulo"] = true;
+    var barra = NavegacionModulos.Barra(User, "Venta", "Index");
 }
 
 <div id="venta-index-rework" class="erp-legible erp-listado">
@@ -49,8 +53,20 @@
     }
 
     <section class="card-erp-panel" aria-label="Listado de ventas">
-        <div class="erp-listado__barra">
-            <form asp-action="Index" method="get" data-listado="ventas-resultados" class="erp-listado__buscar" role="search">
+        @* Las pestañas del módulo, solas: «Nueva venta» va con la búsqueda (no compite con la pestaña activa). *@
+        @if (barra is not null)
+        {
+            <div class="modulo-cabeza erp-listado__cabeza">
+                <partial name="_ModuloTabsNav" model="barra" />
+            </div>
+        }
+
+        <div class="erp-listado__barra erp-listado__barra--busqueda">
+            @* Búsqueda en vivo (erp-listado.js): filtra mientras se escribe y Enter la envía; pide solo la región de resultados con
+               ?parcial=true. El filtro rápido, el cliente, el envío y el orden viajan ocultos; fechas, estado, forma de pago y
+               autorización, en «Más filtros». Cambiar algo vuelve a la página 1. *@
+            <form asp-action="Index" method="get" data-listado="ventas-resultados" class="erp-listado__buscar" role="search"
+                  aria-label="Buscar y filtrar ventas">
                 @if (filtro.Vista != VistaVentas.Todas)
                 {
                     <input type="hidden" name="Vista" value="@filtro.Vista" />
@@ -68,16 +84,16 @@
                     <input type="hidden" name="OrderBy" value="@ordenActual" />
                     <input type="hidden" name="OrderDirection" value="@filtro.OrderDirection" />
                 }
-                <label class="sr-only" for="venta-buscar">Buscar por número de venta, cliente o documento</label>
-                <input id="venta-buscar" class="input-erp" type="search" name="Buscar" value="@texto" autocomplete="off"
-                       placeholder="Número, cliente o documento" />
-                <button type="submit" class="btn-erp-secondary">
+                <div class="erp-listado__campo">
                     <span class="material-symbols-outlined" aria-hidden="true">search</span>
-                    Buscar
-                </button>
+                    <label class="sr-only" for="venta-buscar">Buscar por número de venta, cliente o documento</label>
+                    <input id="venta-buscar" class="input-erp" type="search" name="Buscar" value="@texto" autocomplete="off"
+                           placeholder="Número, cliente o documento" />
+                </div>
                 <button type="button" class="btn-erp-ghost" data-ayuda-ancla="venta-mas-filtros" popovertarget="ventas-filtros">
                     <span class="material-symbols-outlined" aria-hidden="true">tune</span>
-                    Más filtros@(enPanel > 0 ? $" ({enPanel})" : "")
+                    @* En el teléfono, «Filtros»: deja lugar a la búsqueda en el mismo renglón. *@
+                    <span class="erp-listado__texto-largo">Más filtros</span><span class="erp-listado__texto-corto">Filtros</span>@(enPanel > 0 ? $" ({enPanel})" : "")
                 </button>
 
                 <div id="ventas-filtros" class="erp-menu erp-listado__filtros" popover="auto" role="group" aria-label="Más filtros">
