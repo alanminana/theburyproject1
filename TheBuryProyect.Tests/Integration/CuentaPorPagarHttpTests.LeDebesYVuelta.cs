@@ -190,7 +190,7 @@ public partial class CuentaPorPagarHttpTests
 
         var pago = await HtmlAsync(operador, destino);
         Assert.Contains("Registraste el pago de " + CuentaPorPagarUiHelper.Moneda(250m).Replace('\u00a0', ' ') + " a Proveedor Aviso", pago);
-        Assert.Contains("Volver a Cuentas por pagar", pago);
+        Assert.Contains("Volver a Facturas", pago);
     }
 
     [Theory]

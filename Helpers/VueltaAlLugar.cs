@@ -23,13 +23,13 @@ namespace TheBuryProject.Helpers
             ["proveedor/details"] = "Volver al proveedor",
             ["ordencompra/index"] = "Volver a las órdenes de compra",
             ["ordencompra/details"] = "Volver a la orden",
-            ["cuentaporpagar/index"] = "Volver a Cuentas por pagar",
+            ["cuentaporpagar/index"] = "Volver a Facturas",
             ["cuentaporpagar/estadocuenta"] = "Volver a la cuenta corriente",
             ["cuentaporpagar/detalle"] = "Volver al comprobante",
             ["cuentaporpagar/pago"] = "Volver al pago",
             ["cuentaporpagar/anticipo"] = "Volver al anticipo",
-            ["cuentaporpagar/antiguedad"] = "Volver a la antigüedad de deuda",
-            ["tesoreria/index"] = "Volver a Tesorería",
+            ["cuentaporpagar/antiguedad"] = "Volver a Por proveedor",
+            ["tesoreria/index"] = "Volver a Pagos hechos",
         };
 
         /// <summary>
