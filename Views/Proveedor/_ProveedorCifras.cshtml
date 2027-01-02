@@ -64,9 +64,9 @@
                            asp-route-comprobanteId="@Model.UnicaVencidaId" asp-route-returnUrl="@vuelta"
                            class="btn-erp-secondary btn-erp-sm no-underline">Pagar lo vencido</a>
                     }
-                    @* PRV-16: la antigüedad de la deuda sale de «Más» y queda junto a lo vencido. *@
+                    @* PRV-16: la antigüedad de la deuda sale de «Más» y queda junto a lo vencido. Abre «Por proveedor» con este proveedor elegido (tanda 7). *@
                     <a asp-controller="CuentaPorPagar" asp-action="Antiguedad" asp-route-proveedorId="@Model.ProveedorId" asp-route-returnUrl="@vuelta"
-                       class="erp-enlace">Antigüedad de deuda</a>
+                       class="erp-enlace">Ver por antigüedad</a>
                 </p>
             </div>
         }
