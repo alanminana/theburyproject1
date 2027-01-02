@@ -63,6 +63,21 @@
         error = string.Join(" ", rechazo!.Errores.SelectMany(e => e.Value));
     }
     var avisosEnCuentas = Model.AbrirCuentas;
+
+    // «Más ▾ › Cuentas de pago» (TES-03): la ventana de las cuentas. Elegir un ítem cierra el menú y el foco vuelve a «Más».
+    void MenuMas()
+    {
+        <button type="button" id="tes-mas-boton" class="btn-erp-ghost" popovertarget="tes-mas" data-ayuda-ancla="tesoreria-mas">
+            Más
+            <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+        </button>
+        <div id="tes-mas" class="erp-menu" popover="auto">
+            <button type="button" class="erp-menu__item" data-dialogo-abrir="@PagosHechosViewModel.DialogoCuentas" data-ayuda-ancla="tesoreria-catalogo">
+                <span class="material-symbols-outlined" aria-hidden="true">account_balance</span>
+                Cuentas de pago
+            </button>
+        </div>
+    }
 }
 
 <div class="erp-legible erp-listado tes-pagos">
@@ -92,17 +107,18 @@
             @* TES-02: el período a la vista. Cada botón y «Ver» cambian el período; escribir una fecha no aplica nada (Q-42). *@
             <div class="tes-periodo">
                 <nav class="erp-filtros-rapidos" aria-label="Período">
-                    <a href="@Periodo(inicioMes, hoy)" aria-current="@(esEsteMes ? "true" : null)">Este mes</a>
-                    <a href="@Periodo(inicioMesPasado, finMesPasado)" data-ayuda-ancla="tesoreria-mes-pasado" aria-current="@(esMesPasado ? "true" : null)">Mes pasado</a>
+                    <a href="@Periodo(inicioMes, hoy)" aria-current="@(esEsteMes ? "true" : null)" data-tes-busqueda>Este mes</a>
+                    <a href="@Periodo(inicioMesPasado, finMesPasado)" data-ayuda-ancla="tesoreria-mes-pasado" aria-current="@(esMesPasado ? "true" : null)" data-tes-busqueda>Mes pasado</a>
                 </nav>
                 <form asp-action="Index" method="get" class="tes-periodo__fechas" aria-label="Otro período" data-ayuda-ancla="tesoreria-otro-periodo">
                     @if (f.Cuenta is int cuentaElegida)
                     {
                         <input type="hidden" name="cuenta" value="@cuentaElegida" />
                     }
-                    @if (!string.IsNullOrWhiteSpace(f.Busqueda))
+                    @if (Model.PuedeVerDetalle)
                     {
-                        <input type="hidden" name="busqueda" value="@f.Busqueda" />
+                        @* Sin búsqueda no se envía (disabled); la búsqueda en vivo lo pone al día (cuenta-por-pagar-listado.js). *@
+                        <input type="hidden" name="busqueda" value="@f.Busqueda" disabled="@string.IsNullOrWhiteSpace(f.Busqueda)" data-tes-busqueda />
                     }
                     <div class="erp-campo">
                         <label for="tes-desde">Desde</label>
@@ -123,52 +139,64 @@
                     <span class="erp-total__etiqueta">Salió @periodo</span>
                     <span class="erp-total__importe" data-tes-total>@CuentaPorPagarUiHelper.Moneda(r.Total)</span>
                 </div>
-                @if (porCuenta.Count > 0)
+                @if (porCuenta.Count > 0 && Model.PuedeVerDetalle)
                 {
                     <nav class="erp-filtros-rapidos" aria-label="Lo que salió de cada cuenta" data-ayuda-ancla="tesoreria-por-cuenta">
-                        <a href="@Enlace(("cuenta", null))" aria-current="@(f.Cuenta is null ? "true" : null)">Todas las cuentas</a>
+                        <a href="@Enlace(("cuenta", null))" aria-current="@(f.Cuenta is null ? "true" : null)" data-tes-busqueda>Todas las cuentas</a>
                         @foreach (var o in porCuenta)
                         {
                             var valor = (o.OrigenFondosId ?? PagosHechosFiltro.SinCuenta).ToString();
-                            <a href="@Enlace(("cuenta", valor))" aria-current="@(f.Cuenta?.ToString() == valor ? "true" : null)" data-tes-cuenta="@valor">
+                            <a href="@Enlace(("cuenta", valor))" aria-current="@(f.Cuenta?.ToString() == valor ? "true" : null)" data-tes-cuenta="@valor" data-tes-busqueda>
                                 <span>@NombreCuenta(o)</span>
                                 <span class="tes-resumen__importe">@CuentaPorPagarUiHelper.Moneda(o.Total)</span>
                             </a>
                         }
                     </nav>
                 }
+                else if (porCuenta.Count > 0)
+                {
+                    @* Sin la lista no hay nada que filtrar: cada cuenta con lo que salió, para leer (sin el ancla del recorrido, que dice «Tocá una»). *@
+                    <dl class="tes-resumen__cuentas">
+                        @foreach (var o in porCuenta)
+                        {
+                            <div>
+                                <dt>@NombreCuenta(o)</dt>
+                                <dd class="tes-resumen__importe">@CuentaPorPagarUiHelper.Moneda(o.Total)</dd>
+                            </div>
+                        }
+                    </dl>
+                }
             }
             <p class="erp-campo__ayuda">Registro administrativo: no mueve la Caja de ventas.</p>
         </div>
 
         <div class="erp-listado__barra erp-listado__barra--busqueda">
-            @* Búsqueda en vivo (erp-listado.js): filtra mientras se escribe y Enter envía. El período y la cuenta viajan ocultos. *@
-            <form id="tes-buscar-form" data-ayuda-ancla="tesoreria-buscar" asp-action="Index" method="get" data-listado="tes-resultados"
-                  class="erp-listado__buscar" role="search" aria-label="Buscar pagos y adelantos">
-                <input type="hidden" name="desde" value="@desde.ToString("yyyy-MM-dd")" />
-                <input type="hidden" name="hasta" value="@hasta.ToString("yyyy-MM-dd")" />
-                @if (f.Cuenta is int cuentaBuscada)
-                {
-                    <input type="hidden" name="cuenta" value="@cuentaBuscada" />
-                }
-                <div class="erp-listado__campo">
-                    <span class="material-symbols-outlined" aria-hidden="true">search</span>
-                    <label class="sr-only" for="tes-busqueda">Proveedor, referencia o número</label>
-                    <input id="tes-busqueda" class="input-erp" type="search" name="busqueda" value="@f.Busqueda" maxlength="100" autocomplete="off"
-                           placeholder="Proveedor, referencia o número" />
+            @if (Model.PuedeVerDetalle)
+            {
+                @* Búsqueda en vivo (erp-listado.js): filtra mientras se escribe y Enter envía. El período y la cuenta viajan ocultos. *@
+                <form id="tes-buscar-form" data-ayuda-ancla="tesoreria-buscar" asp-action="Index" method="get" data-listado="tes-resultados"
+                      class="erp-listado__buscar" role="search" aria-label="Buscar pagos y adelantos">
+                    <input type="hidden" name="desde" value="@desde.ToString("yyyy-MM-dd")" />
+                    <input type="hidden" name="hasta" value="@hasta.ToString("yyyy-MM-dd")" />
+                    @if (f.Cuenta is int cuentaBuscada)
+                    {
+                        <input type="hidden" name="cuenta" value="@cuentaBuscada" />
+                    }
+                    <div class="erp-listado__campo">
+                        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+                        <label class="sr-only" for="tes-busqueda">Proveedor, referencia o número</label>
+                        <input id="tes-busqueda" class="input-erp" type="search" name="busqueda" value="@f.Busqueda" maxlength="100" autocomplete="off"
+                               placeholder="Proveedor, referencia o número" />
+                    </div>
+                    @{ MenuMas(); }
+                </form>
+            }
+            else
+            {
+                <div class="erp-listado__buscar">
+                    @{ MenuMas(); }
                 </div>
-                @* «Más ▾ › Cuentas de pago» (TES-03): la ventana de las cuentas. Elegir un ítem cierra el menú y el foco vuelve a «Más». *@
-                <button type="button" class="btn-erp-ghost" popovertarget="tes-mas" data-ayuda-ancla="tesoreria-mas">
-                    Más
-                    <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
-                </button>
-                <div id="tes-mas" class="erp-menu" popover="auto">
-                    <button type="button" class="erp-menu__item" data-dialogo-abrir="@PagosHechosViewModel.DialogoCuentas" data-ayuda-ancla="tesoreria-catalogo">
-                        <span class="material-symbols-outlined" aria-hidden="true">account_balance</span>
-                        Cuentas de pago
-                    </button>
-                </div>
-            </form>
+            }
         </div>
 
         <partial name="_PagosHechosResultados" model="Model" />
@@ -177,7 +205,7 @@
 
 @* «Cuentas de pago» (TES-03, 05 y 06): de dónde sale el dinero. Sin tesoreria.configure, solo para consultar. *@
 @* Razor no omite un atributo data-* nulo: data-dialogo-al-cargar va escrito solo cuando se pide la ventana. *@
-<dialog id="@PagosHechosViewModel.DialogoCuentas" class="erp-dialogo erp-legible tes-cuentas" aria-labelledby="tes-cuentas-titulo"@(Model.AbrirCuentas ? " data-dialogo-al-cargar" : "")>
+<dialog id="@PagosHechosViewModel.DialogoCuentas" class="erp-dialogo erp-legible tes-cuentas" aria-labelledby="tes-cuentas-titulo" data-dialogo-volver="tes-mas-boton"@(Model.AbrirCuentas ? " data-dialogo-al-cargar" : "")>
     <div class="erp-dialogo__cabecera">
         <h2 id="tes-cuentas-titulo" class="erp-dialogo__titulo">Cuentas de pago</h2>
         <button type="button" class="btn-erp-icon" data-dialogo-cerrar aria-label="Cerrar">
@@ -261,7 +289,7 @@
                                                   data-confirm="Se elimina la cuenta @o.Nombre: deja de aparecer en Pagos hechos y de ofrecerse para pagos y adelantos a proveedores."
                                                   data-confirm-title="Eliminar la cuenta de pago"
                                                   data-confirm-label="Eliminar">
-                                                <input type="hidden" name="returnUrl" value="@volverCuentas" />
+                                                <input type="hidden" name="returnUrl" value="@volverCuentas" data-tes-busqueda />
                                                 <button type="submit" class="btn-erp-danger btn-erp-sm" data-ayuda-ancla="tesoreria-eliminar">Eliminar<span class="sr-only"> @o.Nombre</span></button>
                                             </form>
                                         }
@@ -296,4 +324,5 @@
 
 @section Scripts {
     <script src="~/js/erp-listado.js" asp-append-version="true"></script>
+    <script src="~/js/cuenta-por-pagar-listado.js" asp-append-version="true"></script>
 }

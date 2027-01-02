@@ -78,7 +78,7 @@ namespace TheBuryProject.Services
                 {
                     movimientos.Add(new MovimientoCuentaPorPagar
                     {
-                        Fecha = (c.FechaAnulacion ?? c.FechaEmision).Date,
+                        Fecha = DiaDeLaAnulacion(c.FechaAnulacion, c.FechaEmision),
                         Tipo = TipoMovimientoCuentaPorPagar.AnulacionComprobante,
                         Descripcion = $"Anulación de {NombreTipo(c.Tipo).ToLowerInvariant()} {c.NumeroComprobante}",
                         Debe = esNc ? c.ImporteTotal : 0m,
@@ -104,7 +104,7 @@ namespace TheBuryProject.Services
                 {
                     movimientos.Add(new MovimientoCuentaPorPagar
                     {
-                        Fecha = (p.FechaAnulacion ?? p.Fecha).Date,
+                        Fecha = DiaDeLaAnulacion(p.FechaAnulacion, p.Fecha),
                         Tipo = TipoMovimientoCuentaPorPagar.AnulacionPago,
                         Descripcion = "Anulación del " + EnMinuscula(CuentaPorPagarUiHelper.NumeroPago(p.Id)),
                         Detalle = NombreMedio(p.Medio),
@@ -129,7 +129,7 @@ namespace TheBuryProject.Services
                 {
                     movimientos.Add(new MovimientoCuentaPorPagar
                     {
-                        Fecha = (a.FechaAnulacion ?? a.Fecha).Date,
+                        Fecha = DiaDeLaAnulacion(a.FechaAnulacion, a.Fecha),
                         Tipo = TipoMovimientoCuentaPorPagar.AnulacionAnticipo,
                         Descripcion = "Anulación del " + EnMinuscula(CuentaPorPagarUiHelper.NumeroAdelanto(a.Id)),
                         Detalle = NombreMedio(a.Medio),
@@ -220,6 +220,13 @@ namespace TheBuryProject.Services
             estado.PrimerMovimientoPagina = filas.Count == 0 ? 0 : primera + 1;
             estado.Movimientos = filas;
         }
+
+        // La anulación se guarda en UTC (_reloj.AhoraUtc) y las demás fechas son días comerciales. Con el día UTC, lo que se anula
+        // el 31/12 a las 22 quedaba en el 01/01: fuera del período «Del 01/12 al 31/12» y dentro del saldo anterior del año siguiente.
+        private DateTime DiaDeLaAnulacion(DateTime? anulacionUtc, DateTime respaldo) =>
+            anulacionUtc is { } utc
+                ? TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), _reloj.ZonaComercial).Date
+                : respaldo.Date;
 
         private static string ComoSePago(MedioPagoProveedor medio, string? referencia) =>
             NombreMedio(medio) + (string.IsNullOrWhiteSpace(referencia) ? "" : $" ({referencia})");

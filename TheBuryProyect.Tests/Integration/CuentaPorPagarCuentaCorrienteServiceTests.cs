@@ -306,6 +306,36 @@ public class CuentaPorPagarCuentaCorrienteServiceTests : IDisposable
         Assert.False(string.IsNullOrWhiteSpace(detallePago.ProveedorCuit));
     }
 
+    // ── la anulación, en el día comercial ──────────────────────────────
+
+    [Fact]
+    public async Task Anulacion_ALas22DelUltimoDia_QuedaEnEsePeriodoYNoEnElSiguiente()
+    {
+        // 31/12/2026 a las 22 en Argentina es el 01/01/2027 a la 01 en UTC. La anulación se guarda en UTC.
+        var reloj = RelojComercialFijo.EnUtc(new DateTimeOffset(2027, 1, 1, 1, 0, 0, TimeSpan.Zero));
+        var service = new CuentaPorPagarService(_context, reloj, NullLogger<CuentaPorPagarService>.Instance);
+        var prov = new Proveedor { Cuit = Interlocked.Increment(ref _seq).ToString(), RazonSocial = "Proveedor del fin de año", Activo = true };
+        _context.Proveedores.Add(prov);
+        await _context.SaveChangesAsync();
+        var factura = await service.RegistrarComprobanteAsync(new ComprobanteProveedorRequest
+        {
+            ProveedorId = prov.Id, Tipo = TipoComprobanteProveedor.Factura, NumeroComprobante = "A-0001-00009999",
+            FechaEmision = new DateTime(2026, 12, 15), ImporteNeto = 1000m, ImporteIva = 210m, ImporteTotal = 1210m
+        }, "tester");
+        Assert.True(factura.Ok, factura.Error);
+        var anulada = await service.AnularComprobanteAsync(factura.Id!.Value, "Cargada dos veces", "tester");
+        Assert.True(anulada.Ok, anulada.Error);
+
+        var diciembre = await service.ObtenerEstadoCuentaAsync(prov.Id,
+            new ConsultaEstadoCuenta(Desde: new DateTime(2026, 12, 1), Hasta: new DateTime(2026, 12, 31)));
+
+        Assert.NotNull(diciembre);
+        var anulacion = Assert.Single(diciembre!.Movimientos, m => m.Tipo == TipoMovimientoCuentaPorPagar.AnulacionComprobante);
+        Assert.Equal(new DateTime(2026, 12, 31), anulacion.Fecha);
+        Assert.Equal(0m, diciembre.SaldoAnterior);
+        Assert.Equal(0m, diciembre.SaldoFinalPeriodo);
+    }
+
     // ── el período pedido en la dirección ──────────────────────────────
 
     [Fact]

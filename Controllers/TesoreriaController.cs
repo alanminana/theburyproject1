@@ -114,6 +114,17 @@ namespace TheBuryProject.Controllers
 
         private async Task<PagosHechosViewModel> ArmarAsync(PagosHechosFiltro filtro, bool conResumen)
         {
+            // Cada pago y adelanto (el proveedor, el importe, la referencia) son datos de Cuentas por pagar: la lista pide además
+            // cuentasporpagar.view (diagnóstico de Proveedores, S-09). Sin ese permiso queda lo de Tesorería de siempre, el período y lo
+            // que salió de cada cuenta, y ni la búsqueda ni la cuenta filtran: la suma de una búsqueda diría a quién se le pagó.
+            var verDetalle = User.TienePermiso("cuentasporpagar", "view");
+            if (!verDetalle)
+            {
+                filtro.Busqueda = null;
+                filtro.Cuenta = null;
+                filtro.Pagina = 1;
+            }
+
             var lista = await _service.ListarPagosHechosAsync(filtro);
             // El período ya completo y en orden (el mismo del resumen): con él se arman los enlaces.
             filtro.Desde = lista.Desde;
@@ -124,14 +135,21 @@ namespace TheBuryProject.Controllers
                 Filtro = filtro,
                 Lista = lista,
                 PuedeConfigurar = User.TienePermiso("tesoreria", "configure"),
-                PuedeVerDetalle = User.TienePermiso("cuentasporpagar", "view"),
+                PuedeVerDetalle = verDetalle,
                 PuedeVerProveedor = User.TienePermiso("proveedores", "view"),
-                PuedeRegistrarPagos = User.TienePermiso("cuentasporpagar", "pay")
+                // CuentaPorPagar/Pagar pide los dos: cuentasporpagar.view (la clase) y cuentasporpagar.pay.
+                PuedeRegistrarPagos = verDetalle && User.TienePermiso("cuentasporpagar", "pay")
             };
             if (conResumen)
             {
                 modelo.Resumen = await _service.ObtenerResumenAsync(lista.Desde, lista.Hasta);
                 modelo.Cuentas = await _service.ListarOrigenesAsync();
+            }
+            else if (filtro.Cuenta is int idCuenta && idCuenta != PagosHechosFiltro.SinCuenta
+                     && await _service.ObtenerOrigenAsync(idCuenta) is { } elegida)
+            {
+                // La búsqueda en vivo no trae el resumen: el nombre de la cuenta elegida sale de acá aunque no haya pagos que coincidan.
+                modelo.Cuentas = [elegida];
             }
             return modelo;
         }

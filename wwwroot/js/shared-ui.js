@@ -463,6 +463,8 @@ TheBury.confirmActionWithNote = function (message, onConfirm, notePlaceholder) {
  *   <button data-dialogo-abrir="id">       abre <dialog id="id"> con showModal()
  *   <button data-dialogo-cerrar>           cierra el diálogo que lo contiene
  *   <dialog data-dialogo-al-cargar>        se abre solo al cargar la página (enlaces directos a una acción)
+ *   <dialog data-dialogo-volver="id">      al cerrarse sin que nadie lo haya abierto (al cargar o desde otro script), el foco va al
+ *                                          elemento con ese id, en lugar de quedar en el cuerpo de la página
  * Foco inicial: el elemento con autofocus. Foco, Escape y retorno al botón los resuelve el navegador. No se cierran con un clic
  * afuera: se perdería lo escrito.
  */
@@ -482,6 +484,15 @@ TheBury.confirmActionWithNote = function (message, onConfirm, notePlaceholder) {
         if (cierra && cierra.closest('dialog')) cierra.closest('dialog').close();
     });
     document.addEventListener('DOMContentLoaded', function () {
+        // El navegador devuelve el foco a lo que lo tenía al abrir. Sin eso (se abrió al cargar), el foco sigue en el diálogo al
+        // cerrarse y después cae al cuerpo de la página.
+        document.querySelectorAll('dialog[data-dialogo-volver]').forEach(function (dialogo) {
+            dialogo.addEventListener('close', function () {
+                var destino = document.getElementById(dialogo.getAttribute('data-dialogo-volver'));
+                var foco = document.activeElement;
+                if (destino && (!foco || foco === document.body || dialogo.contains(foco))) destino.focus();
+            });
+        });
         abrir(document.querySelector('dialog[data-dialogo-al-cargar]'));
     });
 })();

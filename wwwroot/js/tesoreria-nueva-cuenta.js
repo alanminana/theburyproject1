@@ -290,9 +290,26 @@
             if (e.persisted && ocupado) { ocupar(false); }
         });
 
+        // Un rechazo del servidor dibuja lo que se escribió como valor del campo, así que form.reset() volvería a eso: lo guardado viene
+        // aparte (script[data-tes-guardado]) y, al cerrar, pasa a ser el valor de partida de cada campo.
+        const guardado = form.querySelector('script[data-tes-guardado]');
+        function volverALoGuardado() {
+            let datos;
+            try { datos = JSON.parse(guardado.textContent || '{}'); } catch { return; }
+            Array.from(form.elements).forEach(el => {
+                if (!(el instanceof HTMLInputElement) || !(el.name.toLowerCase() in datos)) { return; }
+                const valor = datos[el.name.toLowerCase()];
+                if (el.type === 'checkbox') { el.defaultChecked = valor === true; }
+                else if (el.type === 'radio') { el.defaultChecked = el.value === String(valor); }
+                else if (el.type !== 'hidden') { el.defaultValue = valor == null ? '' : String(valor); }
+            });
+            guardado.remove();
+        }
+
         // Cancelar una edición: la próxima vez se abre con los datos guardados, no con lo que se dejó a medio cambiar.
         dialogo.addEventListener('close', () => {
             if (!esEdicion || ocupado) { return; }
+            if (guardado && guardado.isConnected) { volverALoGuardado(); }
             form.reset();
             limpiarErrores();
             codigoPropio = codigo.value !== '';

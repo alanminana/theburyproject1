@@ -13,7 +13,7 @@ namespace TheBuryProject.Tests.Integration;
 /// <summary>
 /// «Pagos hechos» (Tesoreria/Index, tanda 7 de Proveedores) por el pipeline HTTP real y Razor real: la lista de pagos y adelantos del
 /// período con los totales de siempre, el filtro por cuenta, el estado vacío, la búsqueda en vivo (?parcial=true), los permisos que decide
-/// el servidor («Ver» y el número con cuentasporpagar.view; el proveedor con proveedores.view), las páginas de antes (Crear y Editar) que
+/// el servidor (la lista con cuentasporpagar.view, como dice el diagnóstico; el proveedor con proveedores.view), las páginas de antes (Crear y Editar) que
 /// ahora abren la ventana, y la ventana de una cuenta que el servidor reabre con el error. Los datos son de marzo de 2003, un mes que
 /// ninguna otra prueba de esta clase usa.
 /// </summary>
@@ -21,6 +21,7 @@ namespace TheBuryProject.Tests.Integration;
 public class TesoreriaPagosHechosHttpTests : IClassFixture<CustomWebApplicationFactory>, IAsyncLifetime
 {
     private const string ConDetalleUserId = "test-tes-pagos-con-detalle-id";
+    private const string PagaSinVerUserId = "test-tes-pagos-paga-sin-ver-id";
     private const string Periodo = "/Tesoreria?desde=2003-03-01&hasta=2003-03-31";
     private static int _seq;
     private readonly CustomWebApplicationFactory _factory;
@@ -36,6 +37,7 @@ public class TesoreriaPagosHechosHttpTests : IClassFixture<CustomWebApplicationF
         await _factory.SeedUserWithTesoreriaSoloVerAsync();
         await _factory.SeedUserWithTesoreriaConfiguradorAsync();
         await SembrarUsuarioAsync(ConDetalleUserId, 8970, "tesoreria.view", "cuentasporpagar.view", "proveedores.view");
+        await SembrarUsuarioAsync(PagaSinVerUserId, 8960, "tesoreria.view", "cuentasporpagar.pay");
         _datos = await SembrarMarzo2003Async();
     }
 
@@ -44,26 +46,34 @@ public class TesoreriaPagosHechosHttpTests : IClassFixture<CustomWebApplicationF
     // ── la lista y los totales ──────────────────────────────────────────────────
 
     [Fact]
-    public async Task SoloConTesoreria_VeLaListaYLosTotales_SinVerNiEnlacesAlPagoNiAlProveedor()
+    public async Task SoloConTesoreria_VeLoQueSalioDeCadaCuenta_SinLaListaDePagosNiLaBusqueda()
     {
         using var soloVer = _factory.CreateClientWithUserId(CustomWebApplicationFactory.TesoreriaSoloVerUserId);
 
         var html = await HtmlAsync(soloVer, Periodo);
 
+        // Lo de Tesorería de siempre: lo que salió y lo de cada cuenta, para leer (no filtra: no hay lista).
         Assert.Contains("Salió en marzo de 2003", html);
         Assert.Contains($"<span class=\"erp-total__importe\" data-tes-total>{CuentaPorPagarUiHelper.Moneda(1334.50m)}</span>", html);
-        Assert.Contains($"Pago n.º {_datos.PagoId}", html);
-        Assert.Contains($"Adelanto n.º {_datos.AdelantoId}", html);
-        Assert.Contains("<span class=\"badge-erp badge-erp-neutral\">Anulado</span>", html);
-        Assert.Contains("1 anulado no suma", html);
+        Assert.Contains("<dl class=\"tes-resumen__cuentas\">", html);
+        Assert.Contains($"<dd class=\"tes-resumen__importe\">{CuentaPorPagarUiHelper.Moneda(1234.50m)}</dd>", html);
+        Assert.Contains("<dt>Efectivo pagos hechos (inactiva)</dt>", html);
+        Assert.DoesNotContain("data-tes-cuenta", html);
         Assert.Contains("Registro administrativo: no mueve la Caja de ventas.", html);
         Assert.DoesNotContain("data-dialogo-al-cargar", html); // la ventana de las cuentas se abre solo si se pide
-        // Sin cuentasporpagar.view ni proveedores.view: ningún enlace al pago, al adelanto ni a la ficha, y sin «Ver».
+        Assert.Contains("data-dialogo-abrir=\"tes-cuentas\"", html); // «Más › Cuentas de pago» sigue
+        // Sin cuentasporpagar.view, cada pago y adelanto no se manda (son datos de Cuentas por pagar): ni su número, ni el proveedor,
+        // ni la búsqueda, ni el conteo con lo que suma.
+        Assert.Contains("tu usuario necesita poder ver «Cuentas por Pagar».", html);
+        Assert.DoesNotContain($"Pago n.º {_datos.PagoId}", html);
+        Assert.DoesNotContain($"Adelanto n.º {_datos.AdelantoId}", html);
+        Assert.DoesNotContain("Proveedor Pagos Hechos SRL", html);
+        Assert.DoesNotContain("PH-REF", html);
+        Assert.DoesNotContain("tes-buscar-form", html);
+        Assert.DoesNotContain("tes-conteo", html);
         Assert.DoesNotContain("/CuentaPorPagar/Pago/", html);
         Assert.DoesNotContain("/CuentaPorPagar/Anticipo/", html);
         Assert.DoesNotContain("/Proveedor/Details/", html);
-        Assert.DoesNotContain("erp-listado__numero", html);
-        Assert.DoesNotMatch(@">Ver<span class=""sr-only""> el (pago|adelanto)", html);
         // Sin tesoreria.configure: ni crear ni editar ni eliminar cuentas.
         Assert.DoesNotContain("data-tes-nueva-cuenta", html);
         Assert.DoesNotContain("/Tesoreria/Eliminar/", html);
@@ -87,10 +97,10 @@ public class TesoreriaPagosHechosHttpTests : IClassFixture<CustomWebApplicationF
     [Fact]
     public async Task CadaCuenta_FiltraLaLista_QueSumaLoMismoQueSuTotal_YElFiltroSeQuita()
     {
-        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.TesoreriaSoloVerUserId);
+        using var client = _factory.CreateClientWithUserId(ConDetalleUserId);
         var todo = await HtmlAsync(client, Periodo);
         // El total de cada cuenta es un enlace que filtra la lista; la cuenta desactivada lo dice.
-        Assert.Contains($"<a href=\"/Tesoreria?desde=2003-03-01&hasta=2003-03-31&cuenta={_datos.Banco}\" data-tes-cuenta=\"{_datos.Banco}\">", todo);
+        Assert.Contains($"<a href=\"/Tesoreria?desde=2003-03-01&hasta=2003-03-31&cuenta={_datos.Banco}\" data-tes-cuenta=\"{_datos.Banco}\" data-tes-busqueda>", todo);
         Assert.Contains($"<span class=\"tes-resumen__importe\">{CuentaPorPagarUiHelper.Moneda(1234.50m)}</span>", todo);
         Assert.Contains("<span>Efectivo pagos hechos (inactiva)</span>", todo);
         Assert.Contains(" · suman <strong data-tes-suma>" + CuentaPorPagarUiHelper.Moneda(1334.50m) + "</strong>", todo);
@@ -122,12 +132,18 @@ public class TesoreriaPagosHechosHttpTests : IClassFixture<CustomWebApplicationF
         Assert.DoesNotContain("data-tes-cuenta", html);
         Assert.DoesNotContain("Pagos y adelantos a proveedores en enero de 2001", html); // el título de la tabla
         Assert.DoesNotContain("/CuentaPorPagar/Pagar", html); // sin cuentasporpagar.pay no se ofrece «Registrar pago»
+
+        // CuentaPorPagar/Pagar pide también cuentasporpagar.view: con pay solo, tampoco se ofrece.
+        using var pagaSinVer = _factory.CreateClientWithUserId(PagaSinVerUserId);
+        var sinVer = await HtmlAsync(pagaSinVer, "/Tesoreria?desde=2001-01-01&hasta=2001-01-31");
+        Assert.Contains("<p class=\"erp-vacio__titulo\">No hubo pagos ni adelantos en enero de 2001</p>", sinVer);
+        Assert.DoesNotContain("/CuentaPorPagar/Pagar", sinVer);
     }
 
     [Fact]
     public async Task LaBusquedaEnVivo_DevuelveSoloLaRegion_PorProveedorOReferencia()
     {
-        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.TesoreriaSoloVerUserId);
+        using var client = _factory.CreateClientWithUserId(ConDetalleUserId);
 
         var parcial = (await HtmlAsync(client, $"{Periodo}&busqueda=PH-REF&parcial=true")).Trim();
 
@@ -143,6 +159,23 @@ public class TesoreriaPagosHechosHttpTests : IClassFixture<CustomWebApplicationF
 
         var nada = await HtmlAsync(client, $"{Periodo}&busqueda=nadie-se-llama-asi&parcial=true");
         Assert.Contains("Ningún pago ni adelanto coincide en marzo de 2003", nada);
+
+        // Sin resultados, la cuenta elegida sigue con su nombre (la búsqueda en vivo no trae el resumen).
+        var cuentaSinNada = await HtmlAsync(client, $"{Periodo}&cuenta={_datos.Banco}&busqueda=nadie-se-llama-asi&parcial=true");
+        Assert.Contains("aria-label=\"Quitar el filtro de la cuenta Banco pagos hechos\"", cuentaSinNada);
+    }
+
+    [Fact]
+    public async Task SinCuentasPorPagar_LaBusquedaYLaCuentaNoFiltran_NiDicenAQuienSeLePago()
+    {
+        using var soloVer = _factory.CreateClientWithUserId(CustomWebApplicationFactory.TesoreriaSoloVerUserId);
+
+        var parcial = await HtmlAsync(soloVer, $"{Periodo}&busqueda=PH-REF&cuenta={_datos.Banco}&parcial=true");
+
+        Assert.Contains("tu usuario necesita poder ver «Cuentas por Pagar».", parcial);
+        Assert.DoesNotContain("PH-REF", parcial);
+        Assert.DoesNotContain("suman", parcial);
+        Assert.DoesNotContain($"Pago n.º {_datos.PagoId}", parcial);
     }
 
     // ── las cuentas de pago ─────────────────────────────────────────────────────
@@ -162,7 +195,7 @@ public class TesoreriaPagosHechosHttpTests : IClassFixture<CustomWebApplicationF
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/Tesoreria/Editar/987654")).StatusCode);
 
         var nueva = await HtmlAsync(client, "/Tesoreria?cuentas=nueva");
-        Assert.Matches(@"<dialog id=""tes-cuentas"" class=""erp-dialogo erp-legible tes-cuentas"" aria-labelledby=""tes-cuentas-titulo"" data-dialogo-al-cargar>", nueva);
+        Assert.Matches(@"<dialog id=""tes-cuentas"" class=""erp-dialogo erp-legible tes-cuentas"" aria-labelledby=""tes-cuentas-titulo"" data-dialogo-volver=""tes-mas-boton"" data-dialogo-al-cargar>", nueva);
         Assert.Contains("<dialog id=\"tes-nueva-cuenta\" class=\"erp-dialogo erp-legible\" aria-labelledby=\"tes-nueva-cuenta-titulo\" data-tes-nueva-cuenta-pagina data-tes-nueva-cuenta-al-cargar>", nueva);
         Assert.Single(Regex.Matches(nueva, "data-tes-nueva-cuenta-al-cargar"));
 
@@ -209,7 +242,7 @@ public class TesoreriaPagosHechosHttpTests : IClassFixture<CustomWebApplicationF
         Assert.Contains("value=\"Repetida a propósito\"", html);
         Assert.Contains("<p id=\"tes-nueva-cuenta-codigo-error\" class=\"erp-campo__error\">Ya existe una cuenta de pago con el código PH-BCO.</p>", html);
         Assert.Contains("<a class=\"erp-enlace\" href=\"#tes-nueva-cuenta-codigo\">Ya existe una cuenta de pago con el código PH-BCO.</a>", html);
-        Assert.Contains($"<input type=\"hidden\" name=\"returnUrl\" value=\"{vuelta}\" />", html);
+        Assert.Contains($"<input type=\"hidden\" name=\"returnUrl\" value=\"{vuelta}\" data-tes-busqueda />", html);
         await using var ctx = await NuevoContextoAsync();
         Assert.False(await ctx.OrigenesFondos.AnyAsync(o => o.Nombre == "Repetida a propósito"));
     }

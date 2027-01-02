@@ -67,12 +67,18 @@
                     @Html.AntiForgeryToken()
                     @if (Model.EnLaLista && Model.Volver is not null)
                     {
-                        <input type="hidden" name="returnUrl" value="@Model.Volver" />
+                        @* data-tes-busqueda: la búsqueda en vivo de «Pagos hechos» pone al día la vuelta (cuenta-por-pagar-listado.js). *@
+                        <input type="hidden" name="returnUrl" value="@Model.Volver" data-tes-busqueda />
                     }
                     @if (Model.EsEdicion)
                     {
                         <input type="hidden" name="Id" value="@d.Id" />
                         <input type="hidden" name="RowVersion" value="@(d.RowVersion is null ? "" : Convert.ToBase64String(d.RowVersion))" />
+                        @if (Model.Datos is not null && cuenta is not null)
+                        {
+                            @* Un rechazo dibuja lo escrito: «Cancelar» vuelve a lo guardado, que va acá (tesoreria-nueva-cuenta.js). *@
+                            <script type="application/json" data-tes-guardado>@Json.Serialize(new { nombre = cuenta.Nombre, codigo = cuenta.Codigo, tipo = (int)cuenta.Tipo, orden = cuenta.Orden, descripcion = cuenta.Descripcion ?? "", activo = cuenta.Activo })</script>
+                        }
                     }
                     else
                     {

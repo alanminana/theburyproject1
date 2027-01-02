@@ -1,7 +1,7 @@
 @* Guía «De dónde salió la plata: Pagos hechos» (CatalogoAyuda: proveedores-tesoreria). Única fuente del texto; también la muestran los
    diálogos de «Pagos hechos» (_AyudaTesoreria) y de Cuentas por pagar. Describe Tesoreria/Index_tw y _PagosHechosResultados (tanda 7 de
    Proveedores: el período con «Este mes», «Mes pasado» o Desde y Hasta con «Ver»; lo que salió y lo de cada cuenta, que filtra la lista;
-   la lista de pagos y adelantos) y TesoreriaService (ObtenerResumenAsync suma los pagos y adelantos no anulados, «Sin cuenta» para los
+   la lista de pagos y adelantos, que pide además poder ver Cuentas por pagar) y TesoreriaService (ObtenerResumenAsync suma los pagos y adelantos no anulados, «Sin cuenta» para los
    anteriores; ListarPagosHechosAsync lista los mismos, con los anulados marcados). Crear y cambiar cuentas de pago es otra guía
    (proveedores-origenes-fondos), que solo ve quien puede configurarlas. El ejemplo usa importes fijos ficticios y lo verifica
    AyudaModulosEjemplosTests contra el servicio real. No lee ni guarda datos. *@
@@ -20,7 +20,8 @@
 <p>Debajo de lo que salió en el período está lo de cada cuenta. Tocá una para ver solo sus pagos y adelantos; lo que suma la lista es lo mismo que dice la cuenta. <strong>«Todas las cuentas»</strong> vuelve a mostrar todo. Una cuenta desactivada dice «(inactiva)».</p>
 
 <h3>La lista</h3>
-<p>Cada pago y cada adelanto del período, del más nuevo al más viejo, con su número, el proveedor, la cuenta y el importe. Se busca por el proveedor, la referencia o el número. Uno anulado se ve con <strong>«Anulado»</strong> y no suma. Si podés ver las cuentas por pagar, <strong>«Ver»</strong> abre el pago o el adelanto.</p>
+<p>Cada pago y cada adelanto del período, del más nuevo al más viejo, con su número, el proveedor, la cuenta y el importe. Se busca por el proveedor, la referencia o el número. Uno anulado se ve con <strong>«Anulado»</strong> y no suma. <strong>«Ver»</strong> abre el pago o el adelanto.</p>
+<p class="lp-nota">La lista, la búsqueda y tocar una cuenta son para quien puede ver las cuentas por pagar. Sin ese permiso, ves lo que salió en el período y de cada cuenta.</p>
 
 <h3>No es la caja ni un banco</h3>
 <div class="lp-scroll">

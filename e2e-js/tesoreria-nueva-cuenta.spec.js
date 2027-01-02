@@ -117,13 +117,13 @@ function pagina({ sinCuentas = false, duplicado = false, volver = '' } = {}) {
 /**
  * Lo que dibuja el parcial en la ventana «Cuentas de pago» de «Pagos hechos» (Model.EnLaLista): alta sin cuenta, edición con ella.
  * @param {{ cuenta?: { id: number, nombre: string, codigo: string, tipo: number, movimientos: number },
- *           alCargar?: boolean, rechazo?: { nombre: string, codigo: string, error: string } }} [opciones]
+ *           alCargar?: boolean, rechazo?: { nombre: string, codigo: string, error: string, tipo?: number, activo?: boolean } }} [opciones]
  */
 function parcialLista({ cuenta, alCargar = false, rechazo } = {}) {
     const id = cuenta ? `tes-editar-cuenta-${cuenta.id}` : 'tes-nueva-cuenta';
     const volver = '/Tesoreria?desde=2026-11-01&amp;hasta=2026-11-30&amp;cuentas=lista';
     const datos = rechazo || cuenta || { nombre: '', codigo: '', tipo: 3 };
-    const tipo = cuenta ? cuenta.tipo : 3;
+    const tipo = (rechazo && rechazo.tipo) || (cuenta ? cuenta.tipo : 3);
     const tipos = [[1, 'Efectivo'], [2, 'Cuenta bancaria'], [3, 'Otro']].map(([valor, nombre]) => `
                 <label class="erp-opcion">
                     <input type="radio" id="${id}-tipo-${valor}" name="Tipo" value="${valor}"${valor === tipo ? ' checked="checked"' : ''} />
@@ -143,15 +143,18 @@ function parcialLista({ cuenta, alCargar = false, rechazo } = {}) {
                             <ul class="mt-1 list-disc space-y-1 pl-5"><li><a class="erp-enlace" href="#${id}-codigo">${rechazo.error}</a></li></ul>
                         </div>
                     </div>` : '';
+    // Un rechazo de una edición trae lo guardado aparte (Model.Datos y la cuenta): «Cancelar» vuelve a eso.
+    const guardado = cuenta && rechazo
+        ? `<script type="application/json" data-tes-guardado>{"nombre":"${cuenta.nombre}","codigo":"${cuenta.codigo}","tipo":${cuenta.tipo},"orden":0,"descripcion":"","activo":true}</script>` : '';
     const ocultos = cuenta
-        ? `<input type="hidden" name="Id" value="${cuenta.id}" /><input type="hidden" name="RowVersion" value="AAAAAAAAB9E=" />`
+        ? `<input type="hidden" name="Id" value="${cuenta.id}" /><input type="hidden" name="RowVersion" value="AAAAAAAAB9E=" />${guardado}`
         : '<input type="hidden" name="Activo" value="true" />';
     const historia = cuenta && cuenta.movimientos > 0
         ? `<p class="erp-campo__ayuda" id="${id}-aviso-historia">Esta cuenta ya se usó en ${cuenta.movimientos} pagos o adelantos.</p>` : '';
     const activa = cuenta ? `
                     <div data-ayuda-ancla="tesoreria-activo">
                         <label class="erp-opcion" for="${id}-activo">
-                            <input id="${id}-activo" name="Activo" type="checkbox" value="true" checked="checked" />
+                            <input id="${id}-activo" name="Activo" type="checkbox" value="true"${rechazo && rechazo.activo === false ? '' : ' checked="checked"'} />
                             Activa: se ofrece para nuevos pagos y adelantos
                         </label>
                         <input type="hidden" name="Activo" value="false" />
@@ -208,19 +211,20 @@ function parcialLista({ cuenta, alCargar = false, rechazo } = {}) {
 const BANCO = { id: 3, nombre: 'Banco Nación', codigo: 'BNA', tipo: 2, movimientos: 2 };
 
 /** Como «Pagos hechos»: «Más › Cuentas de pago» abre la ventana con «Nueva cuenta» y una fila con «Editar» (Views/Tesoreria/Index_tw). */
-function paginaCuentas({ abierta = false, nuevaAlCargar = false, editarAlCargar = false, rechazoNueva } = {}) {
+function paginaCuentas({ abierta = false, nuevaAlCargar = false, editarAlCargar = false, rechazoNueva, rechazoEditar } = {}) {
     return `<!doctype html><html lang="es" class="dark"><head><meta charset="utf-8"><title>harness</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/css/tailwind.css"><link rel="stylesheet" href="/css/palette.css"><link rel="stylesheet" href="/css/theme-ml.css">
 <link rel="stylesheet" href="/css/shared-components.css"><link rel="stylesheet" href="/css/erp-legible.css"></head>
 <body class="bg-slate-950 text-slate-100"><main id="main-content" class="erp-legible">
+<button type="button" id="tes-mas-boton">Más</button>
 <button type="button" data-dialogo-abrir="tes-cuentas">Cuentas de pago</button>
 </main>
-<dialog id="tes-cuentas" class="erp-dialogo erp-legible tes-cuentas" aria-labelledby="tes-cuentas-titulo"${abierta ? ' data-dialogo-al-cargar=""' : ''}>
+<dialog id="tes-cuentas" class="erp-dialogo erp-legible tes-cuentas" aria-labelledby="tes-cuentas-titulo" data-dialogo-volver="tes-mas-boton"${abierta ? ' data-dialogo-al-cargar=""' : ''}>
     <div class="erp-dialogo__cabecera"><h2 id="tes-cuentas-titulo" class="erp-dialogo__titulo">Cuentas de pago</h2></div>
     <div class="erp-dialogo__cuerpo">
         <div class="tes-cuentas__nueva">${parcialLista({ alCargar: nuevaAlCargar || !!rechazoNueva, rechazo: rechazoNueva })}</div>
-        <table class="erp-tabla"><tbody><tr><td>Banco Nación</td><td class="erp-listado__acciones">${parcialLista({ cuenta: BANCO, alCargar: editarAlCargar })}</td></tr></tbody></table>
+        <table class="erp-tabla"><tbody><tr><td>Banco Nación</td><td class="erp-listado__acciones">${parcialLista({ cuenta: BANCO, alCargar: editarAlCargar || !!rechazoEditar, rechazo: rechazoEditar })}</td></tr></tbody></table>
     </div>
     <div class="erp-dialogo__pie"><button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cerrar</button></div>
 </dialog>
@@ -614,4 +618,45 @@ test('«Editar» pedido por la dirección (la página de antes) abre solo la edi
     await edicion(page).getByRole('button', { name: 'Cancelar' }).click();
     await expect(lista(page)).toBeVisible();
     await expect(lista(page).getByRole('button', { name: 'Editar Banco Nación' })).toBeFocused();
+});
+
+// Tanda 7: un rechazo dibuja lo escrito como valor de cada campo, así que form.reset() volvía a lo rechazado. Lo guardado viene aparte.
+test('un rechazo al editar: «Cancelar» vuelve a lo guardado, no a lo rechazado', async ({ page }) => {
+    await montarCuentas(page, {
+        abierta: true,
+        rechazoEditar: { nombre: 'Banco otro', codigo: 'EFE', tipo: 3, activo: false, error: 'Ya existe una cuenta de pago con el código EFE.' },
+    });
+    await expect(edicion(page)).toBeVisible();
+    await expect(edicion(page).getByLabel('Nombre')).toHaveValue('Banco otro');
+    await expect(edicion(page).getByLabel('Activa')).not.toBeChecked();
+    await edicion(page).getByRole('button', { name: 'Cancelar' }).click();
+    await expect(lista(page)).toBeVisible();
+
+    await lista(page).getByRole('button', { name: 'Editar Banco Nación' }).click();
+    await expect(edicion(page).getByLabel('Nombre')).toHaveValue('Banco Nación');
+    await expect(edicion(page).getByLabel('Código')).toHaveValue('BNA');
+    await expect(edicion(page).getByLabel('Cuenta bancaria')).toBeChecked();
+    await expect(edicion(page).getByLabel('Activa')).toBeChecked();
+    await expect(edicion(page).locator('[data-tes-nueva-cuenta-resumen]')).toHaveCount(0);
+    await expect(edicion(page).getByLabel('Código')).not.toHaveAttribute('aria-invalid', 'true');
+    // Y un segundo «Cancelar» sigue en lo guardado.
+    await edicion(page).getByLabel('Nombre').fill('Otra cosa');
+    await page.keyboard.press('Escape');
+    await lista(page).getByRole('button', { name: 'Editar Banco Nación' }).click();
+    await expect(edicion(page).getByLabel('Nombre')).toHaveValue('Banco Nación');
+});
+
+// Abierta al cargar, la lista no tiene quién la abrió: al cerrarla, el foco va a «Más» y no al cuerpo de la página (shared-ui.js).
+test('la lista abierta al cargar: al cerrarla, el foco va a «Más»', async ({ page }) => {
+    await montarCuentas(page, { abierta: true });
+    await expect(lista(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(lista(page)).toBeHidden();
+    await expect(page.locator('#tes-mas-boton')).toBeFocused();
+
+    // Abierta por un botón, el navegador devuelve el foco a ese botón y el atributo no lo cambia.
+    await page.getByRole('button', { name: 'Cuentas de pago' }).click();
+    await expect(lista(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: 'Cuentas de pago' })).toBeFocused();
 });
