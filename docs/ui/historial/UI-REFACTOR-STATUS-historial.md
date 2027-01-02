@@ -5835,7 +5835,7 @@ Tanda 2 del plan (`docs/ux-ui/modulos/proveedores/plan.md` §9): una deuda, la v
 
 **Revisión independiente:** sin hallazgos medios ni altos. Dos bajos, corregidos: la vuelta del formulario modal compara el origen con `new URL()` (una dirección como «/⇥/otro» pasaba el filtro anterior) y los dos métodos nuevos del servicio de proveedores son obligatorios en la interfaz, así ningún doble de prueba los omite.
 
-**Regla reusable:** ninguna nueva para STANDARD. **Pendientes:** un lector de pantalla real y la aceptación del propietario.
+**Regla reusable:** ninguna nueva para STANDARD. **Aceptación:** el propietario la aceptó el 2027-01-02. **Pendiente:** un lector de pantalla real.
 
 ## Proveedores / Rediseño integral — tanda 3 (2027-01-01)
 
@@ -5931,7 +5931,7 @@ Tanda 3 del plan (`docs/ux-ui/modulos/proveedores/plan.md` §9): pagar. Rama `ta
 
 **Revisión independiente:** sin hallazgos críticos, altos ni medios. Uno bajo, corregido: sin cuentas, crear la primera recargaba la página, y si esa página era la respuesta a un pago rechazado, el navegador ofrecía reenviarlo (no se duplicaba: el servidor y la clave lo frenan). Ahora va a la pantalla por GET.
 
-**Regla reusable:** ninguna nueva para STANDARD. **Pendientes:** un lector de pantalla real y la aceptación del propietario.
+**Regla reusable:** ninguna nueva para STANDARD. **Aceptación:** el propietario la aceptó el 2027-01-02. **Pendiente:** un lector de pantalla real.
 
 ## Proveedores / Rediseño integral — tanda técnica (2027-01-01)
 
@@ -5989,7 +5989,7 @@ Tanda 6 del plan (`docs/ux-ui/modulos/proveedores/plan.md` §9): el proveedor. R
 - **Paneles.** Alta y edición en `<dialog>`, con contacto, teléfono y email a la vista. `modal-form-base.js` acepta `<dialog>`; el camino de Clientes no cambia.
 - **Servidor.** Dos lecturas en lote; `EF.Parameter` para los ids de los filtros rápidos; los avisos con la razón social terminan en un solo punto.
 - **Validación.** Pruebas focalizadas y de arquitectura; harness `e2e-js` 716 de 716; `cliente-wizard-nuevo` 78 de 78 (una supone que no hay condición de IVA por defecto y falla igual contra `main` si la hay); QA en navegador a 390, 768, 1366, 1920 y zoom 200 % sin desbordes ni errores de consola; roles Gerente, Contador, Repositor y Vendedor (los dos últimos, «Sin permiso»); 14 recorridos de ayuda a 1366 y 390; filtros rápidos sobre SQL Server.
-- **Sin validar:** lector de pantalla real y aceptación del propietario.
+- **Sin validar:** lector de pantalla real. **Aceptación:** el propietario la aceptó el 2027-01-02.
 
 ## Proveedores / Rediseño integral — tandas 4 y 5 (2027-01-01)
 
@@ -6169,8 +6169,8 @@ Tanda 7 del plan (`docs/ux-ui/modulos/proveedores/plan.md` §9): Facturas y pago
 
 **Quedan.**
 
-- La aceptación del propietario y un lector de pantalla real.
-- Con muchas facturas con saldo (el proveedor de prueba tiene 96), «Comprobantes con saldo» deja los movimientos muy abajo en la cuenta corriente. No es de esta tanda; queda para la aceptación.
+- Un lector de pantalla real. El propietario aceptó la tanda el 2027-01-02.
+- Con muchas facturas con saldo (el proveedor de prueba tiene 96), «Comprobantes con saldo» deja los movimientos muy abajo en la cuenta corriente. No es de esta tanda: el propietario aceptó la tanda sin pedir cambiarlo, así que queda anotado.
 - En «Adelantar dinero», el título sigue diciendo «Pagar a …» (de la tanda 3).
 - La purga (P-47, P-49) viene después, en su propia tanda.
 
