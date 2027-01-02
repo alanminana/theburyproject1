@@ -54,7 +54,8 @@ la historia del proyecto. Este documento define reglas; el código real (Foundat
     3. la pantalla madre: la pestaña del módulo que el usuario puede ver.
   - `ViewData["SinVolver"] = true` solo con la razón escrita y una excepción en la prueba. Los listados pasan
     `returnUrl=@Context.Request.DireccionActual()` en los enlaces de fila, para volver con la búsqueda y la página.
-  - Configuración lo dibuja en `_EncabezadoConfiguracion` y Mercado Libre en su layout. Nadie más dibuja un
+  - Configuración lo dibuja en `_EncabezadoConfiguracion` y Mercado Libre en su layout, los dos arriba de sus pestañas.
+    Cuando `_Layout` dibuja la barra del módulo, la vista se lo delega y va arriba de la barra. Nadie más dibuja un
     `arrow_back` de vuelta; `VolverEnTodasLasPantallasTests` lo controla.
 - Acciones condicionadas por permiso (`User.TienePermiso`) se resuelven en el servidor,
   no se ocultan solo con CSS.

@@ -3,8 +3,15 @@
    título, para que quede arriba a la izquierda y alineado con el contenido. El destino lo decide VueltaAlLugar.Resolver:
    ViewData["Volver"] si la pantalla lo armó, la dirección de origen (returnUrl) si es local, nada en una pantalla principal abierta
    desde el menú y, en el resto, la pantalla principal de la que depende. ViewData["SinVolver"] = true lo quita.
-   VolverEnTodasLasPantallasTests controla que toda pantalla lo tenga. *@
-@if (Url.Resolver(ViewContext) is { } volver)
+   VolverEnTodasLasPantallasTests controla que toda pantalla lo tenga.
+   Si _Layout dibuja la barra del módulo arriba de la vista, «Volver» tiene que ir antes que ella: la vista no lo dibuja y lo
+   dibuja _Layout (ViewData["VolverEnLayout"]), con el mismo destino. *@
+@{
+    var loDibujaElLayout = ViewData["VolverEnLayout"] is not true
+        && ViewData["SinBarraModulo"] is not true
+        && NavegacionModulos.Barra(User, ViewContext.RouteData.Values["controller"] as string, ViewContext.RouteData.Values["action"] as string) is not null;
+}
+@if (!loDibujaElLayout && Url.Resolver(ViewContext) is { } volver)
 {
     <partial name="_VolverAlLugar" model="volver" />
 }

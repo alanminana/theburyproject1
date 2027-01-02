@@ -130,6 +130,23 @@ public class VentaDetailsAccionDirectaHttpTests : IClassFixture<CustomWebApplica
         Assert.Matches("<a href=\"/Venta\" class=\"btn-erp-secondary erp-volver__enlace\" data-erp-volver>\\s*<span[^>]*>arrow_back</span>\\s*<span>Volver a Ventas</span>", sinVista);
     }
 
+    [Fact]
+    public async Task PantallaPrincipal_SoloConVuelta_YArribaDeLaBarraDelModulo()
+    {
+        using var client = _factory.CreateAuthenticatedClient();
+
+        // Abierta desde el menú: sin «Volver» (decisión del propietario, 2027-01-02).
+        Assert.DoesNotContain("data-erp-volver", await HtmlAsync(client, "/Venta"));
+
+        // Llegando desde otra pantalla: una sola vez y antes de la barra del módulo, que dibuja _Layout (STANDARD §4).
+        var conVuelta = await HtmlAsync(client, "/Venta?returnUrl=%2FCliente");
+        Assert.Single(Regex.Matches(conVuelta, "data-erp-volver>"));
+        Assert.Matches("<a href=\"/Cliente\" class=\"btn-erp-secondary erp-volver__enlace\" data-erp-volver>\\s*<span[^>]*>arrow_back</span>\\s*<span>Volver a Clientes</span>", conVuelta);
+        var barra = conVuelta.IndexOf("data-modulo-barra", StringComparison.Ordinal);
+        Assert.True(barra > 0, "Ventas dibuja la barra del módulo.");
+        Assert.True(conVuelta.IndexOf("data-erp-volver", StringComparison.Ordinal) < barra, "«Volver» va antes de la barra del módulo.");
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private static string[] AbiertosAlCargar(string html) =>
