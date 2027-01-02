@@ -14,6 +14,11 @@
     /* Contiene los textos solo para lector de pantalla: si no, alargan el documento por fuera del área con scroll. */
     position: relative;
 }
+/* Con «‹ Volver a …» arriba (Shared/_Volver), el alto mínimo descuenta su renglón (el control y su margen de 1rem): sin esto la
+   página queda 56 px más alta que la ventana aunque el contenido entre. */
+:is(.erp-volver ~ .venta-completar, .erp-volver ~ * .venta-completar) {
+    min-height: calc(100dvh - 7rem - var(--erp-control, 2.5rem));
+}
 
 /* Las clases de esta hoja definen display: sin esto le ganarían al ocultamiento de las utilidades. */
 :is(.venta-completar, .venta-importes, #modal-documentacion) :is(.hidden, [hidden]) {
