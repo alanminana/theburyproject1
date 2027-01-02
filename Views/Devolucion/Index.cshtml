@@ -8,6 +8,10 @@
     var enPanel = Model.EnGarantias
         ? (Model.EstadoGarantia is null ? 0 : 1)
         : (Model.Estado is null ? 0 : 1) + (Model.Resolucion is null ? 0 : 1);
+
+    // Armado como el listado de Clientes: las pestañas del módulo van en la tarjeta del listado (no en la barra del layout).
+    ViewData["SinBarraModulo"] = true;
+    var barra = NavegacionModulos.Barra(User, "Devolucion", "Index");
 }
 
 <div class="erp-legible erp-listado devoluciones">
@@ -37,13 +41,26 @@
     }
 
     <section class="card-erp-panel" aria-label="@(Model.EnGarantias ? "Listado de garantías" : "Listado de devoluciones")">
-        <nav class="devoluciones-pestanas" aria-label="Devoluciones y garantías">
-            <a asp-action="Index" class="modulo-subtab" aria-current="@(Model.EnGarantias ? null : "page")">Devoluciones</a>
-            <a asp-action="Index" asp-route-tab="garantias" class="modulo-subtab" data-ayuda-ancla="devolucion-garantias" aria-current="@(Model.EnGarantias ? "page" : null)">Garantías</a>
-        </nav>
+        @* Las pestañas del módulo y, debajo, las dos vistas de la pestaña (Devoluciones · Garantías), como las vistas de «Facturas y
+           pagos» de Proveedores. Las vistas no están en NavegacionModulos (Garantías es ?tab=garantias de la misma pantalla): se dibujan
+           acá con las piezas de las sub-pestañas (modulo-subtabs). «Nueva devolución» va con la búsqueda. *@
+        <div class="modulo-cabeza erp-listado__cabeza">
+            @if (barra is not null)
+            {
+                <partial name="_ModuloTabsNav" model="barra" />
+            }
+            <nav class="modulo-subtabs" aria-label="Devoluciones y garantías">
+                <a asp-action="Index" class="modulo-subtab" aria-current="@(Model.EnGarantias ? null : "page")">Devoluciones</a>
+                <a asp-action="Index" asp-route-tab="garantias" class="modulo-subtab" data-ayuda-ancla="devolucion-garantias" aria-current="@(Model.EnGarantias ? "page" : null)">Garantías</a>
+            </nav>
+        </div>
 
-        <div class="erp-listado__barra">
-            <form asp-action="Index" method="get" data-listado="devoluciones-resultados" class="erp-listado__buscar" role="search">
+        <div class="erp-listado__barra erp-listado__barra--busqueda">
+            @* Búsqueda en vivo (erp-listado.js): filtra mientras se escribe y Enter la envía; pide solo la región de resultados con
+               ?parcial=true. La pestaña, el filtro rápido y el orden viajan ocultos; el estado y cómo se resuelve, en «Más filtros».
+               Cambiar algo vuelve a la página 1. *@
+            <form asp-action="Index" method="get" data-listado="devoluciones-resultados" class="erp-listado__buscar" role="search"
+                  aria-label="@(Model.EnGarantias ? "Buscar y filtrar garantías" : "Buscar y filtrar devoluciones")">
                 @if (Model.EnGarantias)
                 {
                     <input type="hidden" name="tab" value="garantias" />
@@ -61,16 +78,16 @@
                     <input type="hidden" name="orderBy" value="@Model.OrdenadoPor" />
                     <input type="hidden" name="orderDirection" value="@(Model.Descendente ? "desc" : "asc")" />
                 }
-                <label class="sr-only" for="devoluciones-buscar">@(Model.EnGarantias ? "Buscar por garantía, cliente, documento o producto" : "Buscar por devolución, venta, cliente o documento")</label>
-                <input id="devoluciones-buscar" class="input-erp" type="search" name="search" value="@Model.Buscar" autocomplete="off"
-                       placeholder="@(Model.EnGarantias ? "Garantía, cliente o producto" : "Devolución, venta o cliente")" />
-                <button type="submit" class="btn-erp-secondary">
+                <div class="erp-listado__campo">
                     <span class="material-symbols-outlined" aria-hidden="true">search</span>
-                    Buscar
-                </button>
+                    <label class="sr-only" for="devoluciones-buscar">@(Model.EnGarantias ? "Buscar por garantía, cliente, documento o producto" : "Buscar por devolución, venta, cliente o documento")</label>
+                    <input id="devoluciones-buscar" class="input-erp" type="search" name="search" value="@Model.Buscar" autocomplete="off"
+                           placeholder="@(Model.EnGarantias ? "Garantía, cliente o producto" : "Devolución, venta o cliente")" />
+                </div>
                 <button type="button" class="btn-erp-ghost" data-ayuda-ancla="devolucion-mas-filtros" popovertarget="devoluciones-filtros">
                     <span class="material-symbols-outlined" aria-hidden="true">tune</span>
-                    Más filtros@(enPanel > 0 ? $" ({enPanel})" : "")
+                    @* En el teléfono, «Filtros»: deja lugar a la búsqueda en el mismo renglón. *@
+                    <span class="erp-listado__texto-largo">Más filtros</span><span class="erp-listado__texto-corto">Filtros</span>@(enPanel > 0 ? $" ({enPanel})" : "")
                 </button>
 
                 <div id="devoluciones-filtros" class="erp-menu erp-listado__filtros" popover="auto" role="group" aria-label="Más filtros">

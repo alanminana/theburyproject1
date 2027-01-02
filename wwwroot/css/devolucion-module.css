@@ -2,24 +2,6 @@
    panel que registra una devolución desde una venta. Las piezas comunes están en erp-legible.css. */
 
 /* ---------- Portada -------------------------------------------------------- */
-.devoluciones-pestanas {
-    display: flex;
-    gap: .25rem;
-    padding: .75rem 1rem;
-    border-bottom: 1px solid var(--pal-neutral-800);
-}
-
-.devoluciones-pestanas > .modulo-subtab {
-    min-height: var(--erp-control);
-    padding-inline: 1rem;
-    font-size: var(--erp-fs-lectura);
-    color: var(--erp-fg-1);
-}
-
-.devoluciones-pestanas > .modulo-subtab[aria-current="page"] {
-    color: var(--erp-text);
-}
-
 .devoluciones-herramientas {
     display: flex;
     flex-wrap: wrap;
@@ -43,17 +25,6 @@
     max-width: 17rem;
     white-space: normal;
     border-radius: 1rem;
-}
-
-.devoluciones .erp-listado__buscar > .input-erp {
-    flex-basis: 10rem;
-}
-
-/* Con poco ancho el campo va en su propio renglón: se lee entero qué se puede buscar. */
-@media (width < 1360px) {
-    .devoluciones .erp-listado__buscar > .input-erp {
-        flex-basis: 100%;
-    }
 }
 
 @media (width >= 1024px) {
@@ -97,10 +68,6 @@
     .erp-tabla:is(.garantias-tabla, .devolucion-notas) :is(thead, tbody) :is(td, th) {
         padding-inline: .375rem;
     }
-
-    .devolucion-notas .erp-enlace {
-        white-space: normal;
-    }
 }
 
 @media (width < 640px) {
@@ -143,6 +110,15 @@
         grid-column: 2;
         text-align: end !important;
     }
+}
+
+/* ---------- Notas de crédito de un cliente ------------------------------- */
+/* candidato a erp-listado: la tabla de borde a borde en un <details class="erp-seccion"> («Anteriores»). Ese <details> no tiene relleno
+   propio (lo tienen su <summary> y su cuerpo), así que la tabla no se corre hacia afuera como en una <section>: solo toma el relleno
+   de la sección en la primera y la última columna (erp-listado.css), alineadas con el título. Lo mismo hace ventas-index.css. */
+details.erp-seccion > .erp-listado__region.devolucion-notas__region {
+    margin-inline: 0;
+    margin-bottom: 0;
 }
 
 /* ---------- Detalle -------------------------------------------------------- */

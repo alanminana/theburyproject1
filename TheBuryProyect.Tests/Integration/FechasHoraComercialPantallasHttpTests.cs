@@ -257,7 +257,7 @@ public class FechasHoraComercialPantallasHttpTests(CustomWebApplicationFactory f
 
         var notas = await HtmlAsync($"/Devolucion/NotasCredito?clienteId={clienteId}");
         Assert.Contains($"Emitida el {Dia} ", notas);
-        Assert.Contains("<td>10/11/2046</td>", notas);
+        Assert.Contains("<td data-col=\"vence\"><span class=\"erp-listado__solo-tarjeta\">Vence el </span>10/11/2046</td>", notas);
         Assert.Contains("Emitida el 10/11/2024 ", notas);
         Assert.Contains("Venció el 10/11/2025", notas);
         SinUtc(notas);

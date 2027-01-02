@@ -1,7 +1,8 @@
 @model CotizacionListadoResultado
 @using Microsoft.AspNetCore.WebUtilities
 @using TheBuryProject.Services.Models
-@* Filtros rápidos, tabla y páginas del listado. Se dibuja con la pantalla y se vuelve a pedir sola al buscar (?parcial=true, erp-listado.js). *@
+@* Filtros rápidos, conteo, tabla y páginas del listado, armados como el listado de Clientes. Se dibuja con la pantalla y se vuelve a
+   pedir sola al buscar (?parcial=true, erp-listado.js). A 640 px o menos la tabla es una tarjeta por cotización (data-erp-cards). *@
 @{
     var filtros = ViewBag.Filtros as CotizacionFiltros ?? new CotizacionFiltros();
     var conteos = Model.Conteos ?? new ConteosCotizaciones(Model.Total, 0, 0, 0, 0, 0);
@@ -43,14 +44,36 @@
         (VistaCotizaciones.Canceladas, "Canceladas", conteos.Canceladas)
     };
 
+    // Todo lo que se filtra se ve en el conteo con su «×» (erp-listado__quitar), que lleva a la misma dirección sin ese filtro. El estado
+    // no tiene control en la pantalla: llega por un enlace guardado (?estado=).
+    var busqueda = filtros.Busqueda?.Trim();
+    var buscando = !string.IsNullOrEmpty(busqueda);
+    var filtrado = buscando || filtros.FechaDesde != null || filtros.FechaHasta != null || filtros.Estado != null;
+    var sinFiltros = Url.Action("Listado", "Cotizacion", new { vista = filtros.Vista == VistaCotizaciones.Todas ? (VistaCotizaciones?)null : filtros.Vista });
+    // Lo que se buscó, dicho en el aviso de «sin resultados».
     var aplicados = new List<string>();
-    if (!string.IsNullOrWhiteSpace(filtros.Busqueda)) { aplicados.Add($"«{filtros.Busqueda.Trim()}»"); }
+    if (buscando) { aplicados.Add($"«{busqueda}»"); }
     if (filtros.FechaDesde != null) { aplicados.Add($"desde el {filtros.FechaDesde:dd/MM/yyyy}"); }
     if (filtros.FechaHasta != null) { aplicados.Add($"hasta el {filtros.FechaHasta:dd/MM/yyyy}"); }
-    // Sin control en la pantalla: llega por un enlace guardado (?estado=).
-    if (filtros.Estado is { } estado) { aplicados.Add("solo " + (estado == EstadoCotizacion.Emitida ? "emitidas" : CotizacionEstadoUi.Texto(estado, null, hoy).ToLowerInvariant())); }
-    var filtrado = aplicados.Count > 0;
-    var sinFiltros = Url.Action("Listado", "Cotizacion", new { vista = filtros.Vista == VistaCotizaciones.Todas ? (VistaCotizaciones?)null : filtros.Vista });
+    if (filtros.Estado is { } estadoBuscado) { aplicados.Add("solo " + (estadoBuscado == EstadoCotizacion.Emitida ? "emitidas" : CotizacionEstadoUi.Texto(estadoBuscado, null, hoy).ToLowerInvariant())); }
+
+    // El conteo siempre a la vista, como en Clientes: «1–25 de 60 cotizaciones vigentes». El filtro rápido elegido dice qué se cuenta.
+    var total = Model.Total;
+    var primerRegistro = total == 0 ? 0 : ((Model.Page - 1) * Model.PageSize) + 1;
+    var ultimoRegistro = Math.Min(Model.Page * Model.PageSize, total);
+    var nombre = total == 1 ? "cotización" : "cotizaciones";
+    var sufijo = filtros.Vista switch
+    {
+        VistaCotizaciones.Vigentes => total == 1 ? " vigente" : " vigentes",
+        VistaCotizaciones.PorVencer => " por vencer",
+        VistaCotizaciones.Vencidas => total == 1 ? " vencida" : " vencidas",
+        VistaCotizaciones.PasadasAVenta => total == 1 ? " pasada a venta" : " pasadas a venta",
+        VistaCotizaciones.Canceladas => total == 1 ? " cancelada" : " canceladas",
+        _ => ""
+    };
+    // S-11: lo que se abre desde la fila vuelve a esta misma dirección, con la búsqueda, los filtros y la página. En la búsqueda en vivo
+    // (?parcial=true) también: DireccionActual() quita «parcial».
+    var vuelta = Context.Request.DireccionActual();
 }
 
 <div id="cotizaciones-resultados">
@@ -66,11 +89,50 @@
         </nav>
     </div>
 
-    <p class="@(filtrado && Model.Total > 0 ? "erp-listado__aplicados" : "sr-only")" role="status">
-        <span>@Model.Total @(Model.Total == 1 ? "cotización" : "cotizaciones")@(filtrado ? ": " + string.Join(", ", aplicados) : "")</span>
-        @if (filtrado && Model.Total > 0)
+    <p id="cotizaciones-conteo" class="erp-listado__aplicados erp-listado__conteo" role="status">
+        <span>
+            @if (total == 0)
+            {
+                <text>0 cotizaciones@(sufijo)</text>
+            }
+            else if (paginas > 1 && Model.Items.Count > 0)
+            {
+                <strong>@primerRegistro.ToString("N0")–@ultimoRegistro.ToString("N0")</strong><text> de </text><strong>@total.ToString("N0")</strong>
+                <text>@nombre@(sufijo)</text>
+            }
+            else
+            {
+                <strong>@total.ToString("N0")</strong><text> @nombre@(sufijo)</text>
+            }
+        </span>
+        @if (buscando)
         {
-            <a class="erp-enlace" href="@sinFiltros">Quitar filtros</a>
+            <a class="erp-listado__quitar" href="@Enlace(("busqueda", null))" aria-label="Quitar la búsqueda «@busqueda»">
+                «@busqueda»
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (filtros.FechaDesde is { } desde)
+        {
+            <a class="erp-listado__quitar" href="@Enlace(("fechaDesde", null))" aria-label="Quitar la fecha «Desde»">
+                Desde el @desde.ToString("dd/MM/yyyy")
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (filtros.FechaHasta is { } hasta)
+        {
+            <a class="erp-listado__quitar" href="@Enlace(("fechaHasta", null))" aria-label="Quitar la fecha «Hasta»">
+                Hasta el @hasta.ToString("dd/MM/yyyy")
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (filtros.Estado is { } estado)
+        {
+            var textoEstado = estado == EstadoCotizacion.Emitida ? "Emitida" : CotizacionEstadoUi.Texto(estado, null, hoy);
+            <a class="erp-listado__quitar" href="@Enlace(("estado", null))" aria-label="Quitar el filtro de estado">
+                Estado: @textoEstado
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
         }
     </p>
 
@@ -106,8 +168,9 @@
     }
     else
     {
-        <div class="erp-listado__region" role="region" aria-label="Cotizaciones" tabindex="0">
+        <div class="erp-listado__region" role="region" aria-label="Cotizaciones" aria-describedby="cotizaciones-conteo" tabindex="0">
             <table class="erp-tabla erp-listado__tabla cotizaciones-tabla" data-erp-cards>
+                <caption class="sr-only">Listado de cotizaciones guardadas</caption>
                 <thead>
                     <tr>
                         @foreach (var c in columnas)
@@ -120,7 +183,7 @@
                 <tbody>
                     @foreach (var item in Model.Items)
                     {
-                        var detalle = Url.Action("Detalles", "Cotizacion", new { id = item.Id });
+                        var detalle = Url.Action("Detalles", "Cotizacion", new { id = item.Id, returnUrl = vuelta });
                         var porVencer = CotizacionEstadoUi.PorVencer(item.Estado, item.FechaVencimiento, hoy);
                         var enDolares = item.MonedaComercial == CodigoMoneda.USD && item.TotalPactadoUsd != null;
                         <tr>

@@ -10,7 +10,8 @@ namespace TheBuryProject.Tests.Integration;
 
 /// <summary>
 /// Venta/Index sobre la vista Razor real (SQLite en memoria): los filtros rápidos muestran lo mismo que las pestañas que
-/// reemplazan, y todo filtro aplicado se ve y se puede quitar, tenga o no un control en la pantalla.
+/// reemplazan, y todo filtro aplicado se ve y se puede quitar, tenga o no un control en la pantalla. Con el formato del listado de
+/// Clientes: el conteo siempre a la vista y una «×» (erp-listado__quitar) por cada filtro aplicado.
 /// </summary>
 [Collection("HttpIntegration.3")]
 public class VentaIndexFiltrosActivosHttpTests : IClassFixture<CustomWebApplicationFactory>
@@ -31,7 +32,10 @@ public class VentaIndexFiltrosActivosHttpTests : IClassFixture<CustomWebApplicat
 
         Assert.Equal(seed.TotalVentas, Filas(html));
         Assert.DoesNotContain("Quitar filtros", html);
+        Assert.DoesNotContain("class=\"erp-listado__quitar\"", html);
         Assert.Matches("aria-current=\"true\">\\s*Todas <span[^>]*>3</span>", html);
+        // El conteo siempre a la vista, aunque no haya filtros.
+        Assert.Matches("id=\"ventas-conteo\" class=\"erp-listado__aplicados erp-listado__conteo\"[^>]*>\\s*<span>\\s*<strong>3</strong> ventas", html);
     }
 
     [Fact]
@@ -45,8 +49,10 @@ public class VentaIndexFiltrosActivosHttpTests : IClassFixture<CustomWebApplicat
         Assert.Contains(seed.NumeroCotizacion2, html);
         Assert.Matches("aria-current=\"true\">\\s*Por confirmar <span[^>]*>2</span>", html);
         Assert.Matches("Todas <span[^>]*>3</span>", html);
-        // No es una búsqueda: no hay nada que quitar.
+        // No es una búsqueda: no hay nada que quitar. El conteo dice qué se cuenta.
         Assert.DoesNotContain("Quitar filtros", html);
+        Assert.DoesNotContain("class=\"erp-listado__quitar\"", html);
+        Assert.Matches("<strong>2</strong> ventas por confirmar", html);
     }
 
     [Theory]
@@ -60,7 +66,8 @@ public class VentaIndexFiltrosActivosHttpTests : IClassFixture<CustomWebApplicat
 
         Assert.Equal(1, Filas(html));
         Assert.DoesNotContain(seed.NumeroCotizacion2, html);
-        Assert.Contains($"1 venta: «{seed.NumeroCotizacion1}»", WebUtility.HtmlDecode(html));
+        Assert.Matches("<strong>1</strong> venta\\b", html);
+        Assert.Contains($"aria-label=\"Quitar la búsqueda «{seed.NumeroCotizacion1}»\">", WebUtility.HtmlDecode(html));
         Assert.Contains($"value=\"{seed.NumeroCotizacion1}\"", html);
         Assert.Contains($"href=\"/Venta?{consulta}&amp;Vista=PorConfirmar\"", html);
     }
@@ -71,11 +78,13 @@ public class VentaIndexFiltrosActivosHttpTests : IClassFixture<CustomWebApplicat
         var seed = await SeedAsync();
 
         var porCliente = await GetIndexAsync($"/Venta/Index?ClienteId={seed.ClienteId}");
-        Assert.Matches("3 ventas: cliente [^<]*FILTROS-ACTIVOS", porCliente);
+        Assert.Matches("<strong>3</strong> ventas", porCliente);
+        Assert.Matches("aria-label=\"Quitar el filtro de cliente\">\\s*Cliente: [^<]*FILTROS-ACTIVOS", porCliente);
         Assert.Contains($"name=\"ClienteId\" value=\"{seed.ClienteId}\"", porCliente);
 
-        var porEnvio = await GetIndexAsync("/Venta/Index?EstadoEnvio=Entregado");
-        Assert.Contains("0 ventas: envío entregado", WebUtility.HtmlDecode(porEnvio));
+        var porEnvio = WebUtility.HtmlDecode(await GetIndexAsync("/Venta/Index?EstadoEnvio=Entregado"));
+        Assert.Contains("0 ventas", porEnvio);
+        Assert.Matches("aria-label=\"Quitar el filtro de envío\">\\s*Envío: Entregado", porEnvio);
         Assert.Contains("Quitar filtros", porEnvio);
     }
 
@@ -84,12 +93,14 @@ public class VentaIndexFiltrosActivosHttpTests : IClassFixture<CustomWebApplicat
     {
         var seed = await SeedAsync();
         var filtrado = await GetIndexAsync($"/Venta/Index?Vista=PorConfirmar&Buscar={seed.NumeroCotizacion1}");
-        var href = WebUtility.HtmlDecode(Regex.Match(filtrado, "href=\"([^\"]*)\">Quitar filtros").Groups[1].Value);
+        // La «×» de la búsqueda quita solo la búsqueda: el filtro rápido elegido queda.
+        var href = WebUtility.HtmlDecode(Regex.Match(filtrado, "<a class=\"erp-listado__quitar\" href=\"([^\"]*)\" aria-label=\"Quitar la b").Groups[1].Value);
         Assert.Equal("/Venta?Vista=PorConfirmar", href);
 
         var limpio = await GetIndexAsync(href);
         Assert.Equal(2, Filas(limpio));
         Assert.DoesNotContain("Quitar filtros", limpio);
+        Assert.DoesNotContain("class=\"erp-listado__quitar\"", limpio);
     }
 
     [Fact]
