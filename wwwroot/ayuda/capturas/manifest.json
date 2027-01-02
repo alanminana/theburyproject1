@@ -45,11 +45,11 @@
       "origen": [
         {
           "vista": "Views/ConfiguracionMoneda/_DolarHoy.cshtml",
-          "hash": "c37bd582d866d46a"
+          "hash": "9ba69ba9beeba7f4"
         },
         {
           "vista": "Views/Shared/Components/DolarCotizacion/Encabezado.cshtml",
-          "hash": "b58931c7ca16a539"
+          "hash": "2865076073fbe028"
         }
       ]
     },
@@ -60,11 +60,11 @@
       "origen": [
         {
           "vista": "Views/ConfiguracionMoneda/_DolarHoy.cshtml",
-          "hash": "c37bd582d866d46a"
+          "hash": "9ba69ba9beeba7f4"
         },
         {
           "vista": "Views/Shared/Components/DolarCotizacion/Encabezado.cshtml",
-          "hash": "b58931c7ca16a539"
+          "hash": "2865076073fbe028"
         }
       ]
     },
@@ -75,7 +75,7 @@
       "origen": [
         {
           "vista": "Views/Proveedor/Index_tw.cshtml",
-          "hash": "a5edf111dcd11770"
+          "hash": "c5d69068129848cc"
         },
         {
           "vista": "Views/Proveedor/_ProveedoresResultados.cshtml",
@@ -90,7 +90,7 @@
       "origen": [
         {
           "vista": "Views/Proveedor/Index_tw.cshtml",
-          "hash": "a5edf111dcd11770"
+          "hash": "c5d69068129848cc"
         },
         {
           "vista": "Views/Proveedor/_ProveedoresResultados.cshtml",
@@ -105,7 +105,7 @@
       "origen": [
         {
           "vista": "Views/OrdenCompra/Index_tw.cshtml",
-          "hash": "e56c3bd891221155"
+          "hash": "d8a65ad9cf1e1bcb"
         },
         {
           "vista": "Views/OrdenCompra/_OrdenesResultados.cshtml",
@@ -113,7 +113,7 @@
         },
         {
           "vista": "Views/OrdenCompra/_OrdenCompraFila.cshtml",
-          "hash": "7013ac4bc7d16008"
+          "hash": "82de863f2a06dd45"
         }
       ]
     },
@@ -124,7 +124,7 @@
       "origen": [
         {
           "vista": "Views/OrdenCompra/Index_tw.cshtml",
-          "hash": "e56c3bd891221155"
+          "hash": "d8a65ad9cf1e1bcb"
         },
         {
           "vista": "Views/OrdenCompra/_OrdenesResultados.cshtml",
@@ -132,7 +132,7 @@
         },
         {
           "vista": "Views/OrdenCompra/_OrdenCompraFila.cshtml",
-          "hash": "7013ac4bc7d16008"
+          "hash": "82de863f2a06dd45"
         }
       ]
     },
