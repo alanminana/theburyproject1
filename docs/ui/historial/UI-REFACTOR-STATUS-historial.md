@@ -5883,3 +5883,112 @@ Bloque B del plan (`docs/ux-ui/modulos/proveedores/plan.md` §2.3 y §9): B-2, B
 **Ayuda.** La guía «Cargar y consultar un proveedor» suma los reclamos a lo que impide eliminar y cómo anular los cheques del sistema anterior, con el recorrido nuevo `proveedores-anular-cheques`, que termina en el botón sin tocarlo. Runner a 1366 y a 390: con un proveedor con cheques vigentes llega al final (y `proveedores-eliminar` también); con uno sin cheques avisa qué falta. Su requisito no ofrece otro recorrido: los cheques del sistema anterior no se cargan en ninguna pantalla.
 
 **Regla reusable:** ninguna nueva para STANDARD. **Pendientes:** un lector de pantalla real y la aceptación del propietario.
+
+## Proveedores / Rediseño integral — tandas 4 y 5 (2027-01-01)
+
+Tandas 4 (la orden de compra) y 5 (el hilo de la compra y el comprobante) del plan (`docs/ux-ui/modulos/proveedores/plan.md` §9). Rama `task/ux-proveedores-t45`, sobre la tanda técnica. Tres ejecutores en paralelo, cada uno en su worktree:
+
+- el formulario de la orden;
+- la ficha, el listado y la recepción;
+- el comprobante.
+
+Se integraron en una sola PR porque la 5 une la orden con la factura. Decisiones aplicadas: A-2 (recibir desde Enviada), A-4 (el costo de compra según el permiso) y el aviso de B-3. La única regla que cambia es la de A-2. Ningún cálculo cambia.
+
+**La orden de compra (tanda 4).**
+
+- **S-07, armarla sin dejar la pantalla.**
+  - El proveedor se elige con el buscador común (`_BuscadorProveedor`). Muestra solo los activos y pone primero a los que tienen el producto. Con el proveedor fijo desde su ficha, «Elegir otro proveedor» muestra el buscador en el lugar.
+  - Los productos van arriba. La cantidad y el precio se corrigen en la línea.
+  - Cambiar de proveedor conserva las líneas y marca las que no son suyas. Con `proveedores.update`, «Agregarlo a sus productos» las asocia sin salir de la orden. Lo hace el POST nuevo `OrdenCompra/AsociarProducto`, idempotente, que restaura una baja lógica.
+  - Descuento y Observaciones van plegados. «Ya se la mandé al proveedor» queda al final, fuera de la barra fija: en el teléfono la casilla tapaba las líneas.
+- **OC-14, los errores.** El resumen común también se arma en el navegador: la fecha, las líneas y la falta de productos. El del servidor avisa el proveedor y los productos en el mismo envío, en el orden del formulario, y cada error lleva a su campo.
+- **A-4, el costo de compra.** El formulario y la ficha lo muestran solo con `productos.update` o `ordenescompra.create` (`OrdenCompraFormularioPermisos`). Sin ese permiso, el precio se escribe a mano y la ficha no muestra importes. El servidor no los manda.
+- **S-06 y A-2, la ficha.**
+  - Muestra el recorrido Pedida · Mercadería · Factura · Pago, con `aria-current="step"` y el estado en palabras, y una acción principal por paso: «Mandar al proveedor», «Recibir mercadería», «Cargar la factura» o «Pagar $ …».
+  - «Marcar como confirmada» y «Marcar en tránsito» van en «Más». «Cancelar la orden» está a la vista.
+  - La mercadería se recibe desde Enviada, Confirmada o En tránsito (`OrdenCompraTransiciones`, `RecepcionarAsync`). Una recepción en parte deja la orden En tránsito. El cambio de estado sigue sin poder pasarla a Recibida: solo la recepción lo hace, con su permiso.
+  - Al recibir, el aviso dice cuántas unidades entraron al stock y ofrece «¿Ya tenés la factura? Cargala».
+  - Sin cuentas por pagar, el paso dice «Lo carga Administración».
+  - OC-15: la «Fecha de recepción» aparece cuando llega todo.
+  - OC-19: la orden impresa lleva el CUIT y la dirección del proveedor.
+- **El listado.** Tiene el filtro rápido «Para facturar» con su cantidad y «Cargar factura» en la fila. El buscador de proveedor está en «Más filtros».
+
+**El comprobante (tanda 5).**
+
+- **A-1 y S-10(a), sin el paso del proveedor.** El proveedor se elige en el mismo formulario, con el buscador común. La dirección vieja de ese paso lleva al formulario.
+  - Los datos siguen el orden del papel: tipo, número, fecha y vencimiento con «Contado», «A 30 días» y «A 60 días». Después, el neto y el IVA, y el total se suma solo.
+  - La nota de crédito no pide vencimiento ni orden.
+- **B-3, el aviso de factura repetida.** Al escribir el número, avisa con «Ver» si ya hay un comprobante del proveedor con los mismos dígitos. No frena la carga: la unicidad por texto no cambia (`GET ComprobantesParecidos`, con `createinvoice`).
+- **S-05, la factura de una orden.**
+  - La pantalla se titula «Cargar factura de …», con el CUIT, y «Volver» lleva a la orden.
+  - Un panel muestra el total, el IVA y lo recibido, que calcula el servidor. Ofrece «Usar los importes de la orden» y compara con la factura.
+  - Se puede elegir otra orden del proveedor sin factura (`GET OrdenesDelProveedor`).
+- **Después de registrar.**
+  - La factura de una orden vuelve a la orden.
+  - Una nota de crédito, si el proveedor tiene facturas con saldo, va a «Usar en facturas», y desde ahí vuelve al lugar de partida.
+  - Lo demás va al detalle.
+- **S-10(c), el detalle.**
+  - Las acciones van arriba: «Pagar» o «Usar en facturas», y «Más».
+  - Las secciones vacías no se muestran.
+  - Cada pago se nombra «Pago n.º 12 del 31/12/2026», con su enlace, y el proveedor lleva a su ficha.
+- Los avisos ya no repiten el punto después de «S.A.» o «S.R.L.».
+
+**Encontrado en la integración y corregido.**
+
+- El desplegable marcaba «(inactivo)» al proveedor inactivo de una orden ya hecha, y con el buscador eso se perdía. Ahora lo dice la ayuda del campo, y `ListadosEstadoActividadHttpTests` revisa el buscador.
+- La lectura de comprobantes de la orden usa `SaldoPendiente` de un comprobante del proveedor, no de un crédito. Entra en `LectoresDeDeudaEnDolares` como «no aplica», igual que `CuentaPorPagarService`.
+- El rótulo «Registrar factura» de la guía pasó a «Cargar la factura».
+- `cuentas-por-pagar-atras-reenviar.spec.js` acepta la llegada de la nota de crédito a «Usar en facturas».
+- El paso H3-Q1 de `fin-dev-sqlserver.yml` nombra `[OC-REC-03]`.
+- **El botón flotante de incidencias tapaba la esquina de la acción de la barra fija** (pieza compartida, anterior a estas tandas). Pasaba a más de 1840 px cuando la barra queda al pie, por ejemplo con «Registrar comprobante» a 1920. En main, :18787, se midió lo mismo: 16 px encima del botón. `erp-legible.css` suponía que en esos anchos el flotante no llegaba, pero el contenido ocupa el ancho de la ventana. Ahora la barra le deja su lugar desde 1400 px, en todos los anchos. Configuración conserva su excepción en `configuracion-general.css`.
+
+**Medidas (§8), en la base de QA.**
+
+- **Armar una orden con tres productos:**
+  - clics: 12, igual que antes;
+  - desplazamientos: 0 (antes, 1);
+  - a 1366, el buscador de productos sube de y=751 a y=442 y «Agregar producto» de y=807 a y=498: los dos quedan en la primera pantalla.
+- **Cargar la factura de una orden recibida:** 3 clics, 3 pantallas, un campo (el número) y una decisión, sin desplazar.
+- **Nota de crédito con facturas con saldo:** 6 clics, 4 pantallas y 4 campos, terminando en «Usar en facturas».
+- **Sin medir:** la orden con un producto no asociado (la meta del plan es 7 clics y 3 pantallas) y el ciclo completo de una compra. La medida de antes del ciclo era compuesta y no se repitió entera.
+
+**Validación.** Instancias propias: una por ejecutor, y la de la integración en :5384, con la base sintética `TheBury_prov45_Preview`.
+
+- **Pruebas versionadas:**
+  - .NET focalizado: órdenes, Cuentas por pagar, Proveedores, Ayuda, contratos, arquitectura y mutantes. El inventario se regeneró con el POST nuevo;
+  - `[OC-REC-03]` contra SQL Server;
+  - harness `e2e-js` completo: 692 de 692, gate en verde;
+  - `ordencompra-ui2.spec.js` pasa a 20 casos y `cxp-envios.spec.js` a 35.
+- **QA de los ejecutores:**
+  - anchos 390, 768, 1366 y 1920, y zoom al 150 y al 200 %;
+  - teclado;
+  - el cambio de proveedor con «Agregarlo a sus productos»;
+  - la ficha en cada estado con y sin el permiso del costo (Contador y otros roles);
+  - la impresión A4;
+  - 320 px sin desplazamiento lateral;
+  - axe sin hallazgos.
+- **QA de la integración a 1366, de punta a punta:**
+  1. armar una orden ya mandada;
+  2. recibir todo: «Recibiste la mercadería… entraron 3 unidades al stock y ya llegó todo» y «¿Ya tenés la factura? Cargala»;
+  3. cargar la factura con «Usar los importes de la orden»;
+  4. volver a la orden: «Registraste la factura … de Distribuidora Ejemplo S.A.», sin doble punto, y «Pagar $ 1.950.000,00» como acción;
+  5. el filtro «Para facturar» ya no la muestra;
+  6. la nota de crédito sigue en «Usar en facturas»;
+  7. el detalle de la factura tiene «Pagar» arriba.
+
+  Además, cinco pantallas a 390 y a 1366 sin desplazamiento lateral y con la consola limpia.
+- **Recorridos, runner a 1366 y a 390:**
+  - con datos, los 10 de la orden y del comprobante llegan al final;
+  - con la lista vacía, los 9 que parten de una orden o de un comprobante avisan qué falta, y `orden-de-compra` llega al final.
+
+**Observado y fuera del alcance.** El Total del listado de órdenes y «Total en órdenes» de la ficha del proveedor se muestran sin el permiso del costo. A-4 nombra el formulario y la ficha de la orden, y la ficha del proveedor es de la tanda 6.
+
+**Ayuda.**
+
+- Se adaptaron las guías «Hacer una orden», «Recibir la mercadería», «Registrar la factura del proveedor» y «Anticipos y notas de crédito», y la de pagos.
+- El recorrido nuevo es `compras-cargar-factura`, que termina en el botón.
+- Los pasos de los recorridos de Compras y del comprobante usan los rótulos nuevos.
+- Se regeneró la captura `proveedores/orden-de-compra/listado`.
+- `cobertura.md` tiene una fila nueva y `lista-de-tareas.md` tacha 271 de 305.
+
+**Regla reusable:** ninguna nueva para STANDARD. **Pendientes:** un lector de pantalla real, la aceptación del propietario y las dos medidas sin repetir.
