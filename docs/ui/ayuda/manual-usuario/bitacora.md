@@ -457,3 +457,21 @@ Qué se hizo en la ayuda del ERP, en orden de fecha, con su evidencia. Matriz: [
 - **Resultado del runner.** A 1366 y a 390, contra :5384: `proveedores-anular-cheques` y `proveedores-eliminar` llegan al final con datos. Con un proveedor sin cheques, `proveedores-anular-cheques` avisa qué falta.
 - **Observado en el motor, sin cambiar:** el aviso «No encuentro…» dice siempre «Si todavía no hay, empezá por ahí.». No encaja cuando lo que falta no se puede crear desde el ERP, como estos cheques.
 - **Pruebas.** `AyudaRotulosTests`, `AyudaCatalogoTests` y `AyudaManualHttpTests`.
+
+## 2027-01-01 — Proveedores: pagar, usar lo que está a favor y crear la cuenta sin salir
+
+- **Qué cambió en las pantallas** (rediseño integral de Proveedores, tanda 3):
+  - «Registrar pago» tiene dos modos, «Pagar facturas» y «Adelantar dinero», y muestra «Tenés $ X a favor» con un «Usar en facturas» por saldo, que vuelve al pago;
+  - «Usar el adelanto» y «Usar la nota de crédito» tienen una vista común, con la sugerencia ya cargada y el botón «Usar $ X»;
+  - la cuenta viene elegida solo si hay una, y «Crear otra cuenta» abre una ventana sin salir del pago;
+  - «Marcar las vencidas», el aviso de efectivo y el importe en el botón;
+  - «adelanto» en lugar de «anticipo» en el pago, el menú de la ficha y los avisos.
+- **Guías:** «Pagarle a un proveedor» (reescrita) y «Adelantos y notas de crédito del proveedor» (antes «Anticipos y notas de crédito del proveedor»), con el vocabulario nuevo.
+- **Recorridos:** `proveedores-registrar-pago`, `proveedores-registrar-anticipo`, `proveedores-aplicar-anticipo` y `proveedores-aplicar-nota-credito`, con sus pasos y anclas en las parciales nuevas del pago (`proveedores-usar-confirmar` reemplaza a las dos anclas de confirmar).
+- **Capturas:** ninguna de estas pantallas tiene captura en el manual.
+- **Resultado del runner.** Los 4 recorridos, a 1366 y a 390, contra :5395: los 4 llegan al final.
+- **Usabilidad:**
+  - U-24 queda corregido;
+  - U-R19 mejora: con permiso de Tesorería, la primera cuenta se crea desde el pago;
+  - U-R4 mejora en el pago: el buscador reemplaza al desplegable, pero elegir el proveedor sigue siendo un paso aparte («Continuar»).
+- **Pruebas.** `AyudaRotulosTests`, `AyudaCatalogoTests` y `AyudaManualHttpTests`.

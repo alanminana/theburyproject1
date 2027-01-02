@@ -1,13 +1,14 @@
 // @ts-check
 /**
  * B-1 (P-40): un pago escrito una vez se registra una vez. Recorrido real de los cuatro formularios de dinero de Cuentas por
- * pagar (Registrar pago, Registrar anticipo, Aplicar anticipo y Aplicar nota de crédito): se registra, se vuelve con «Atrás»
- * y se vuelve a enviar.
+ * pagar (Registrar pago en sus dos modos, «Pagar facturas» y «Adelantar dinero», y «Usar» el saldo a favor de un anticipo o de una
+ * nota de crédito): se registra, se vuelve con «Atrás» y se vuelve a enviar. Los nombres de los casos son los de antes de la
+ * tanda 3 de Proveedores.
  *
  * Al volver, el formulario tiene que quedar de una de estas dos formas, y ninguna duplica:
  *  - pedido de nuevo (lo habitual: la página no se guarda en el historial): clave nueva, SIN los importes de antes
- *    (autocomplete="off" en el formulario) y con el aviso de lo registrado hace poco ([data-cxp-reciente]); enviarlo así no
- *    manda nada, porque faltan los importes;
+ *    (autocomplete="off" en el formulario; al usar un saldo a favor, con una aplicación reciente no se sugiere nada) y con el
+ *    aviso de lo registrado hace poco ([data-cxp-reciente]); enviarlo así no manda nada, porque faltan los importes;
  *  - entero desde el historial (bfcache): la clave de antes con sus importes; el servidor reconoce la clave y lleva a lo ya
  *    registrado sin duplicar.
  * Lo que nunca puede pasar: importes de antes con una clave nueva. Al final se cuenta que haya un solo registro.
@@ -185,14 +186,14 @@ test.describe('Cuentas por pagar - volver con «Atrás» y reenviar no duplica (
         const claveAnterior = await page.locator('input[name="ClaveIdempotencia"]').inputValue();
         await page.locator('#OrigenFondosId').selectOption({ label: origen });
         await page.locator('#Monto').fill('600');
-        await page.getByRole('button', { name: 'Registrar anticipo' }).click();
+        await page.getByRole('button', { name: 'Registrar adelanto' }).click();
         await expect(page).toHaveURL(/\/CuentaPorPagar\/Anticipo\/\d+/);
-        await expect(page.getByText(/^Registraste el anticipo de /)).toBeVisible();
+        await expect(page.getByText(/^Registraste el adelanto de /)).toBeVisible();
         const anticipoId = Number(page.url().match(/Anticipo\/(\d+)/)[1]);
 
         await volverYReenviar(page, failures, {
             formulario, clave: 'input[name="ClaveIdempotencia"]', claveAnterior,
-            importes: '#Monto', boton: 'Registrar anticipo', aviso: 'ver el anticipo',
+            importes: '#Monto', boton: 'Registrar adelanto', aviso: 'ver el anticipo',
             yaRegistrado: new RegExp(`/CuentaPorPagar/Anticipo/${anticipoId}$`),
         });
 
@@ -213,22 +214,22 @@ test.describe('Cuentas por pagar - volver con «Atrás» y reenviar no duplica (
         await page.goto(`/CuentaPorPagar/Anticipar?proveedorId=${proveedorId}`, { waitUntil: 'domcontentloaded' });
         await page.locator('#OrigenFondosId').selectOption({ label: origen });
         await page.locator('#Monto').fill('600');
-        await page.getByRole('button', { name: 'Registrar anticipo' }).click();
+        await page.getByRole('button', { name: 'Registrar adelanto' }).click();
         await expect(page).toHaveURL(/\/CuentaPorPagar\/Anticipo\/\d+/);
         const anticipoId = Number(page.url().match(/Anticipo\/(\d+)/)[1]);
 
-        // Se aplica una parte: al anticipo le queda saldo y el formulario se vuelve a ofrecer.
+        // Se aplica una parte (en lugar de la sugerencia, los 600): al anticipo le queda saldo y el formulario se vuelve a ofrecer.
         const formulario = new RegExp(`/CuentaPorPagar/AplicarAnticipo/${anticipoId}$`);
         await page.goto(`/CuentaPorPagar/AplicarAnticipo/${anticipoId}`, { waitUntil: 'domcontentloaded' });
         await expect(page.locator('#cxp-reciente')).toHaveCount(0);
         const claveAnterior = await page.locator('input[name="claveIdempotencia"]').inputValue();
         await page.locator('input[name$=".Monto"]').first().fill('200');
-        await page.getByRole('button', { name: /Aplicar anticipo/ }).click();
-        await expect(page.getByText(/^Aplicaste el anticipo de /)).toBeVisible();
+        await page.getByRole('button', { name: /^Usar/ }).click();
+        await expect(page.getByText(/^Usaste el adelanto de /)).toBeVisible();
 
         await volverYReenviar(page, failures, {
             formulario, clave: 'input[name="claveIdempotencia"]', claveAnterior,
-            importes: '[data-cxp-imputar]', boton: /Aplicar anticipo/, aviso: `a la factura ${numero}`,
+            importes: '[data-cxp-imputar]', boton: /^Usar/, aviso: `a la factura ${numero}`,
             yaRegistrado: new RegExp(`/CuentaPorPagar/Anticipo/${anticipoId}$`),
         });
 
@@ -246,18 +247,18 @@ test.describe('Cuentas por pagar - volver con «Atrás» y reenviar no duplica (
         await registrarComprobante(page, proveedorId, { tipo: 'Factura', numero, neto: '1000' });
         const ncId = await registrarComprobante(page, proveedorId, { tipo: 'NotaCredito', numero: `NC-ARN-${sufijo}`, neto: '300' });
 
-        // Se aplica una parte: a la nota le queda saldo y el formulario se vuelve a ofrecer.
+        // Se aplica una parte (en lugar de la sugerencia, los 300): a la nota le queda saldo y el formulario se vuelve a ofrecer.
         const formulario = new RegExp(`/CuentaPorPagar/ImputarNotaCredito/${ncId}$`);
         await page.goto(`/CuentaPorPagar/ImputarNotaCredito/${ncId}`, { waitUntil: 'domcontentloaded' });
         await expect(page.locator('#cxp-reciente')).toHaveCount(0);
         const claveAnterior = await page.locator('input[name="claveIdempotencia"]').inputValue();
         await page.getByLabel(/Importe a aplicar a la factura/).fill('100');
-        await page.getByRole('button', { name: 'Aplicar nota de crédito' }).click();
-        await expect(page.getByText(/^Aplicaste la nota de crédito /)).toBeVisible();
+        await page.getByRole('button', { name: /^Usar/ }).click();
+        await expect(page.getByText(/^Usaste la nota de crédito /)).toBeVisible();
 
         await volverYReenviar(page, failures, {
             formulario, clave: 'input[name="claveIdempotencia"]', claveAnterior,
-            importes: '[data-cxp-imputar]', boton: 'Aplicar nota de crédito', aviso: `a la factura ${numero}`,
+            importes: '[data-cxp-imputar]', boton: /^Usar/, aviso: `a la factura ${numero}`,
             yaRegistrado: new RegExp(`/CuentaPorPagar/Detalle/${ncId}$`),
         });
 

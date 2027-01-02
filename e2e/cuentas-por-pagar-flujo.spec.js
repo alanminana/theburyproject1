@@ -156,9 +156,11 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
         await expect(totalPago).toHaveText(/400,00/);
         await expect(page.locator('#Monto')).toHaveValue('400.00');
 
-        // H-09: los datos que faltan se muestran todos juntos, con enlace a cada campo, sin enviar el formulario.
+        // H-09: los datos que faltan se muestran todos juntos, con enlace a cada campo, sin enviar el formulario. Con una sola cuenta de
+        // pago activa viene elegida (tanda 3): se la deja sin elegir para que falten las dos.
         const fechaPago = await page.locator('#Fecha').inputValue();
         await page.locator('#Fecha').fill('');
+        await page.locator('#OrigenFondosId').selectOption('');
         await page.getByRole('button', { name: 'Registrar pago' }).click();
         const faltan = page.locator('[data-erp-resumen-errores]');
         await expect(faltan).toBeVisible();
@@ -204,19 +206,19 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
             tipo: 'NotaCredito', numero: `NC-E2E-${sufijo}`, emision: '2020-03-01', vencimiento: '',
             neto: '100.00', iva: '0', total: '100.00',
         });
-        await page.getByRole('link', { name: /Aplicar a facturas/ }).click();
+        await page.getByRole('link', { name: /Aplicar a facturas|Usar en facturas/ }).click();
         await expect(page).toHaveURL(new RegExp(`/CuentaPorPagar/ImputarNotaCredito/${ncId}`));
         const importeNc = page.getByLabel(/Importe a aplicar a la factura/);
         // Sobreimputar a mano (810 contra una nota de 100): el servidor lo rechaza.
         await importeNc.fill('810');
-        await enviar(page, 'Aplicar nota de crédito');
+        await enviar(page, /^Usar/);
         await expect(page.locator('#cxp-error')).toContainText('supera');
         // «Saldo» completa como máximo lo disponible en la nota, no los 810 de la factura.
         await importeNc.fill('');
         await page.getByRole('button', { name: /Completar con el saldo disponible de A-E2E/ }).click();
         await expect(importeNc).toHaveValue('100.00');
-        await page.getByRole('button', { name: 'Aplicar nota de crédito' }).click();
-        await expect(page.getByText(/^Aplicaste la nota de crédito /)).toBeVisible();
+        await page.getByRole('button', { name: /^Usar/ }).click();
+        await expect(page.getByText(/^Usaste la nota de crédito /)).toBeVisible();
         await expect(page.getByText('Aplicada', { exact: true }).first()).toBeVisible();
         // Sin saldo para aplicar, la URL directa explica el estado y no ofrece el formulario.
         await page.goto(`/CuentaPorPagar/ImputarNotaCredito/${ncId}`, { waitUntil: 'domcontentloaded' });
@@ -332,24 +334,24 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
         await page.goto(`/CuentaPorPagar/Anticipar?proveedorId=${proveedorId}`, { waitUntil: 'domcontentloaded' });
         await page.locator('#OrigenFondosId').selectOption({ label: origen });
         await page.locator('#Monto').fill('600');
-        await page.getByRole('button', { name: 'Registrar anticipo' }).click();
+        await page.getByRole('button', { name: 'Registrar adelanto' }).click();
         await expect(page).toHaveURL(/\/CuentaPorPagar\/Anticipo\/\d+/);
-        await expect(page.getByText(/^Registraste el anticipo de /)).toBeVisible();
+        await expect(page.getByText(/^Registraste el adelanto de /)).toBeVisible();
         const anticipoUrl = page.url();
 
-        // Se reparte entre las dos facturas; aplicar mas que el saldo a favor se rechaza.
-        await page.getByRole('link', { name: /Aplicar a facturas/ }).click();
+        // Se reparte entre las dos facturas (la pantalla ya trae la sugerencia: 300 y 300); aplicar mas que el saldo a favor se rechaza.
+        await page.getByRole('link', { name: /Usar en facturas/ }).click();
         const importes = page.locator('input[name$=".Monto"]');
         await importes.nth(0).fill('300');
         await importes.nth(1).fill('400');
-        await page.getByRole('button', { name: /Aplicar anticipo/ }).click();
+        await page.getByRole('button', { name: /^Usar/ }).click();
         await expect(page.locator('#cxp-error, [role="alert"]').first()).toContainText('supera el saldo a favor');
         // «Saldo» sobre la segunda fila completa solo lo que deja libre la primera (600 - 300), no sus 500.
         await importes.nth(1).fill('');
         await page.getByRole('button', { name: `Completar con el saldo disponible de A-ANT2-${sufijo}` }).click();
         await expect(importes.nth(1)).toHaveValue('300.00');
-        await page.getByRole('button', { name: /Aplicar anticipo/ }).click();
-        await expect(page.getByText(/^Aplicaste el anticipo de /)).toBeVisible();
+        await page.getByRole('button', { name: /^Usar/ }).click();
+        await expect(page.getByText(/^Usaste el adelanto de /)).toBeVisible();
 
         await page.goto(`/CuentaPorPagar/Detalle/${f1}`, { waitUntil: 'domcontentloaded' });
         await expect(page.getByText('Pagada', { exact: true }).first()).toBeVisible();

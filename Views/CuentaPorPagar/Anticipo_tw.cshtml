@@ -1,7 +1,7 @@
 @model TheBuryProject.Services.Models.AnticipoProveedorItem
 @* C07 Anticipo a proveedor: cuánto se adelantó, cuánto queda a favor y a qué facturas se aplicó. Una sola acción principal
    (aplicarlo); las anulaciones usan la pieza común _CxpAnular (H-22) y piden motivo. Si se llegó con una vuelta (returnUrl local,
-   S-11), «‹ Volver a …» lleva ahí; «Aplicar a facturas» lleva la vuelta a este anticipo. *@
+   S-11), «‹ Volver a …» lleva ahí; «Usar en facturas» lleva la vuelta a este anticipo. *@
 @{
     ViewData["Title"] = "Anticipo del " + CuentaPorPagarUiHelper.Fecha(Model.Fecha);
     var puedePagar = User.TienePermiso("cuentasporpagar", "pay");
@@ -37,7 +37,7 @@
                 {
                     <a asp-action="AplicarAnticipo" asp-route-id="@Model.Id" asp-route-returnUrl="@aca" class="btn-erp-primary" data-ayuda-ancla="proveedores-anticipo-aplicar">
                         <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>
-                        Aplicar a facturas
+                        Usar en facturas
                     </a>
                 }
             </div>

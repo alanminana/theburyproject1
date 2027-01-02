@@ -124,3 +124,101 @@
     font-size: var(--erp-fs-apoyo);
     color: var(--erp-fg-2);
 }
+
+/* ---------- Tanda 3: el pago --------------------------------------------- */
+/* «Registrar pago» en dos modos («Pagar facturas» y «Adelantar dinero», _PagoEncabezado): las sub-pestañas del ERP (.modulo-subtabs,
+   modulo-tabs.css, con la elegida marcada también sin color), debajo del título y sin el separador de arriba. */
+.cxp-modos {
+    border-top: 0;
+    padding-top: 0;
+}
+
+/* El CUIT, al lado del nombre del proveedor y en el tono de apoyo. */
+.cxp-pago-cuit {
+    font-size: var(--erp-fs-lectura);
+    color: var(--erp-fg-2);
+    white-space: nowrap;
+}
+
+/* «Tenés $ X a favor» (P-02): cada nota de crédito y adelanto en su renglón, con «Usar en facturas» a la derecha (debajo si no entra). */
+.cxp-a-favor__lista {
+    display: grid;
+    margin-top: .75rem;
+}
+
+.cxp-a-favor__item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+    padding-block: .625rem;
+    border-top: 1px solid var(--erp-linea);
+}
+
+.cxp-a-favor__item:first-child {
+    border-top: 0;
+    padding-top: 0;
+}
+
+.cxp-a-favor__item strong {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* Sin cuentas de pago: «Crear una cuenta» y «Ir a Tesorería» en un renglón si entran, la principal primero (también en el orden del foco). */
+.cxp-vacio__acciones {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: safe center;
+    gap: .75rem;
+}
+
+/* La barra del adelanto: el texto se achica antes de que los botones bajen de renglón, así quedan a la derecha como en el pago. */
+.cxp-barra-adelanto > p {
+    flex: 1 1 18rem;
+    min-width: 0;
+}
+
+/* Sin proveedor: el buscador (S-04) y «Continuar» en un renglón; en un teléfono, uno debajo del otro. */
+.cxp-elegir-proveedor {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: .75rem;
+}
+
+.cxp-elegir-proveedor > .erp-campo {
+    flex: 1 1 18rem;
+    max-width: 36rem;
+}
+
+/* B-7: con «Efectivo» elegido, la línea «Este pago no sale de la Caja de ventas.» (solo CSS: :has(), sin script). */
+.cxp-medio .cxp-aviso-efectivo {
+    display: none;
+}
+
+.cxp-medio:has(input[name="Medio"][value="Efectivo"]:checked) .cxp-aviso-efectivo {
+    display: block;
+    margin-top: .5rem;
+    font-weight: 600;
+    color: var(--erp-fg-1);
+}
+
+/* La tabla de facturas (_CxpImputacion): «Marcar las vencidas» al lado del título. */
+.cxp-imputar-cabeza {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+}
+
+.cxp-imputar-cabeza > .erp-seccion__titulo + * {
+    margin-top: 0;
+}
+
+.cxp-imputar-cabeza + * {
+    margin-top: .875rem;
+}

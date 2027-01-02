@@ -45,7 +45,10 @@ public class TesoreriaUiContractTests
         {
             new[] { "Views", "Tesoreria", "Index_tw.cshtml" }, new[] { "Views", "Tesoreria", "Form_tw.cshtml" },
             new[] { "Views", "CuentaPorPagar", "Anticipar_tw.cshtml" }, new[] { "Views", "CuentaPorPagar", "Anticipo_tw.cshtml" },
-            new[] { "Views", "CuentaPorPagar", "AplicarAnticipo_tw.cshtml" }
+            new[] { "Views", "CuentaPorPagar", "AplicarAnticipo_tw.cshtml" },
+            // Tanda 3 de Proveedores: lo que el adelanto comparte con el pago y la pantalla común de «Usar saldo a favor».
+            new[] { "Views", "CuentaPorPagar", "_PagoEncabezado.cshtml" }, new[] { "Views", "CuentaPorPagar", "_PagoComoPagas.cshtml" },
+            new[] { "Views", "CuentaPorPagar", "_UsarSaldoAFavor.cshtml" }
         };
         foreach (var v in vistas)
         {
@@ -95,7 +98,8 @@ public class TesoreriaUiContractTests
     {
         foreach (var vista in new[]
                  {
-                     new[] { "Views", "Tesoreria", "Form_tw.cshtml" }, new[] { "Views", "CuentaPorPagar", "Anticipar_tw.cshtml" }
+                     new[] { "Views", "Tesoreria", "Form_tw.cshtml" }, new[] { "Views", "CuentaPorPagar", "Anticipar_tw.cshtml" },
+                     new[] { "Views", "CuentaPorPagar", "_PagoComoPagas.cshtml" }
                  })
         {
             var html = Leer(vista);

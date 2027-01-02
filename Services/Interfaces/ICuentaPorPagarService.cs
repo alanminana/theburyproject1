@@ -84,6 +84,9 @@ namespace TheBuryProject.Services.Interfaces
 
         Task<ProveedorOpcion?> ObtenerProveedorAsync(int proveedorId);
 
+        /// <summary>El CUIT del proveedor tal como está guardado (null si no existe), para mostrarlo junto a su nombre en el pago.</summary>
+        Task<string?> ObtenerCuitProveedorAsync(int proveedorId);
+
         Task<List<OrdenCompraOpcion>> ObtenerOrdenesCompraAsync(int proveedorId);
 
         /// <summary>Resuelve el proveedor de una orden de compra (para prellenar el alta desde la orden).</summary>

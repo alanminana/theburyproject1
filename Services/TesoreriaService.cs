@@ -62,6 +62,24 @@ namespace TheBuryProject.Services
                 porPagos.Where(x => x.Id == o.Id).Sum(x => x.N) + porAnticipos.Where(x => x.Id == o.Id).Sum(x => x.N))).ToList();
         }
 
+        public async Task<int?> ObtenerUltimoOrigenUsadoAsync(string usuario)
+        {
+            if (string.IsNullOrWhiteSpace(usuario))
+                return null;
+            var pago = await _context.PagosProveedor.AsNoTracking()
+                .Where(p => p.CreatedBy == usuario && p.OrigenFondosId != null && !p.IsDeleted)
+                .OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id)
+                .Select(p => new { Id = p.OrigenFondosId!.Value, p.CreatedAt }).FirstOrDefaultAsync();
+            var anticipo = await _context.AnticiposProveedor.AsNoTracking()
+                .Where(a => a.CreatedBy == usuario && !a.IsDeleted)
+                .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
+                .Select(a => new { Id = a.OrigenFondosId, a.CreatedAt }).FirstOrDefaultAsync();
+            var ultimo = pago is null ? anticipo : anticipo is null || pago.CreatedAt >= anticipo.CreatedAt ? pago : anticipo;
+            if (ultimo is null)
+                return null;
+            return await _context.OrigenesFondos.AsNoTracking().AnyAsync(o => o.Id == ultimo.Id && o.Activo && !o.IsDeleted) ? ultimo.Id : null;
+        }
+
         public async Task<OrigenFondosItem?> ObtenerOrigenAsync(int id) =>
             (await ListarOrigenesAsync()).FirstOrDefault(o => o.Id == id);
 
