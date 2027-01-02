@@ -169,7 +169,7 @@ public partial class CuentaPorPagarHttpTests
         await using (var ctx = await NuevoContextoAsync())
             Assert.Equal(1, await ctx.PagosProveedor.CountAsync(p => p.ProveedorId == prov));
         var pago = await HtmlAsync(operador, $"/CuentaPorPagar/Pago/{pagoId}?returnUrl={Uri.EscapeDataString(origen)}");
-        Assert.Contains($"<a href=\"{origen}\" class=\"btn-erp-ghost\">", pago);
+        Assert.Contains($"<a href=\"{origen}\" class=\"btn-erp-secondary erp-volver__enlace\" data-erp-volver>", pago);
         Assert.Contains("Volver a la cuenta corriente", pago);
     }
 

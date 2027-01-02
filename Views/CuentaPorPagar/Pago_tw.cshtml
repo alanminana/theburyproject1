@@ -10,11 +10,12 @@
     ViewData["Title"] = numero + " a " + Model.ProveedorNombre;
     var puedeAnular = User.TienePermiso("cuentasporpagar", "cancel");
     var veProveedor = User.TienePermiso("proveedores", "view");
-    var vuelta = Url.Vuelta(ViewData[VueltaAlLugar.Parametro] as string);
     var aca = Context.Request.DireccionActual();
 }
 
 <div id="cxp-pago" class="erp-legible grid gap-4 cxp-imprimible">
+    @* «‹ Volver a …»: a la vuelta (returnUrl) o, sin ella, a Facturas y pagos. No sale en el papel (cuentaporpagar-cuenta.css). *@
+    <partial name="_Volver" />
     <partial name="_CxpAlertas" />
 
     <header class="erp-seccion" aria-labelledby="cxp-pago-titulo">
@@ -54,10 +55,6 @@
                 }
             </div>
             <div class="erp-encabezado__acciones">
-                @if (vuelta is not null)
-                {
-                    <partial name="_VolverAlLugar" model="vuelta" />
-                }
                 <a asp-action="EstadoCuenta" asp-route-proveedorId="@Model.ProveedorId" class="btn-erp-secondary">
                     <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
                     Cuenta corriente

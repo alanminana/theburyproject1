@@ -17,11 +17,12 @@
 }
 
 <div class="inv-screen inv-page">
+    @* «‹ Volver a Listas de precios» (la madre, VueltaAlLugar.Madre). *@
+    <partial name="_Volver" />
     <header class="inv-head" data-lp-sim-origen data-margen="@ListaPrecioUiHelper.Numero(lista.MargenPorcentaje)"
             data-recargo="@ListaPrecioUiHelper.Numero(lista.RecargoPorcentaje)" data-minimo="@ListaPrecioUiHelper.Numero(lista.MargenMinimoPorcentaje)"
             data-redondeo="@lista.ReglaRedondeo">
         <div class="inv-head__titulo">
-            <a asp-action="Index" class="inv-crumb"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Listas de precios</a>
             <h1>Precios de «@lista.Nombre»</h1>
             <p>
                 Margen @ListaPrecioUiHelper.Porcentaje(lista.MargenPorcentaje) · recargo @ListaPrecioUiHelper.Porcentaje(lista.RecargoPorcentaje)

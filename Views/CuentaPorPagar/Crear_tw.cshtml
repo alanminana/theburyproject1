@@ -24,6 +24,8 @@
 }
 
 <div class="erp-legible grid gap-4">
+    @* «‹ Volver a …»: a la vuelta (returnUrl) o, sin ella, a Facturas y pagos. *@
+    <partial name="_Volver" />
     <header class="erp-seccion">
         <nav aria-label="Ruta de navegación" class="flex flex-wrap items-center gap-2 text-slate-400">
             <a asp-action="Index" class="erp-enlace">Cuentas por pagar</a>
@@ -42,12 +44,6 @@
                     }
                 }
             </div>
-            @if (vuelta is not null)
-            {
-                <div class="erp-encabezado__acciones">
-                    <partial name="_VolverAlLugar" model="vuelta" />
-                </div>
-            }
         </div>
         <p class="mt-2">Copiá los datos tal como figuran en el papel. El ERP no calcula el IVA ni cambia costos, stock ni la caja.</p>
     </header>

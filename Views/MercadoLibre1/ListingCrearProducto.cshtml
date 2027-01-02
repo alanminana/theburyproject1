@@ -2,6 +2,8 @@
 @model MercadoLibreCrearProductoViewModel
 @{
     ViewData["Title"] = "Crear producto desde publicación";
+    // «‹ Volver a …» lo dibuja _MercadoLibre1Layout; esta pantalla vuelve a su pestaña.
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Listings")!, "Volver a Publicaciones");
     var categorias = ViewBag.Categorias as IEnumerable<Categoria> ?? Enumerable.Empty<Categoria>();
     var marcas = ViewBag.Marcas as IEnumerable<Marca> ?? Enumerable.Empty<Marca>();
 }

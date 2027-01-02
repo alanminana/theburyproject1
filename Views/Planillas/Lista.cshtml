@@ -25,6 +25,7 @@
         AccionSubir: "SubirLista",
         MaximoEnTexto: PerfilPlanilla.Datos.MaximoEnTexto,
         Id: "planilla-lista");
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Precios", "ListaPrecio", new { id = lista.Id })!, "Volver a los precios de la lista");
 }
 
 @section Styles {
@@ -33,15 +34,10 @@
 }
 
 <div id="planillas-lista" class="erp-legible planillas-page">
+    <partial name="_Volver" />
     <header class="erp-encabezado">
         <div class="erp-encabezado__texto">
             <h1 class="erp-encabezado__titulo">Planilla de la lista «@lista.Nombre»</h1>
-        </div>
-        <div class="erp-encabezado__acciones">
-            <a class="btn-erp-ghost" asp-controller="ListaPrecio" asp-action="Precios" asp-route-id="@lista.Id">
-                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-                Volver a los precios de la lista
-            </a>
         </div>
     </header>
 

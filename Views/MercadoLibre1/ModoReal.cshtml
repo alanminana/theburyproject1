@@ -4,6 +4,10 @@
     var f = Model.Formulario;
     bool Leida(string codigo) => f.AdvertenciasLeidas.Contains(codigo, StringComparer.OrdinalIgnoreCase);
     var puedeConfig = User.TienePermiso("mercadolibre", "config");
+    // «‹ Volver a …» lo dibuja _MercadoLibre1Layout: a la configuración (su sección de modo) o, sin permiso, al panel, como la miga.
+    ViewData["Volver"] = puedeConfig
+        ? new VolverAlLugar(Url.Action("Configuracion", null, null, null, null, "modo-operacion")!, "Volver a Configuración")
+        : new VolverAlLugar(Url.Action("Dashboard")!, "Volver al Panel");
     var cumplidos = Model.Prerrequisitos.Count(p => p.Cumplida);
     if (Model.CuentaNickname != null)
     {

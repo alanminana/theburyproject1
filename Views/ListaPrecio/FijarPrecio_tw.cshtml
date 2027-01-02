@@ -2,12 +2,13 @@
 @{
     var cotizacionUsd = ViewBag.CotizacionEquivalentes as TheBuryProject.Services.Moneda.CotizacionEquivalentes;
     ViewData["Title"] = "Fijar precio";
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Precios", "ListaPrecio", new { id = Model.ListaId })!, $"Volver a los precios de «{Model.ListaNombre}»");
 }
 
 <div class="inv-screen inv-screen--medio inv-page">
+    <partial name="_Volver" />
     <header class="inv-head">
         <div class="inv-head__titulo">
-            <a asp-action="Precios" asp-route-id="@Model.ListaId" class="inv-crumb"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Precios de «@Model.ListaNombre»</a>
             <h1>Fijar precio de @Model.ProductoCodigo</h1>
             <p>@Model.ProductoNombre · lista «@Model.ListaNombre». El precio anterior queda en el historial con su vigencia.</p>
         </div>

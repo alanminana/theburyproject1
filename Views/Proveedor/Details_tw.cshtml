@@ -50,6 +50,8 @@
 }
 
 <div data-proveedor-details data-proveedor-id="@Model.Id" class="erp-legible proveedor-ficha">
+    @* «‹ Volver a …»: a la vuelta (returnUrl) o, sin ella, a Proveedores (VueltaAlLugar.Madre). *@
+    <partial name="_Volver" />
     @if (TempData["Success"] != null)
     {
         <div class="alert-erp alert-erp-success toast-msg" role="status">

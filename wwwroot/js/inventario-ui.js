@@ -296,9 +296,10 @@
     }
 
     // ── Volver a la lista con su filtro (P-15) ──────────────────
-    // La lista de Inventario (/Catalogo, cualquier pestaña) guarda su dirección en la pestaña del navegador. Los enlaces
-    // «← Inventario» de la ficha, el Kardex, las unidades y los historiales (a[data-volver-lista]) vuelven a esa dirección;
-    // sin dirección guardada, o sin JavaScript, van al /Catalogo de siempre.
+    // La lista de Inventario (/Catalogo, cualquier pestaña) guarda su dirección en la pestaña del navegador. El «‹ Volver a
+    // Inventario» común (Shared/_Volver, a[data-erp-volver]) de la ficha, el Kardex, las unidades y los historiales, que lo piden
+    // con data-volver-lista en su contenedor, vuelve a esa dirección (también un a[data-volver-lista] suelto); sin dirección
+    // guardada, o sin JavaScript, va al /Catalogo de siempre.
     var CLAVE_LISTA = 'inventario:lista';
 
     function recordarLista() {
@@ -314,7 +315,7 @@
         try { guardada = window.sessionStorage.getItem(CLAVE_LISTA); } catch (e) { return; }
         // Solo una dirección de la misma aplicación que empiece en /Catalogo.
         if (!guardada || !/^\/catalogo(\/index)?(\?|$)/i.test(guardada)) return;
-        document.querySelectorAll('a[data-volver-lista]').forEach(function (enlace) {
+        document.querySelectorAll('a[data-volver-lista], [data-volver-lista] a[data-erp-volver]').forEach(function (enlace) {
             enlace.setAttribute('href', guardada);
         });
     }

@@ -968,24 +968,6 @@
     max-width: 100%;
 }
 
-.inv-crumb {
-    display: inline-flex;
-    align-items: center;
-    gap: .25rem;
-    margin-bottom: .25rem;
-    font-size: var(--erp-fs-lectura);
-    color: var(--erp-fg-3);
-    text-decoration: none;
-}
-
-.inv-crumb:hover {
-    color: var(--erp-text);
-}
-
-.inv-crumb .material-symbols-outlined {
-    font-size: 1rem;
-}
-
 .inv-panel {
     display: flex;
     flex-direction: column;
@@ -1727,7 +1709,7 @@ fieldset.inv-panel {
         margin: 12mm;
     }
 
-    body:has(.inv-imprimible) :is(#sidebar, #erp-columna > header, .modulo-barra, .toast-msg, [data-ticket-fab], #ticket-fab, .inv-no-print),
+    body:has(.inv-imprimible) :is(#sidebar, #erp-columna > header, .modulo-barra, .toast-msg, [data-ticket-fab], #ticket-fab, .inv-no-print, .erp-volver),
     body:has(.inv-imprimible) > :not(#erp-app-shell) {
         display: none !important;
     }

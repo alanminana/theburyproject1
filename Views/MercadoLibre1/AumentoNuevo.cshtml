@@ -2,6 +2,8 @@
 @model MercadoLibrePriceBatchRequest
 @{
     ViewData["Title"] = "Nuevo aumento masivo ML";
+    // «‹ Volver a …» lo dibuja _MercadoLibre1Layout; esta pantalla vuelve a su pestaña.
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Aumentos")!, "Volver a Aumentos");
     var categorias = ViewBag.Categorias as IEnumerable<Categoria> ?? Enumerable.Empty<Categoria>();
     var marcas = ViewBag.Marcas as IEnumerable<Marca> ?? Enumerable.Empty<Marca>();
 }

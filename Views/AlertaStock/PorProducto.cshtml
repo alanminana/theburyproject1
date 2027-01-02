@@ -6,17 +6,10 @@
 }
 
 <div class="inv-screen inv-page">
+    @* «‹ Volver a Alertas»: la pestaña del catálogo o, sin productos.view, el listado propio (VueltaAlLugar.Madre). *@
+    <partial name="_Volver" />
     <header class="inv-head">
         <div class="inv-head__titulo">
-            @* Sin productos.view el catálogo responde «Acceso denegado»: la miga vuelve al listado propio. *@
-            @if (User.TienePermiso("productos", "view"))
-            {
-                <a asp-controller="Catalogo" asp-action="Index" asp-route-tab="alertas" class="inv-crumb"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Alertas</a>
-            }
-            else
-            {
-                <a asp-controller="AlertaStock" asp-action="Index" class="inv-crumb"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Alertas</a>
-            }
             <h1>@(producto?.Nombre ?? "Producto")</h1>
             <p>Historial de alertas@(string.IsNullOrEmpty(producto?.Codigo) ? "" : " · " + producto.Codigo)</p>
         </div>

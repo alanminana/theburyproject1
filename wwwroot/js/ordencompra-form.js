@@ -1245,8 +1245,8 @@
     });
 
     // P-05: una orden a medio armar no se pierde sin aviso. Con productos cargados (al editar, con cambios sin guardar), salir por
-    // «Cancelar», «‹ Volver a …» o la ruta de navegación pregunta antes (data-oc-salir en el enlace o en lo que lo envuelve, como
-    // la vuelta del parcial compartido _VolverAlLugar), y cerrar la pestaña o navegar con el navegador pide la confirmación propia
+    // «Cancelar», «‹ Volver a …» o la ruta de navegación pregunta antes (data-oc-salir en el enlace o en lo que lo envuelve; la
+    // vuelta de arriba, Shared/_Volver, por su data-erp-volver), y cerrar la pestaña o navegar con el navegador pide la confirmación propia
     // del navegador (beforeunload). «Elegir otro proveedor» ya no sale de la pantalla (OC-11). Mientras se envía la orden no se
     // pregunta: el envío en vuelo lo marca shared-ui.js (data-submitting, data-prevent-double-submit) y se libera si el envío no
     // llega a salir.
@@ -1288,7 +1288,7 @@
     }
 
     document.addEventListener('click', (event) => {
-        const enlace = event.target instanceof Element ? event.target.closest('a[data-oc-salir], [data-oc-salir] a[href]') : null;
+        const enlace = event.target instanceof Element ? event.target.closest('a[data-oc-salir], [data-oc-salir] a[href], a[data-erp-volver]') : null;
         if (!enlace || event.defaultPrevented || event.button !== 0
             || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         if (!hayCambiosSinGuardar()) return;

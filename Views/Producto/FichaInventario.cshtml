@@ -41,12 +41,15 @@
         tabs.Add(("fisicas", "Unidades físicas", conciliacion.TotalUnidadesRegistradas));
     }
     tabs.Add(("movimientos", "Movimientos", movs.Count));
+
+    // «‹ Volver a Inventario»: a la lista con su filtro (data-volver-lista, inventario-ui.js).
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Index", "Catalogo")!, "Volver a Inventario");
 }
 
-<div class="inv-screen inv-page" data-ficha-inventario>
+<div class="inv-screen inv-page" data-ficha-inventario data-volver-lista>
+    <partial name="_Volver" />
     <header class="inv-head">
         <div class="inv-head__titulo">
-            <a asp-controller="Catalogo" asp-action="Index" data-volver-lista class="inv-crumb"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Inventario</a>
             <h1>
                 @Model.Nombre
                 <span class="inv-pill">@(Model.RequiereNumeroSerie ? "Serializado" : "No serializado")</span>
