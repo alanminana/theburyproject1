@@ -12,6 +12,7 @@
 
     var currentUser = ViewBag.CurrentUser as string ?? User.Identity?.Name ?? "";
     var esAdmin = (bool)(ViewBag.EsAdmin ?? false);
+    var puedeEliminar = User.TienePermiso("caja", "delete");
     var puedeAbrir = (bool)(ViewBag.PuedeAbrirCaja ?? false);
     var puedeCerrar = (bool)(ViewBag.PuedeCerrarCaja ?? false);
     var puedeMover = (bool)(ViewBag.PuedeMoverCaja ?? false);
@@ -422,7 +423,10 @@
                                                         <span class="material-symbols-outlined" aria-hidden="true">edit</span>
                                                         Editar
                                                     </button>
-                                                    @* Menú «Más» canónico (.erp-menu[popover]): «Eliminar» pide confirmación (csp-actions.js). *@
+                                                    @* Menú «Más» canónico (.erp-menu[popover]): «Eliminar» pide confirmación (csp-actions.js) y el
+                                                       permiso caja.delete, el mismo que exige el servidor. *@
+                                                    @if (puedeEliminar)
+                                                    {
                                                     <button type="button" class="btn-erp-ghost btn-erp-sm" data-ayuda-ancla="caja-mas" popovertarget="@menu" aria-label="Más acciones para @caja.Nombre">
                                                         Más
                                                         <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
@@ -439,6 +443,7 @@
                                                             </button>
                                                         </form>
                                                     </div>
+                                                    }
                                                 }
                                             }
                                         </td>
@@ -477,6 +482,8 @@
                                                         <span class="material-symbols-outlined" aria-hidden="true">restore_from_trash</span>
                                                         Reactivar
                                                     </button>
+                                                    @if (puedeEliminar)
+                                                    {
                                                     <button type="button" class="btn-erp-ghost btn-erp-sm" popovertarget="@menu" aria-label="Más acciones para @caja.Nombre">
                                                         Más
                                                         <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
@@ -493,6 +500,7 @@
                                                             </button>
                                                         </form>
                                                     </div>
+                                                    }
                                                 }
                                             </td>
                                         </tr>
