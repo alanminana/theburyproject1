@@ -49,9 +49,11 @@
 }
 
 /* Tanda 7: el proveedor de la fila. Con proveedores.view es un enlace a su ficha, por encima del enlace del número que cubre la fila
-   (como los botones de .erp-listado__acciones). Un nombre largo baja de renglón dentro de su columna, sin ensanchar la tabla. */
+   (como los botones de .erp-listado__acciones). Un nombre largo baja de renglón dentro de su columna y corta una palabra solo si
+   sola no entra: la columna no se angosta por debajo de su palabra más larga (con «anywhere», a 200 % quedaba «Distribuido-ra») y,
+   si así la tabla no entra en un lugar angosto, erp-table-cards.js la pasa a tarjetas. */
 .cxp-listado__proveedor {
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
 }
 
 a.cxp-listado__proveedor {
