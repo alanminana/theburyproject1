@@ -162,7 +162,7 @@ public class TesoreriaPagosHechosHttpTests : IClassFixture<CustomWebApplicationF
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/Tesoreria/Editar/987654")).StatusCode);
 
         var nueva = await HtmlAsync(client, "/Tesoreria?cuentas=nueva");
-        Assert.Matches(@"<dialog id=""tes-cuentas"" class=""erp-dialogo erp-legible tes-cuentas"" aria-labelledby=""tes-cuentas-titulo"" data-dialogo-al-cargar\s", nueva);
+        Assert.Matches(@"<dialog id=""tes-cuentas"" class=""erp-dialogo erp-legible tes-cuentas"" aria-labelledby=""tes-cuentas-titulo"" data-dialogo-al-cargar>", nueva);
         Assert.Contains("<dialog id=\"tes-nueva-cuenta\" class=\"erp-dialogo erp-legible\" aria-labelledby=\"tes-nueva-cuenta-titulo\" data-tes-nueva-cuenta-pagina data-tes-nueva-cuenta-al-cargar>", nueva);
         Assert.Single(Regex.Matches(nueva, "data-tes-nueva-cuenta-al-cargar"));
 

@@ -577,6 +577,9 @@ namespace TheBuryProject.Helpers.Ayuda
             // ayuda de cada pantalla y la documentación del manual.
             new("tesoreria-consultar", "Ver lo que salió de cada cuenta", Introduccion, TesoreriaIndex, [TesoreriaVer], [VistaTesoreria, VistaPagosHechos],
                 [
+                    // Primero el período: al entrar es «Este mes», que a principio de mes suele estar vacío; el mes pasado muestra el resto.
+                    new(Ancla("tesoreria-mes-pasado"), "El período", "Al entrar ves «Este mes». Tocá «Mes pasado» para ver el anterior.",
+                        AccionPaso.Tocar, Navega: true),
                     new(Ancla("tesoreria-egresos"), "Cuánto salió",
                         "Lo que se pagó y se adelantó a proveedores en el período, sin lo anulado. No incluye la caja de ventas.", Opcional: true),
                     new(Ancla("tesoreria-por-cuenta"), "De cada cuenta",
@@ -585,8 +588,6 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("tesoreria-lista"), "Los pagos y adelantos",
                         "Cada pago y cada adelanto del período, con su número, el proveedor, la cuenta y el importe. Uno anulado se ve marcado y no suma.",
                         Opcional: true),
-                    new(Ancla("tesoreria-mes-pasado"), "El período", "Al entrar ves «Este mes». Tocá «Mes pasado» para ver el anterior.",
-                        AccionPaso.Tocar, Navega: true),
                     new(Ancla("tesoreria-otro-periodo"), "Otro período",
                         "Para otras fechas, escribí «Desde» y «Hasta» y tocá «Ver». El recorrido termina acá.", AccionPaso.Completar)
                 ]),

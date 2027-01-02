@@ -177,8 +177,7 @@
 
 @* «Cuentas de pago» (TES-03, 05 y 06): de dónde sale el dinero. Sin tesoreria.configure, solo para consultar. *@
 @* Razor no omite un atributo data-* nulo: data-dialogo-al-cargar va escrito solo cuando se pide la ventana. *@
-<dialog id="@PagosHechosViewModel.DialogoCuentas" class="erp-dialogo erp-legible tes-cuentas" aria-labelledby="tes-cuentas-titulo"@(Model.AbrirCuentas ? " data-dialogo-al-cargar" : "")
-        data-ayuda-ancla="tesoreria-cuentas">
+<dialog id="@PagosHechosViewModel.DialogoCuentas" class="erp-dialogo erp-legible tes-cuentas" aria-labelledby="tes-cuentas-titulo"@(Model.AbrirCuentas ? " data-dialogo-al-cargar" : "")>
     <div class="erp-dialogo__cabecera">
         <h2 id="tes-cuentas-titulo" class="erp-dialogo__titulo">Cuentas de pago</h2>
         <button type="button" class="btn-erp-icon" data-dialogo-cerrar aria-label="Cerrar">
@@ -215,7 +214,7 @@
         @if (Model.Cuentas.Any())
         {
             @* Una cuenta no tiene ficha: la fila no se abre; «Editar» es la acción. *@
-            <div class="erp-listado__region" role="region" aria-label="Cuentas de pago" tabindex="0">
+            <div class="erp-listado__region" role="region" aria-label="Cuentas de pago" tabindex="0" data-ayuda-ancla="tesoreria-cuentas">
                 <table class="erp-tabla erp-listado__tabla cxp-tabla" data-erp-cards>
                     <caption class="sr-only">Cuentas de pago</caption>
                     <thead>
