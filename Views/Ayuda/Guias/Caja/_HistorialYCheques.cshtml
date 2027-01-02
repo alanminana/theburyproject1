@@ -1,15 +1,16 @@
 @* Guía «Consultar cierres anteriores y cheques recibidos» (CatalogoAyuda: caja-historial-cheques). Única fuente del texto. Describe
-   Views/Caja/Historial_tw.cshtml (indicadores, «Filtros» plegable, tabla y «Ver detalle»; en el celular toda la tarjeta es el enlace),
+   Views/Caja/Historial_tw.cshtml (indicadores y el listado con el formato del de Clientes: «Más filtros», un botón por filtro aplicado que lo
+   quita y «Ver»; toda la fila es el enlace al cierre),
    Views/Caja/DetallesCierre_tw.cshtml (solo lectura, «Imprimir», mismas tarjetas y pestañas del turno), Views/Caja/Cheques_tw.cshtml (informativo,
-   sin filtros ni acciones) y CajaController.Historial / Cheques (quien no es administrador ve solo las cajas en las que está habilitado).
+   sin filtros ni acciones; el número de venta lleva a la venta) y CajaController.Historial / Cheques (quien no es administrador ve solo las cajas en las que está habilitado).
    Solo consulta. No usa importes. *@
 <p class="lp-lead">Cada cierre queda guardado y se puede volver a mirar o imprimir. Los cheques recibidos tienen su propia lista.</p>
 
 <h3>Ver un cierre anterior</h3>
 <ol class="lp-pasos">
     <li>En <strong>«Cajas»</strong>, tocá <strong>«Historial de cierres»</strong>.</li>
-    <li>Para buscar uno en particular, tocá <strong>«Filtros»</strong>, elegí la <strong>«Caja»</strong> y las fechas <strong>«Desde»</strong> y <strong>«Hasta»</strong>, y tocá <strong>«Filtrar»</strong>. <strong>«Limpiar»</strong> vuelve a mostrar todo.</li>
-    <li>En la fila del cierre, tocá <strong>«Ver detalle»</strong>. En el celular, tocá la tarjeta del cierre.</li>
+    <li>Para buscar uno en particular, tocá <strong>«Más filtros»</strong>, elegí la <strong>«Caja»</strong> y las fechas <strong>«Desde»</strong> y <strong>«Hasta»</strong>, y tocá <strong>«Aplicar filtros»</strong>. Cada filtro aplicado queda arriba de la lista: tocalo para quitarlo.</li>
+    <li>En la fila del cierre, tocá <strong>«Ver»</strong>. También podés tocar cualquier parte de la fila.</li>
     <li>El cierre muestra lo esperado, lo contado y la diferencia, con las mismas pestañas del turno. Para tenerlo en papel, tocá <strong>«Imprimir»</strong>.</li>
 </ol>
 <p class="lp-nota">Arriba del historial están los totales del período: <strong>«Cierres del período»</strong>, <strong>«Exactitud»</strong> (qué parte de los cierres no tuvo diferencia), <strong>«Sobrantes»</strong> y <strong>«Faltantes»</strong>. Abajo, los cierres con más sobrante y con más faltante.</p>

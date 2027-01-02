@@ -1,0 +1,245 @@
+@using TheBuryProject.Models.Enums
+@using TheBuryProject.Services.Interfaces
+@model List<TheBuryProject.Models.Entities.DocumentoGenerado>
+@using static TheBuryProject.Helpers.DocumentoGeneradoUi
+@* Vistas (filtros rápidos con su cantidad), conteo, tabla y páginas de los documentos emitidos. Se dibuja con la pantalla y se vuelve a
+   pedir sola al buscar (?parcial=true, erp-listado.js). «Ver» va sin returnUrl (abre el PDF en otra pestaña) y «Restringido»
+   reemplaza a «Ver» e «Imprimir» cuando el documento tiene descuentos y el rol no puede verlos (DocumentosDescuentoPermisoHttpTests). *@
+@{
+    var tipos = (List<TheBuryProject.Models.Entities.TipoDocumento>)ViewBag.Tipos;
+    var filtro = (DocumentoFiltro)ViewBag.Filtro;
+    int total = ViewBag.Total;
+    var tamano = Math.Clamp(filtro.Tamano, 5, 100);
+    var pagina = Math.Max(1, filtro.Pagina);
+    var paginas = Math.Max(1, (int)Math.Ceiling(total / (double)tamano));
+    var primero = total == 0 ? 0 : ((pagina - 1) * tamano) + 1;
+    var ultimo = Math.Min(pagina * tamano, total);
+    var conteos = (Dictionary<VistaDocumento, int>)ViewBag.ConteoVistas;
+    var vistas = new (VistaDocumento Vista, string Texto)[]
+    {
+        (VistaDocumento.Todos, "Todos"),
+        (VistaDocumento.Pendientes, "Pendientes de firma"),
+        (VistaDocumento.Finalizados, "Finalizados"),
+        (VistaDocumento.Anulados, "Anulados")
+    };
+    var puedeReimprimir = User.TienePermiso("documentos", "reprint");
+    var restringidos = ViewBag.DocumentosRestringidos as IReadOnlySet<int> ?? new HashSet<int>();
+    // Los enlaces a la operación respetan el permiso de ver de cada módulo; sin él se muestra el dato como texto.
+    var puedeVerVentas = User.TienePermiso("ventas", "view");
+    var puedeVerCotizaciones = User.TienePermiso("cotizaciones", "view");
+    var puedeVerCreditos = User.TienePermiso("creditos", "view");
+    // La operación vuelve a esta lista con su búsqueda, sus filtros y su página (returnUrl, sin «parcial»).
+    var aca = Context.Request.DireccionActual();
+
+    var buscando = !string.IsNullOrWhiteSpace(filtro.Texto);
+    var tipoElegido = filtro.TipoDocumentoId.HasValue ? tipos.FirstOrDefault(t => t.Id == filtro.TipoDocumentoId.Value) : null;
+    var hayFiltros = buscando || filtro.TipoDocumentoId.HasValue || filtro.Estado.HasValue || filtro.Desde.HasValue || filtro.Hasta.HasValue
+                     || filtro.Vista != VistaDocumento.Todos;
+
+    // Los filtros vigentes menos uno (el que se quita). Con otra vista, el estado no viaja: cada vista tiene sus estados.
+    Dictionary<string, string> Ruta(string? sin = null, VistaDocumento? vista = null, int? pag = null)
+    {
+        var d = new Dictionary<string, string>();
+        var v = vista ?? filtro.Vista;
+        if (v != VistaDocumento.Todos) d["Vista"] = ((int)v).ToString();
+        if (buscando && sin != "Texto") d["Texto"] = filtro.Texto!;
+        if (filtro.TipoDocumentoId.HasValue && sin != "TipoDocumentoId") d["TipoDocumentoId"] = filtro.TipoDocumentoId.Value.ToString();
+        if (filtro.Estado.HasValue && sin != "Estado" && vista is null) d["Estado"] = ((int)filtro.Estado.Value).ToString();
+        if (filtro.Desde.HasValue && sin != "Desde") d["Desde"] = filtro.Desde.Value.ToString("yyyy-MM-dd");
+        if (filtro.Hasta.HasValue && sin != "Hasta") d["Hasta"] = filtro.Hasta.Value.ToString("yyyy-MM-dd");
+        if (filtro.Tamano != 25) d["Tamano"] = tamano.ToString();
+        if (pag is > 1) d["Pagina"] = pag.Value.ToString();
+        return d;
+    }
+}
+
+<div id="documentos-resultados">
+    <div class="erp-listado__barra erp-listado__barra--filtros">
+        <nav class="erp-filtros-rapidos" data-ayuda-ancla="documentos-vistas" aria-label="Estado de los documentos">
+            @foreach (var v in vistas)
+            {
+                <a asp-action="Index" asp-all-route-data="@Ruta(vista: v.Vista)" aria-current="@(filtro.Vista == v.Vista ? "page" : null)">@v.Texto <span class="erp-filtros-rapidos__cantidad">@conteos.GetValueOrDefault(v.Vista).ToString("N0")</span></a>
+            }
+        </nav>
+    </div>
+
+    @* El conteo siempre a la vista y cada filtro aplicado como un botón que lo quita (como Clientes). *@
+    <p id="documentos-conteo" class="erp-listado__aplicados erp-listado__conteo" role="status">
+        <span>
+            @if (total == 0)
+            {
+                <text>0 documentos</text>
+            }
+            else if (paginas > 1)
+            {
+                <strong>@primero.ToString("N0")–@ultimo.ToString("N0")</strong><text> de </text><strong>@total.ToString("N0")</strong>
+                <text>documentos</text>
+            }
+            else
+            {
+                <strong>@total.ToString("N0")</strong><text> @(total == 1 ? "documento" : "documentos")</text>
+            }
+        </span>
+        @if (buscando)
+        {
+            <a asp-action="Index" asp-all-route-data="@Ruta("Texto")" class="erp-listado__quitar" aria-label="Quitar la búsqueda «@filtro.Texto»">
+                «@filtro.Texto»
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (filtro.TipoDocumentoId.HasValue)
+        {
+            <a asp-action="Index" asp-all-route-data="@Ruta("TipoDocumentoId")" class="erp-listado__quitar" aria-label="Quitar el filtro de tipo">
+                Tipo: @(tipoElegido?.Nombre ?? filtro.TipoDocumentoId.Value.ToString())
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (filtro.Estado.HasValue)
+        {
+            <a asp-action="Index" asp-all-route-data="@Ruta("Estado")" class="erp-listado__quitar" aria-label="Quitar el filtro de estado">
+                Estado: @EstadoTexto(filtro.Estado.Value)
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (filtro.Desde.HasValue)
+        {
+            <a asp-action="Index" asp-all-route-data="@Ruta("Desde")" class="erp-listado__quitar" aria-label="Quitar el filtro desde el @filtro.Desde.Value.ToString("dd/MM/yyyy")">
+                Desde @filtro.Desde.Value.ToString("dd/MM/yyyy")
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (filtro.Hasta.HasValue)
+        {
+            <a asp-action="Index" asp-all-route-data="@Ruta("Hasta")" class="erp-listado__quitar" aria-label="Quitar el filtro hasta el @filtro.Hasta.Value.ToString("dd/MM/yyyy")">
+                Hasta @filtro.Hasta.Value.ToString("dd/MM/yyyy")
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+    </p>
+
+    @if (Model.Count == 0)
+    {
+        <div class="erp-vacio">
+            <span class="material-symbols-outlined" aria-hidden="true">description</span>
+            @if (hayFiltros)
+            {
+                <p class="erp-vacio__titulo">No hay documentos para los filtros elegidos.</p>
+                <p>Probá con otro número o cliente, o quitá los filtros.</p>
+                <a asp-action="Index" class="btn-erp-secondary no-underline">
+                    <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                    Quitar filtros
+                </a>
+            }
+            else
+            {
+                <p class="erp-vacio__titulo">Todavía no hay documentos emitidos</p>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="erp-listado__region" role="region" aria-label="Documentos emitidos" aria-describedby="documentos-conteo" tabindex="0">
+            <table class="erp-tabla erp-listado__tabla doc-listado__tabla" data-erp-cards>
+                <caption class="sr-only">Documentos emitidos</caption>
+                <thead>
+                    <tr>
+                        <th scope="col" data-col="numero">Número</th>
+                        <th scope="col" data-col="cliente">Cliente</th>
+                        <th scope="col" data-col="operacion">Operación</th>
+                        <th scope="col" data-col="fecha">Fecha</th>
+                        <th scope="col" data-col="estado">Estado</th>
+                        <th scope="col" data-card="actions"><span class="sr-only">Acciones</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var d in Model)
+                    {
+                        var fecha = d.FechaGeneracionUtc.AHoraComercial().ToString("dd/MM/yyyy HH:mm");
+                        <tr>
+                            <td data-col="numero">
+                                <span class="erp-listado__cliente">@d.Numero</span>
+                                <span class="erp-listado__dato">@d.TipoDocumento.Nombre</span>
+                                @* Entre el teléfono y la tableta la columna de la fecha se esconde y la fecha va acá. *@
+                                <span class="erp-listado__dato erp-listado__solo-tablet">@fecha</span>
+                            </td>
+                            <td data-col="cliente">
+                                <span class="erp-listado__cliente">@(d.Cliente != null ? $"{d.Cliente.Apellido}, {d.Cliente.Nombre}" : "Sin cliente")</span>
+                            </td>
+                            <td data-col="operacion">
+                                @if (d.VentaId != null)
+                                {
+                                    if (puedeVerVentas) { <a class="erp-enlace" asp-controller="Venta" asp-action="Details" asp-route-id="@d.VentaId" asp-route-returnUrl="@aca">Venta #@d.VentaId</a> }
+                                    else { <text>Venta #@d.VentaId</text> }
+                                }
+                                else if (d.CotizacionId != null)
+                                {
+                                    if (puedeVerCotizaciones) { <a class="erp-enlace" asp-controller="Cotizacion" asp-action="Detalles" asp-route-id="@d.CotizacionId" asp-route-returnUrl="@aca">Cotización #@d.CotizacionId</a> }
+                                    else { <text>Cotización #@d.CotizacionId</text> }
+                                }
+                                else { <text>—</text> }
+                                @if (d.PagoCuotaId != null)
+                                {
+                                    <span class="erp-listado__dato">
+                                        Pago #@d.PagoCuotaId
+                                        @if (d.CreditoId != null)
+                                        {
+                                            <text> · </text>
+                                            if (puedeVerCreditos) { <a class="erp-enlace" asp-controller="Credito" asp-action="Details" asp-route-id="@d.CreditoId" asp-route-returnUrl="@aca">Crédito #@d.CreditoId</a> }
+                                            else { <text>Crédito #@d.CreditoId</text> }
+                                        }
+                                    </span>
+                                }
+                            </td>
+                            <td data-col="fecha" class="whitespace-nowrap"><span class="erp-listado__solo-tarjeta">Emitido el </span>@fecha</td>
+                            <td data-col="estado"><span class="@ChipClase(d.Estado)">@EstadoTexto(d.Estado)</span></td>
+                            <td class="erp-listado__acciones">
+                                @if (restringidos.Contains(d.Id))
+                                {
+                                    <span class="doc-muted" data-doc-restringido title="Contiene descuentos comerciales: requiere el permiso «Aplicar descuentos».">Restringido</span>
+                                }
+                                else
+                                {
+                                    <a class="btn-erp-secondary btn-erp-sm no-underline" data-ayuda-ancla="documentos-ver" target="_blank" rel="noopener" asp-action="Ver" asp-route-id="@d.Id"
+                                       aria-label="Ver el documento @d.Numero (se abre en otra pestaña)">Ver</a>
+                                    @if (puedeReimprimir)
+                                    {
+                                        <form method="post" target="_blank" asp-action="Reimprimir">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="ids" value="@d.Id" />
+                                            <button type="submit" class="btn-erp-ghost btn-erp-sm" data-ayuda-ancla="documentos-imprimir"
+                                                    aria-label="Imprimir una copia de @d.Numero (se abre en otra pestaña)">
+                                                <span class="material-symbols-outlined" aria-hidden="true">print</span>
+                                                Imprimir
+                                            </button>
+                                        </form>
+                                    }
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (paginas > 1)
+        {
+            <nav class="erp-listado__paginas" aria-label="Páginas de documentos">
+                @if (pagina > 1)
+                {
+                    <a asp-action="Index" asp-all-route-data="@Ruta(pag: pagina - 1)" class="btn-erp-ghost no-underline" rel="prev">
+                        <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+                        Anterior
+                    </a>
+                }
+                <span>Página @pagina de @paginas</span>
+                @if (pagina < paginas)
+                {
+                    <a asp-action="Index" asp-all-route-data="@Ruta(pag: pagina + 1)" class="btn-erp-ghost no-underline" rel="next">
+                        Siguiente
+                        <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+                    </a>
+                }
+            </nav>
+        }
+    }
+</div>

@@ -36,17 +36,3 @@
     display: grid;
     gap: 1rem;
 }
-
-.ventas-cerradas__lista > li {
-    display: grid;
-    grid-template-columns: 12rem 1fr auto;
-    gap: .25rem 1rem;
-    padding-block: .625rem;
-    border-top: 1px solid var(--pal-neutral-800);
-}
-
-@media (width < 640px) {
-    .ventas-cerradas__lista > li {
-        grid-template-columns: 1fr;
-    }
-}

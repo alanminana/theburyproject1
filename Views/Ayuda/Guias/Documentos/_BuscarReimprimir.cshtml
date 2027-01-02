@@ -1,6 +1,7 @@
 @* Guía «Buscar y reimprimir un documento» (CatalogoAyuda: documentos-buscar-reimprimir). Única fuente del texto. Describe
-   Views/Documento/Index.cshtml (vistas «Todos», «Pendientes de firma», «Finalizados» = Generado y Firmado, «Anulados» = Cancelado y Reemplazado;
-   «Número o cliente», «Más filtros» plegado en el celular, «Estado» solo en las vistas con más de un estado; «Ver», «Imprimir» con
+   Views/Documento/Index.cshtml y _DocumentosResultados.cshtml (formato del listado de Clientes: «Número o cliente» busca mientras se escribe;
+   «Más filtros» con el tipo, el estado y las fechas, «Estado» solo en las vistas con más de un estado; vistas «Todos», «Pendientes de firma»,
+   «Finalizados» = Generado y Firmado, «Anulados» = Cancelado y Reemplazado; un botón por filtro aplicado que lo quita; «Ver», «Imprimir» con
    documentos.reprint, «Restringido» sin ventas.discount), Helpers/DocumentoGeneradoUi.cs (nombres de los estados) y
    Controllers/DocumentoController.cs (Ver no cuenta; Reimprimir abre el mismo PDF y suma una reimpresión con auditoría,
    DocumentoService.ReimprimirAsync). Solo consulta. No usa importes. *@
@@ -9,7 +10,7 @@
 <ol class="lp-pasos">
     <li>Entrá a <strong>«Documentos»</strong> en el menú.</li>
     <li>Arriba elegí qué mirar: <strong>«Todos»</strong>, <strong>«Pendientes de firma»</strong>, <strong>«Finalizados»</strong> o <strong>«Anulados»</strong>. Al lado de cada uno se ve cuántos hay.</li>
-    <li>Para buscar uno, escribí el número o el nombre del cliente en <strong>«Número o cliente»</strong> y tocá <strong>«Filtrar»</strong>. Con <strong>«Más filtros»</strong> también podés elegir el <strong>«Tipo»</strong> y las fechas <strong>«Desde»</strong> y <strong>«Hasta»</strong>. <strong>«Limpiar»</strong> borra la búsqueda.</li>
+    <li>Para buscar uno, escribí el número o el nombre del cliente en <strong>«Número o cliente»</strong>: la lista se achica mientras escribís. Con <strong>«Más filtros»</strong> también podés elegir el <strong>«Tipo»</strong> y las fechas <strong>«Desde»</strong> y <strong>«Hasta»</strong>, y tocar <strong>«Aplicar filtros»</strong>. Cada filtro aplicado queda arriba de la lista: tocalo para quitarlo.</li>
     <li>En la fila del documento, tocá <strong>«Ver»</strong> para mirarlo. Se abre en otra pestaña.</li>
     <li>Para darle una copia al cliente, tocá <strong>«Imprimir»</strong>. Se abre en otra pestaña y desde ahí lo mandás a la impresora.</li>
 </ol>
@@ -28,7 +29,7 @@
 
 <h3>Si algo no sale</h3>
 <ul class="lp-pasos lp-pasos--puntos">
-    <li>«No hay documentos para los filtros elegidos.»: probá con menos filtros o tocá <strong>«Limpiar»</strong>.</li>
+    <li>«No hay documentos para los filtros elegidos.»: probá con menos filtros o tocá <strong>«Quitar filtros»</strong>.</li>
     <li>En lugar de los botones dice <strong>«Restringido»</strong>: el documento tiene descuentos comerciales y tu rol no tiene el permiso «Aplicar descuentos».</li>
     <li>No ves <strong>«Imprimir»</strong>: tu rol no tiene el permiso de reimprimir documentos.</li>
 </ul>

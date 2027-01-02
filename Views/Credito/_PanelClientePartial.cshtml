@@ -144,7 +144,7 @@
                 <template data-credito-cuotas-template>
                     @* P-03: el número del crédito está dentro del botón que despliega las cuotas y un enlace no puede ir adentro; el detalle se ofrece al abrirlo. *@
                     <div class="px-3 pt-1 pb-2 text-sm">
-                        <a data-ayuda-ancla="clientes-credito-detalle" asp-controller="Credito" asp-action="Details" asp-route-id="@credito.Id" class="text-primary no-underline hover:underline">Ver detalle del crédito <span class="mono">@numeroCredito</span></a>
+                        <a data-ayuda-ancla="clientes-credito-detalle" asp-controller="Credito" asp-action="Details" asp-route-id="@credito.Id" asp-route-returnUrl="@Context.Request.DireccionActual()" class="text-primary no-underline hover:underline">Ver detalle del crédito <span class="mono">@numeroCredito</span></a>
                     </div>
                     @if (cuotasCredito.Any())
                     {

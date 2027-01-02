@@ -1,11 +1,12 @@
 @* Guía «Buscar una cotización guardada» (CatalogoAyuda: buscar-cotizaciones). Única fuente del texto. Describe Views/Cotizacion/Listado_tw.cshtml
-   (buscador por número o cliente, «Más filtros» con Desde y Hasta, «Nueva cotización») y Views/Cotizacion/_CotizacionesResultados.cshtml
-   (filtros rápidos Todas, Vigentes, Por vencer, Vencidas, Pasadas a venta y Canceladas; «Ver»; «Quitar filtros»). No usa importes. *@
+   (búsqueda en vivo por número o cliente con erp-listado.js, «Más filtros» con Desde y Hasta, «Nueva cotización») y
+   Views/Cotizacion/_CotizacionesResultados.cshtml (filtros rápidos Todas, Vigentes, Por vencer, Vencidas, Pasadas a venta y Canceladas; el
+   conteo con la «×» de cada filtro aplicado; «Ver»; «Quitar filtros» cuando la búsqueda no encuentra nada). No usa importes. *@
 <p class="lp-lead">Las cotizaciones guardadas están en <strong>«Cotizaciones guardadas»</strong>, en la pestaña Cotizaciones de Ventas. Desde la cotización también se llega con <strong>«Cotizaciones guardadas»</strong>, arriba del formulario.</p>
 
 <ol class="lp-pasos">
-    <li>Escribí el número de la cotización o el nombre del cliente y tocá <strong>«Buscar»</strong>.</li>
-    <li>Para buscar por fecha, tocá <strong>«Más filtros»</strong>, completá <strong>«Desde»</strong> y <strong>«Hasta»</strong> y tocá <strong>«Aplicar filtros»</strong>.</li>
+    <li>Escribí en el buscador el número de la cotización o el nombre del cliente. La lista se actualiza mientras escribís.</li>
+    <li>Para buscar por fecha, tocá <strong>«Más filtros»</strong>, completá <strong>«Desde»</strong> y <strong>«Hasta»</strong> y tocá <strong>«Aplicar filtros»</strong>. Arriba de la lista dice cuántas hay, y cada filtro aplicado se quita tocando su cruz.</li>
     <li>Los filtros rápidos separan las cotizaciones: <strong>«Vigentes»</strong>, <strong>«Por vencer»</strong>, <strong>«Vencidas»</strong>, <strong>«Pasadas a venta»</strong> y <strong>«Canceladas»</strong>. <strong>«Todas»</strong> las muestra juntas.</li>
     <li>Tocá <strong>«Ver»</strong> para abrir una. Desde ahí se pasa a venta, se imprime o se cancela.</li>
 </ol>

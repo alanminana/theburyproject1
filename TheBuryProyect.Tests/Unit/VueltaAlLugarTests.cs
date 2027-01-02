@@ -37,6 +37,7 @@ public class VueltaAlLugarTests
     [InlineData("/Seguridad/Index?tab=roles#lista", "Volver a Roles")]
     [InlineData("/Seguridad?tab=otra", "Volver a Seguridad")]
     [InlineData("/Credito/CuotasVencidas", "Volver a Cuotas vencidas")]
+    [InlineData("/Devolucion/NotasCredito?clienteId=3", "Volver a Notas de crédito")]
     [InlineData("/Cliente?SearchTerm=perez", "Volver a Clientes")]
     [InlineData("/Cliente/Details/5", "Volver al cliente")]
     [InlineData("/Credito", "Volver a Créditos")]

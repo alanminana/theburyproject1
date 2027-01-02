@@ -12,6 +12,7 @@
 
     var currentUser = ViewBag.CurrentUser as string ?? User.Identity?.Name ?? "";
     var esAdmin = (bool)(ViewBag.EsAdmin ?? false);
+    var puedeEliminar = User.TienePermiso("caja", "delete");
     var puedeAbrir = (bool)(ViewBag.PuedeAbrirCaja ?? false);
     var puedeCerrar = (bool)(ViewBag.PuedeCerrarCaja ?? false);
     var puedeMover = (bool)(ViewBag.PuedeMoverCaja ?? false);
@@ -59,12 +60,7 @@
                 <a asp-action="Historial" class="btn btn-ghost no-underline" data-ayuda-ancla="caja-historial">
                     <span class="material-symbols-outlined">history</span>Historial de cierres
                 </a>
-                @if (esAdmin && !sinCajasConfiguradas)
-                {
-                    <button type="button" data-caja-open-create class="btn btn-primary">
-                        <span class="material-symbols-outlined">add</span>Nueva caja
-                    </button>
-                }
+                @* «Nueva caja» va con la lista de «Tus cajas», como «Nuevo cliente» en Clientes. *@
             </div>
         </div>
 
@@ -277,48 +273,73 @@
 
         }
 
-        <!-- ===== Tus cajas ===== -->
+        <!-- ===== Tus cajas: el formato del listado de Clientes (erp-listado.css). Sin búsqueda en el servidor: «Mostrar» filtra en
+             el navegador (caja-index.js) y la dirección no cambia. ===== -->
         @if (activas.Any() || inactivas.Any())
         {
-            <section data-ayuda-ancla="caja-tus-cajas">
-                <div class="flex items-end justify-between gap-3 mb-3 flex-wrap">
-                    <h2 class="text-base font-semibold text-white">Tus cajas</h2>
-                    <div class="flex gap-1.5 flex-wrap" role="group" aria-label="Filtrar cajas">
-                        <button class="btn btn-soft btn-sm filter-tab" data-filter="all" aria-pressed="true">
-                            Todas <span class="muted-2">@(activas.Count + inactivas.Count)</span>
+            <div class="erp-legible erp-listado caja-listado">
+                <section class="card-erp-panel" aria-labelledby="caja-lista-titulo" data-ayuda-ancla="caja-tus-cajas">
+                    <div class="erp-listado__barra erp-listado__barra--busqueda">
+                        <h2 id="caja-lista-titulo" class="caja-listado__titulo">Tus cajas</h2>
+                        <button type="button" class="btn-erp-ghost" data-ayuda-ancla="caja-filtros" popovertarget="caja-filtros">
+                            <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+                            @* En el teléfono, «Filtros»: deja lugar a «Nueva caja». *@
+                            <span class="erp-listado__texto-largo">Más filtros</span><span class="erp-listado__texto-corto">Filtros</span>
                         </button>
-                        @if (cajasDisponibles > 0)
+                        <div id="caja-filtros" class="erp-menu erp-listado__filtros" popover="auto" role="group" aria-label="Filtrar cajas">
+                            <div class="erp-campos">
+                                @* Por defecto, las activas (disponibles y en uso); las archivadas, solo si se eligen. Solo se ofrecen las que hay. *@
+                                <div class="erp-campo">
+                                    <label for="caja-filtro-mostrar">Mostrar</label>
+                                    <select id="caja-filtro-mostrar" class="select-erp" data-caja-filtro>
+                                        <option value="all" selected data-texto="Activas" data-cantidad="@activas.Count">Activas (@activas.Count)</option>
+                                        @if (cajasDisponibles > 0)
+                                        {
+                                            <option value="disp" data-texto="Disponibles" data-cantidad="@cajasDisponibles">Disponibles (@cajasDisponibles)</option>
+                                        }
+                                        @if (cajasEnUso > 0)
+                                        {
+                                            <option value="uso" data-texto="En uso" data-cantidad="@cajasEnUso">En uso (@cajasEnUso)</option>
+                                        }
+                                        @if (inactivas.Any())
+                                        {
+                                            <option value="arch" data-texto="Archivadas" data-cantidad="@inactivas.Count">Archivadas (@inactivas.Count)</option>
+                                        }
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="erp-listado__filtros-pie">
+                                <button type="button" class="btn-erp-primary" data-caja-filtro-aplicar>Aplicar filtros</button>
+                            </div>
+                        </div>
+                        @if (esAdmin)
                         {
-                            <button class="btn btn-ghost btn-sm filter-tab" data-filter="disp" aria-pressed="false">
-                                Disponibles <span class="muted-2">@cajasDisponibles</span>
-                            </button>
-                        }
-                        @if (cajasEnUso > 0)
-                        {
-                            <button class="btn btn-ghost btn-sm filter-tab" data-filter="uso" aria-pressed="false">
-                                En uso <span class="muted-2">@cajasEnUso</span>
-                            </button>
-                        }
-                        @if (inactivas.Any())
-                        {
-                            <button class="btn btn-ghost btn-sm filter-tab" data-filter="arch" aria-pressed="false">
-                                Archivadas <span class="muted-2">@inactivas.Count</span>
+                            <button type="button" data-caja-open-create class="btn-erp-primary erp-listado__nueva">
+                                <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                                Nueva caja
                             </button>
                         }
                     </div>
-                </div>
 
-                <!-- Desktop table -->
-                <div class="card hide-mobile" style="overflow:hidden">
-                    <div class="tbl-wrap">
-                        <table class="tbl">
+                    @* El conteo siempre a la vista y el filtro elegido como un botón que lo quita (caja-index.js los pone al día). *@
+                    <p id="caja-conteo" class="erp-listado__aplicados erp-listado__conteo" role="status">
+                        <span data-caja-conteo><strong>@activas.Count</strong> @(activas.Count == 1 ? "caja activa" : "cajas activas")</span>
+                        <button type="button" class="erp-listado__quitar caja-listado__quitar" data-caja-filtro-quitar hidden>
+                            <span data-caja-filtro-nombre></span>
+                            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                        </button>
+                    </p>
+
+                    <div class="erp-listado__region" role="region" aria-label="Lista de cajas" aria-describedby="caja-conteo" tabindex="0">
+                        <table class="erp-tabla erp-listado__tabla" data-erp-cards>
+                            <caption class="sr-only">Tus cajas</caption>
                             <thead>
                                 <tr>
-                                    <th>Caja</th>
-                                    <th>Ubicación</th>
-                                    <th>Estado</th>
-                                    <th>Último cierre</th>
-                                    <th style="text-align:right">Acciones</th>
+                                    <th scope="col" data-col="numero">Caja</th>
+                                    <th scope="col" data-col="ubicacion">Ubicación</th>
+                                    <th scope="col" data-col="estado">Estado</th>
+                                    <th scope="col" data-col="cierre">Último cierre</th>
+                                    <th scope="col" data-card="actions"><span class="sr-only">Acciones</span></th>
                                 </tr>
                             </thead>
                             <tbody id="cajas-activas-tbody">
@@ -328,98 +349,103 @@
                                     var aperturaActiva = abiertas.FirstOrDefault(a => a.CajaId == caja.Id);
                                     var esMiApertura = aperturaActiva?.UsuarioApertura == currentUser;
                                     var rowState = estaAbierta ? "uso" : "disp";
+                                    var menu = $"caja-mas-{caja.Id}";
 
-                                    <tr data-caja-row-id="@caja.Id" data-state="@rowState"
-                                        class="transition-colors hover:bg-slate-800/30">
-                                        <td>
-                                            <div class="font-medium text-white">@caja.Nombre</div>
-                                            <div class="mono text-xs muted-2">@caja.Codigo</div>
+                                    <tr data-caja-row-id="@caja.Id" data-state="@rowState">
+                                        <td data-col="numero">
+                                            <span class="erp-listado__cliente">@caja.Nombre</span>
+                                            <span class="erp-listado__dato mono">@caja.Codigo</span>
                                         </td>
-                                        <td class="muted">
+                                        <td data-col="ubicacion">
                                             @(caja.Sucursal ?? "—")@(!string.IsNullOrEmpty(caja.Ubicacion) ? " · " + caja.Ubicacion : "")
                                         </td>
-                                        <td>
+                                        <td data-col="estado">
                                             @if (estaAbierta)
                                             {
-                                                <span class="chip chip-info"><span class="material-symbols-outlined">bolt</span>En uso</span>
+                                                <span class="badge-erp badge-erp-info">En uso</span>
                                             }
                                             else
                                             {
-                                                <span class="chip chip-ok">Disponible</span>
+                                                <span class="badge-erp badge-erp-success">Disponible</span>
                                             }
                                         </td>
-                                        <td class="muted num">
+                                        <td data-col="cierre" class="whitespace-nowrap">
                                             @if (estaAbierta)
                                             {
                                                 @:Turno en curso
                                             }
                                             else if (Model.UltimoCierrePorCaja.TryGetValue(caja.Id, out var ultimoCierre))
                                             {
-                                                <span data-ultimo-cierre="@ultimoCierre.ToString("yyyy-MM-dd'T'HH:mm")">@ultimoCierre.ToString("dd/MM · HH:mm")</span>
+                                                <span class="erp-listado__solo-tarjeta">Último cierre </span><span data-ultimo-cierre="@ultimoCierre.ToString("yyyy-MM-dd'T'HH:mm")">@ultimoCierre.ToString("dd/MM · HH:mm")</span>
                                             }
                                             else
                                             {
-                                                @:—
+                                                <span class="erp-listado__solo-tabla">—</span><span class="erp-listado__solo-tarjeta">Sin cierres todavía</span>
                                             }
                                         </td>
-                                        <td>
-                                            <div class="row-actions">
-                                                @if (estaAbierta)
+                                        <td class="erp-listado__acciones">
+                                            @if (estaAbierta)
+                                            {
+                                                @if (aperturaActiva != null && (esAdmin || esMiApertura))
                                                 {
-                                                    @if (aperturaActiva != null && (esAdmin || esMiApertura))
-                                                    {
-                                                        <a asp-action="DetallesApertura" asp-route-id="@aperturaActiva.Id"
-                                                           class="btn btn-ghost btn-sm no-underline">
-                                                            <span class="material-symbols-outlined">visibility</span>Ver turno
-                                                        </a>
-                                                    }
-                                                    else if (!esAdmin)
-                                                    {
-                                                        <span class="text-xs font-medium text-amber-500">En uso</span>
-                                                    }
-                                                    @if (esAdmin)
-                                                    {
-                                                        <button type="button" data-caja-open-edit data-caja-id="@caja.Id"
-                                                                class="btn btn-ghost btn-sm" aria-label="Editar"
-                                                                aria-disabled="true" style="opacity:.45;pointer-events:none">
-                                                            <span class="material-symbols-outlined">edit</span>
-                                                        </button>
-                                                    }
+                                                    <a asp-action="DetallesApertura" asp-route-id="@aperturaActiva.Id" class="btn-erp-secondary btn-erp-sm no-underline"
+                                                       aria-label="Ver el turno de @caja.Nombre">Ver turno</a>
+                                                }
+                                                @if (esAdmin)
+                                                {
+                                                    @* Con el turno abierto no se edita (CajaService): el botón se ve apagado y dice por qué. *@
+                                                    <button type="button" class="btn-erp-ghost btn-erp-sm" aria-disabled="true"
+                                                            aria-label="Editar @caja.Nombre: no se puede con el turno abierto"
+                                                            title="Con el turno abierto no se puede editar: cambiala cuando esté cerrada.">
+                                                        <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                                                        Editar
+                                                    </button>
+                                                }
+                                            }
+                                            else
+                                            {
+                                                @if (puedeAbrir && (esAdmin || cajasOperables.Contains(caja.Id)))
+                                                {
+                                                    <a asp-action="Abrir" asp-route-cajaId="@caja.Id" data-ayuda-ancla="caja-abrir"
+                                                       class="btn-erp-secondary btn-erp-sm no-underline" aria-label="Abrir @caja.Nombre">
+                                                        <span class="material-symbols-outlined" aria-hidden="true">lock_open</span>
+                                                        Abrir
+                                                    </a>
                                                 }
                                                 else
                                                 {
-                                                    @if (puedeAbrir && (esAdmin || cajasOperables.Contains(caja.Id)))
+                                                    <span class="caja-listado__sin-acceso">Sin acceso</span>
+                                                }
+                                                @if (esAdmin)
+                                                {
+                                                    <button type="button" data-caja-open-edit data-caja-id="@caja.Id" data-ayuda-ancla="caja-editar"
+                                                            class="btn-erp-ghost btn-erp-sm" aria-label="Editar @caja.Nombre">
+                                                        <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                                                        Editar
+                                                    </button>
+                                                    @* Menú «Más» canónico (.erp-menu[popover]): «Eliminar» pide confirmación (csp-actions.js) y el
+                                                       permiso caja.delete, el mismo que exige el servidor. *@
+                                                    @if (puedeEliminar)
                                                     {
-                                                        <a asp-action="Abrir" asp-route-cajaId="@caja.Id" data-ayuda-ancla="caja-abrir"
-                                                           class="btn btn-primary btn-sm no-underline">
-                                                            <span class="material-symbols-outlined">lock_open</span>Abrir
-                                                        </a>
-                                                    }
-                                                    else
-                                                    {
-                                                        <span class="text-xs font-medium text-slate-500">Sin acceso</span>
-                                                    }
-                                                    @if (esAdmin)
-                                                    {
-                                                        <button type="button" data-caja-open-edit data-caja-id="@caja.Id"
-                                                                class="btn btn-ghost btn-sm" data-ayuda-ancla="caja-editar" aria-label="Editar">
-                                                            <span class="material-symbols-outlined">edit</span>
-                                                        </button>
-                                                        <form asp-action="Delete" method="post" class="inline-flex"
-                                                              data-caja-delete-form
-                                                              data-confirm-message="¿Está seguro de eliminar esta caja?">
+                                                    <button type="button" class="btn-erp-ghost btn-erp-sm" data-ayuda-ancla="caja-mas" popovertarget="@menu" aria-label="Más acciones para @caja.Nombre">
+                                                        Más
+                                                        <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+                                                    </button>
+                                                    <div id="@menu" class="erp-menu" popover="auto">
+                                                        <p class="erp-menu__titulo">@caja.Nombre</p>
+                                                        <form asp-action="Delete" method="post" data-caja-delete-form
+                                                              data-confirm-message="¿Está seguro de eliminar esta caja?" data-confirm-title="Eliminar caja" data-confirm-label="Eliminar">
                                                             <input type="hidden" name="id" value="@caja.Id" />
-                                                            <input type="hidden" name="rowVersion"
-                                                                   value="@Convert.ToBase64String(caja.RowVersion)" />
-                                                            <button type="submit" class="btn btn-ghost btn-sm" data-ayuda-ancla="caja-eliminar"
-                                                                    aria-label="Eliminar">
-                                                                <span class="material-symbols-outlined"
-                                                                      style="color:var(--pal-danger-400)">delete</span>
+                                                            <input type="hidden" name="rowVersion" value="@Convert.ToBase64String(caja.RowVersion)" />
+                                                            <button type="submit" class="erp-menu__item erp-menu__item--danger" data-ayuda-ancla="caja-eliminar">
+                                                                <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                                                                Eliminar
                                                             </button>
                                                         </form>
+                                                    </div>
                                                     }
                                                 }
-                                            </div>
+                                            }
                                         </td>
                                     </tr>
                                 }
@@ -429,33 +455,53 @@
                                 <tbody id="cajas-inactivas-tbody">
                                     @foreach (var caja in inactivas)
                                     {
-                                        <tr data-state="arch" class="transition-colors hover:bg-slate-800/30" hidden>
-                                            <td>
-                                                <div class="font-medium text-slate-400">@caja.Nombre</div>
-                                                <div class="mono text-xs muted-2">@caja.Codigo</div>
+                                        var menu = $"caja-mas-{caja.Id}";
+                                        <tr data-caja-row-id="@caja.Id" data-state="arch" hidden>
+                                            <td data-col="numero">
+                                                <span class="erp-listado__cliente">@caja.Nombre</span>
+                                                <span class="erp-listado__dato mono">@caja.Codigo</span>
                                             </td>
-                                            <td class="muted">@(caja.Sucursal ?? "— archivada")</td>
-                                            <td><span class="chip chip-neutral">Archivada</span></td>
-                                            <td class="muted num">—</td>
-                                            <td>
-                                                <div class="row-actions">
-                                                    <button type="button" data-caja-open-edit data-caja-id="@caja.Id"
-                                                            class="btn btn-ghost btn-sm" data-ayuda-ancla="caja-reactivar" title="Reactivar / Editar">
-                                                        <span class="material-symbols-outlined">restore_from_trash</span>Reactivar
+                                            <td data-col="ubicacion">@(caja.Sucursal ?? "—")@(!string.IsNullOrEmpty(caja.Ubicacion) ? " · " + caja.Ubicacion : "")</td>
+                                            <td data-col="estado"><span class="badge-erp badge-erp-neutral">Archivada</span></td>
+                                            <td data-col="cierre" class="whitespace-nowrap">
+                                                @if (Model.UltimoCierrePorCaja.TryGetValue(caja.Id, out var ultimoCierreArch))
+                                                {
+                                                    <span class="erp-listado__solo-tarjeta">Último cierre </span><span data-ultimo-cierre="@ultimoCierreArch.ToString("yyyy-MM-dd'T'HH:mm")">@ultimoCierreArch.ToString("dd/MM · HH:mm")</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="erp-listado__solo-tabla">—</span><span class="erp-listado__solo-tarjeta">Sin cierres todavía</span>
+                                                }
+                                            </td>
+                                            <td class="erp-listado__acciones">
+                                                @* Reactivar y eliminar los hace quien administra cajas (caja.update / caja.delete), como en las activas. *@
+                                                @if (esAdmin)
+                                                {
+                                                    <button type="button" data-caja-open-edit data-caja-id="@caja.Id" data-ayuda-ancla="caja-reactivar"
+                                                            class="btn-erp-secondary btn-erp-sm" aria-label="Reactivar @caja.Nombre">
+                                                        <span class="material-symbols-outlined" aria-hidden="true">restore_from_trash</span>
+                                                        Reactivar
                                                     </button>
-                                                    <form asp-action="Delete" method="post" class="inline-flex"
-                                                          data-caja-delete-form
-                                                          data-confirm-message="¿Eliminar permanentemente esta caja inactiva?">
-                                                        <input type="hidden" name="id" value="@caja.Id" />
-                                                        <input type="hidden" name="rowVersion"
-                                                               value="@Convert.ToBase64String(caja.RowVersion)" />
-                                                        <button type="submit" class="btn btn-ghost btn-sm"
-                                                                aria-label="Eliminar permanentemente">
-                                                            <span class="material-symbols-outlined"
-                                                                  style="color:var(--pal-danger-400)">delete</span>
-                                                        </button>
-                                                    </form>
-                                                </div>
+                                                    @if (puedeEliminar)
+                                                    {
+                                                    <button type="button" class="btn-erp-ghost btn-erp-sm" popovertarget="@menu" aria-label="Más acciones para @caja.Nombre">
+                                                        Más
+                                                        <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+                                                    </button>
+                                                    <div id="@menu" class="erp-menu" popover="auto">
+                                                        <p class="erp-menu__titulo">@caja.Nombre</p>
+                                                        <form asp-action="Delete" method="post" data-caja-delete-form
+                                                              data-confirm-message="¿Eliminar permanentemente esta caja inactiva?" data-confirm-title="Eliminar caja" data-confirm-label="Eliminar permanentemente">
+                                                            <input type="hidden" name="id" value="@caja.Id" />
+                                                            <input type="hidden" name="rowVersion" value="@Convert.ToBase64String(caja.RowVersion)" />
+                                                            <button type="submit" class="erp-menu__item erp-menu__item--danger">
+                                                                <span class="material-symbols-outlined" aria-hidden="true">delete_forever</span>
+                                                                Eliminar permanentemente
+                                                            </button>
+                                                        </form>
+                                                    </div>
+                                                    }
+                                                }
                                             </td>
                                         </tr>
                                     }
@@ -463,102 +509,14 @@
                             }
                         </table>
                     </div>
-                </div>
 
-                <!-- Mobile cards -->
-                <div class="m-card space-y-2.5" id="cajas-m-cards">
-                    @foreach (var caja in activas)
-                    {
-                        var estaAbiertaM = caja.Estado == EstadoCaja.Abierta;
-                        var aperturaActivaM = abiertas.FirstOrDefault(a => a.CajaId == caja.Id);
-                        var esMiAperturaM = aperturaActivaM?.UsuarioApertura == currentUser;
-                        var rowStateM = estaAbiertaM ? "uso" : "disp";
-
-                        <article class="card card-pad" data-state="@rowStateM">
-                            <div class="flex items-center justify-between gap-2">
-                                <div>
-                                    <div class="font-medium text-white">@caja.Nombre</div>
-                                    <div class="mono text-xs muted-2">@caja.Codigo · @(caja.Sucursal ?? "—")</div>
-                                </div>
-                                @if (estaAbiertaM)
-                                {
-                                    <span class="chip chip-info"><span class="material-symbols-outlined">bolt</span>En uso</span>
-                                }
-                                else
-                                {
-                                    <span class="chip chip-ok">Disponible</span>
-                                }
-                            </div>
-                            <div class="mt-3 flex gap-2">
-                                @if (estaAbiertaM && aperturaActivaM != null && (esAdmin || esMiAperturaM))
-                                {
-                                    <a asp-action="DetallesApertura" asp-route-id="@aperturaActivaM.Id"
-                                       class="btn btn-ghost btn-sm btn-block no-underline">
-                                        <span class="material-symbols-outlined">visibility</span>Ver turno
-                                    </a>
-                                }
-                                else if (!estaAbiertaM && puedeAbrir && (esAdmin || cajasOperables.Contains(caja.Id)))
-                                {
-                                    <a asp-action="Abrir" asp-route-cajaId="@caja.Id" data-ayuda-ancla="caja-abrir"
-                                       class="btn btn-primary btn-sm btn-block no-underline">
-                                        <span class="material-symbols-outlined">lock_open</span>Abrir
-                                    </a>
-                                }
-                                @if (esAdmin)
-                                {
-                                    <button type="button" data-caja-open-edit data-caja-id="@caja.Id"
-                                            class="btn btn-ghost btn-sm" data-ayuda-ancla="caja-editar" aria-label="Editar">
-                                        <span class="material-symbols-outlined">edit</span>
-                                    </button>
-                                    @if (!estaAbiertaM)
-                                    {
-                                        <form asp-action="Delete" method="post" class="inline-flex"
-                                              data-caja-delete-form
-                                              data-confirm-message="¿Está seguro de eliminar esta caja?">
-                                            <input type="hidden" name="id" value="@caja.Id" />
-                                            <input type="hidden" name="rowVersion"
-                                                   value="@Convert.ToBase64String(caja.RowVersion)" />
-                                            <button type="submit" class="btn btn-ghost btn-sm" data-ayuda-ancla="caja-eliminar" aria-label="Eliminar">
-                                                <span class="material-symbols-outlined"
-                                                      style="color:var(--pal-danger-400)">delete</span>
-                                            </button>
-                                        </form>
-                                    }
-                                }
-                            </div>
-                        </article>
-                    }
-                    @foreach (var caja in inactivas)
-                    {
-                        <article class="card card-pad" data-state="arch" hidden>
-                            <div class="flex items-center justify-between gap-2">
-                                <div>
-                                    <div class="font-medium text-slate-400">@caja.Nombre</div>
-                                    <div class="mono text-xs muted-2">@caja.Codigo · archivada</div>
-                                </div>
-                                <span class="chip chip-neutral">Archivada</span>
-                            </div>
-                            <div class="mt-3 flex gap-2">
-                                <button type="button" data-caja-open-edit data-caja-id="@caja.Id"
-                                        class="btn btn-ghost btn-sm btn-block" data-ayuda-ancla="caja-reactivar">
-                                    <span class="material-symbols-outlined">restart_alt</span>Reactivar
-                                </button>
-                                <form asp-action="Delete" method="post" class="inline-flex"
-                                      data-caja-delete-form
-                                      data-confirm-message="¿Eliminar permanentemente esta caja inactiva?">
-                                    <input type="hidden" name="id" value="@caja.Id" />
-                                    <input type="hidden" name="rowVersion"
-                                           value="@Convert.ToBase64String(caja.RowVersion)" />
-                                    <button type="submit" class="btn btn-ghost btn-sm" aria-label="Eliminar permanentemente">
-                                        <span class="material-symbols-outlined"
-                                              style="color:var(--pal-danger-400)">delete</span>
-                                    </button>
-                                </form>
-                            </div>
-                        </article>
-                    }
-                </div>
-            </section>
+                    @* Sin filas a la vista: todas las cajas están archivadas, o el filtro no deja ninguna. *@
+                    <div class="erp-vacio" data-caja-sin-filas hidden="@activas.Any()">
+                        <p class="erp-vacio__titulo">No hay cajas activas</p>
+                        <p>Las archivadas se ven eligiéndolas en «Mostrar», dentro de «Más filtros».</p>
+                    </div>
+                </section>
+            </div>
         }
         else
         {
@@ -589,11 +547,11 @@
 <partial name="_AyudaCaja" />
 
 @section Styles {
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
     <partial name="_CajaModuleStyles" />
 }
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
-    <script src="~/js/horizontal-scroll-affordance.js" asp-append-version="true"></script>
     <script src="~/js/caja-index.js" asp-append-version="true"></script>
 }

@@ -1,7 +1,8 @@
 @using Microsoft.AspNetCore.WebUtilities
 @using TheBuryProject.Models.Entities
 @model DevolucionIndexViewModel
-@* Filtros rápidos, tabla y páginas de la pestaña elegida. Se dibuja con la pantalla y se vuelve a pedir sola al buscar (?parcial=true, erp-listado.js). *@
+@* Filtros rápidos, conteo, tabla y páginas de la pestaña elegida, armados como el listado de Clientes. Se dibuja con la pantalla y se
+   vuelve a pedir sola al buscar (?parcial=true, erp-listado.js). A 640 px o menos la tabla es una tarjeta por fila (data-erp-cards). *@
 @{
     var columnas = Model.EnGarantias ? ColumnasDevoluciones.Garantias : ColumnasDevoluciones.Devoluciones;
 
@@ -49,19 +50,39 @@
             Href: Enlace(("vista", v == VistaDevoluciones.Todas ? null : v.ToString()), ("orderBy", null), ("orderDirection", null)),
             Elegido: v == Model.Vista)).ToList();
 
-    var aplicados = new List<string>();
-    if (Model.Buscar.Length > 0) { aplicados.Add($"«{Model.Buscar}»"); }
-    if (Model.Estado is { } estado) { aplicados.Add(DevolucionEstadoUi.Texto(estado).ToLowerInvariant()); }
-    if (Model.Resolucion is { } resolucion) { aplicados.Add(DevolucionEstadoUi.Resolucion(resolucion).ToLowerInvariant()); }
-    if (Model.EstadoGarantia is { } estadoGarantia) { aplicados.Add(estadoGarantia == EstadoGarantia.EnUso ? "en uso" : estadoGarantia.ToString().ToLowerInvariant()); }
-    var filtrado = aplicados.Count > 0;
+    // Todo lo que se filtra se ve en el conteo con su «×» (erp-listado__quitar), que lleva a la misma dirección sin ese filtro.
+    var buscando = Model.Buscar.Length > 0;
+    var filtrado = buscando || Model.Estado != null || Model.Resolucion != null || Model.EstadoGarantia != null;
     var sinFiltros = Enlace(("search", null), ("estado", null), ("resolucion", null), ("garantiaEstado", null));
 
-    var (total, pagina, paginas) = Model.EnGarantias
-        ? (Model.Garantias.TotalRecords, Model.Garantias.PageNumber, Model.Garantias.TotalPages)
-        : (Model.Devoluciones.TotalRecords, Model.Devoluciones.PageNumber, Model.Devoluciones.TotalPages);
+    var (total, pagina, paginas, porPagina) = Model.EnGarantias
+        ? (Model.Garantias.TotalRecords, Model.Garantias.PageNumber, Model.Garantias.TotalPages, Model.Garantias.PageSize)
+        : (Model.Devoluciones.TotalRecords, Model.Devoluciones.PageNumber, Model.Devoluciones.TotalPages, Model.Devoluciones.PageSize);
     var nombre = Model.EnGarantias ? (total == 1 ? "garantía" : "garantías") : (total == 1 ? "devolución" : "devoluciones");
     var puedeVerVentas = User.TienePermiso("ventas", "view");
+
+    // El conteo siempre a la vista, como en Clientes: «1–20 de 45 devoluciones por aprobar». El filtro rápido elegido dice qué se cuenta.
+    var primerRegistro = total == 0 ? 0 : ((pagina - 1) * porPagina) + 1;
+    var ultimoRegistro = Math.Min(pagina * porPagina, total);
+    var sufijo = Model.EnGarantias
+        ? Model.VistaGarantias switch
+        {
+            VistaGarantias.Proximas => " por vencer",
+            VistaGarantias.EnUso => " en uso",
+            VistaGarantias.Vencidas => total == 1 ? " vencida" : " vencidas",
+            VistaGarantias.Extendidas => total == 1 ? " extendida" : " extendidas",
+            _ => ""
+        }
+        : Model.Vista switch
+        {
+            VistaDevoluciones.PorAprobar => " por aprobar",
+            VistaDevoluciones.PorCompletar => " por completar",
+            VistaDevoluciones.Terminadas => total == 1 ? " terminada" : " terminadas",
+            _ => ""
+        };
+    // S-11: lo que se abre desde la fila vuelve a esta misma dirección, con la búsqueda, los filtros y la página. En la búsqueda en vivo
+    // (?parcial=true) también: DireccionActual() quita «parcial».
+    var vuelta = Context.Request.DireccionActual();
 }
 
 <div id="devoluciones-resultados">
@@ -85,11 +106,49 @@
         </div>
     </div>
 
-    <p class="@(filtrado ? "erp-listado__aplicados" : "sr-only")" role="status">
-        <span>@total @nombre@(filtrado ? ": " + string.Join(", ", aplicados) : "")</span>
-        @if (filtrado)
+    <p id="devoluciones-conteo" class="erp-listado__aplicados erp-listado__conteo" role="status">
+        <span>
+            @if (total == 0)
+            {
+                <text>0 @(Model.EnGarantias ? "garantías" : "devoluciones")@(sufijo)</text>
+            }
+            else if (paginas > 1)
+            {
+                <strong>@primerRegistro.ToString("N0")–@ultimoRegistro.ToString("N0")</strong><text> de </text><strong>@total.ToString("N0")</strong>
+                <text>@nombre@(sufijo)</text>
+            }
+            else
+            {
+                <strong>@total.ToString("N0")</strong><text> @nombre@(sufijo)</text>
+            }
+        </span>
+        @if (buscando)
         {
-            <a class="erp-enlace" href="@sinFiltros">Quitar filtros</a>
+            <a class="erp-listado__quitar" href="@Enlace(("search", null))" aria-label="Quitar la búsqueda «@Model.Buscar»">
+                «@Model.Buscar»
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (Model.Estado is { } estado)
+        {
+            <a class="erp-listado__quitar" href="@Enlace(("estado", null))" aria-label="Quitar el filtro de estado">
+                Estado: @DevolucionEstadoUi.Texto(estado)
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (Model.Resolucion is { } resolucion)
+        {
+            <a class="erp-listado__quitar" href="@Enlace(("resolucion", null))" aria-label="Quitar el filtro de cómo se resuelve">
+                Se resuelve con: @DevolucionEstadoUi.Resolucion(resolucion)
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (Model.EstadoGarantia is { } estadoGarantia)
+        {
+            <a class="erp-listado__quitar" href="@Enlace(("garantiaEstado", null))" aria-label="Quitar el filtro de estado">
+                Estado: @(estadoGarantia == EstadoGarantia.EnUso ? "En uso" : estadoGarantia.ToString())
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
         }
     </p>
 
@@ -127,8 +186,9 @@
     }
     else
     {
-        <div class="erp-listado__region" role="region" aria-label="@(Model.EnGarantias ? "Garantías" : "Devoluciones")" tabindex="0">
+        <div class="erp-listado__region" role="region" aria-label="@(Model.EnGarantias ? "Garantías" : "Devoluciones")" aria-describedby="devoluciones-conteo" tabindex="0">
             <table class="erp-tabla erp-listado__tabla @(Model.EnGarantias ? "garantias-tabla" : "devoluciones-tabla")" data-erp-cards>
+                <caption class="sr-only">@(Model.EnGarantias ? "Listado de garantías" : "Listado de devoluciones")</caption>
                 <thead>
                     <tr>
                         @foreach (var c in columnas)
@@ -180,7 +240,7 @@
                     {
                         foreach (var d in Model.Devoluciones.Items)
                         {
-                            var detalle = Url.Action("Detalles", "Devolucion", new { id = d.Id });
+                            var detalle = Url.Action("Detalles", "Devolucion", new { id = d.Id, returnUrl = vuelta });
                             var fecha = d.FechaDevolucion.AHoraComercial().ToString("dd/MM/yyyy");
                             var resuelve = DevolucionEstadoUi.Resolucion(d.TipoResolucion);
                             var productos = d.Detalles.Where(p => p.Producto != null).Select(p => p.Producto.Nombre).Distinct().ToList();
@@ -202,7 +262,7 @@
                                                 <span class="erp-listado__dato erp-listado__solo-tablet">@resuelve</span>
                                                 break;
                                             case ColumnasDevoluciones.Venta when puedeVerVentas:
-                                                <a class="erp-enlace devoluciones-venta" asp-controller="Venta" asp-action="Details" asp-route-id="@d.VentaId">@d.Venta?.Numero</a>
+                                                <a class="erp-enlace devoluciones-venta" asp-controller="Venta" asp-action="Details" asp-route-id="@d.VentaId" asp-route-returnUrl="@vuelta">@d.Venta?.Numero</a>
                                                 break;
                                             case ColumnasDevoluciones.Venta:
                                                 @d.Venta?.Numero

@@ -1,18 +1,19 @@
-@* Guía «Buscar una venta» (CatalogoAyuda: buscar-ventas). Única fuente del texto. Describe Views/Venta/Index_tw.cshtml (buscador, «Más
-   filtros» con Desde, Hasta, Estado, Forma de pago y Autorización; «Nueva venta»), Views/Venta/_VentasResultados.cshtml (filtros rápidos
-   Todas / Por autorizar / Por confirmar / Por entregar, «Columnas», páginas; el texto no nombra «Quitar filtros» porque el diálogo de
-   ayuda va en el mismo HTML que el listado y VentaIndexFiltrosActivosHttpTests comprueba que ese botón no aparece sin filtros), Views/Venta/_VentaFila.cshtml («Ver» y «Más»
-   con Devolver productos, Anular factura y Cancelar venta, según la venta y tus permisos) y Views/Venta/_EntregasCerradas.cshtml. *@
+@* Guía «Buscar una venta» (CatalogoAyuda: buscar-ventas). Única fuente del texto. Describe Views/Venta/Index_tw.cshtml (búsqueda en vivo
+   con erp-listado.js, «Más filtros» con Desde, Hasta, Estado, Forma de pago y Autorización; «Nueva venta»), Views/Venta/_VentasResultados.cshtml
+   (filtros rápidos Todas / Por autorizar / Por confirmar / Por entregar, el conteo con la «×» de cada filtro aplicado, «Columnas», páginas;
+   el texto no nombra «Quitar filtros» porque el diálogo de ayuda va en el mismo HTML que el listado y VentaIndexFiltrosActivosHttpTests
+   comprueba que sin filtros no hay nada que quitar), Views/Venta/_VentaFila.cshtml («Ver» y «Más» con Devolver productos, Anular factura y
+   Cancelar venta, según la venta y tus permisos) y Views/Venta/_EntregasCerradas.cshtml (la tabla de entregas cerradas del mes). *@
 <p class="lp-lead">En <strong>«Ventas»</strong> están todas las ventas, de la más nueva a la más vieja.</p>
 
 <ol class="lp-pasos">
-    <li>Escribí el número de la venta, el nombre del cliente o su documento y tocá <strong>«Buscar»</strong>.</li>
-    <li>Para achicar la lista, tocá <strong>«Más filtros»</strong>: <strong>«Desde»</strong>, <strong>«Hasta»</strong>, <strong>«Estado»</strong>, <strong>«Forma de pago»</strong> y <strong>«Autorización»</strong>. Después tocá <strong>«Aplicar filtros»</strong>.</li>
+    <li>Escribí en el buscador el número de la venta, el nombre del cliente o su documento. La lista se actualiza mientras escribís.</li>
+    <li>Para achicar la lista, tocá <strong>«Más filtros»</strong>: <strong>«Desde»</strong>, <strong>«Hasta»</strong>, <strong>«Estado»</strong>, <strong>«Forma de pago»</strong> y <strong>«Autorización»</strong>. Después tocá <strong>«Aplicar filtros»</strong>. Arriba de la lista dice cuántas ventas hay, y cada filtro aplicado se quita tocando su cruz.</li>
     <li>Arriba de la lista, los filtros rápidos muestran cuántas hay de cada una: <strong>«Todas»</strong>, <strong>«Por autorizar»</strong>, <strong>«Por confirmar»</strong> y <strong>«Por entregar»</strong>.</li>
     <li>Tocá <strong>«Ver»</strong> para abrir una venta. <strong>«Más»</strong> tiene lo que se puede hacer sin abrirla, como <strong>«Devolver productos»</strong>.</li>
 </ol>
 
 <ul class="lp-pasos lp-pasos--puntos">
     <li><strong>«Columnas»</strong>, en el encabezado de la tabla, elige qué datos ver. La venta, el cliente, el estado y el total están siempre.</li>
-    <li>En <strong>«Por entregar»</strong>, abajo, <strong>«Entregas cerradas»</strong> muestra las entregas terminadas de un mes. Elegí el mes y tocá <strong>«Ver mes»</strong>.</li>
+    <li>En <strong>«Por entregar»</strong>, abajo, <strong>«Entregas cerradas»</strong> muestra las entregas terminadas de un mes. Elegí el mes y tocá <strong>«Ver mes»</strong>. Cada venta se abre tocando su número.</li>
 </ul>

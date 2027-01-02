@@ -31,33 +31,51 @@
         {
             <p>No hubo entregas cerradas en @nombreMes.</p>
         }
-        else
-        {
-            <ul class="ventas-cerradas__lista">
-                @foreach (var envio in cerradas)
-                {
-                    var venta = envio.Venta;
-                    var datos = new VentaEnvioViewModel { Estado = envio.Estado };
-                    <li>
-                        <a class="erp-enlace" asp-action="Details" asp-route-id="@venta.Id" asp-route-volverA="envios">@venta.Numero</a>
-                        <span>@(venta.Cliente != null ? ClienteFormatting.ToDisplayName(venta.Cliente) : envio.Destinatario)</span>
-                        <span>
-                            @if (envio.FechaEntregaReal is { } entregada)
-                            {
-                                <text>Entregado el @entregada.AHoraComercial().ToString("dd/MM/yyyy")</text>
-                            }
-                            else if (venta.Estado == EstadoVenta.Cancelada && !datos.EsTerminal)
-                            {
-                                <text>Venta cancelada</text>
-                            }
-                            else
-                            {
-                                @datos.EstadoDisplay
-                            }
-                        </span>
-                    </li>
-                }
-            </ul>
-        }
     </div>
+    @if (cerradas.Count > 0)
+    {
+        @* La tabla del listado (erp-listado.css), de borde a borde en la sección, como en Clientes: el número de la venta abre su
+           detalle desde toda la fila, y volverA lo trae de vuelta a «Por entregar». A 640 px o menos, una tarjeta por entrega. *@
+        <div class="erp-listado__region" role="region" aria-label="Entregas cerradas de @nombreMes" tabindex="0">
+            <table class="erp-tabla erp-listado__tabla" data-erp-cards>
+                <caption class="sr-only">Entregas cerradas de @nombreMes</caption>
+                <thead>
+                    <tr>
+                        <th scope="col" data-col="numero">Venta</th>
+                        <th scope="col" data-col="cliente">Cliente</th>
+                        <th scope="col" data-col="estado">Cómo terminó</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var envio in cerradas)
+                    {
+                        var venta = envio.Venta;
+                        var datos = new VentaEnvioViewModel { Estado = envio.Estado };
+                        <tr>
+                            <td data-col="numero">
+                                <a class="erp-listado__numero" asp-action="Details" asp-route-id="@venta.Id" asp-route-volverA="envios">@venta.Numero</a>
+                            </td>
+                            <td data-col="cliente">
+                                <span class="erp-listado__cliente">@(venta.Cliente != null ? ClienteFormatting.ToDisplayName(venta.Cliente) : envio.Destinatario)</span>
+                            </td>
+                            <td data-col="estado">
+                                @if (envio.FechaEntregaReal is { } entregada)
+                                {
+                                    <text>Entregado el @entregada.AHoraComercial().ToString("dd/MM/yyyy")</text>
+                                }
+                                else if (venta.Estado == EstadoVenta.Cancelada && !datos.EsTerminal)
+                                {
+                                    <text>Venta cancelada</text>
+                                }
+                                else
+                                {
+                                    @datos.EstadoDisplay
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
 </details>

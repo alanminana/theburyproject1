@@ -145,7 +145,6 @@ test('las vistas reales declaran la confirmación, el anti doble envío y el ton
         expect(html.match(/data-confirm-message="@Model\.AvisoAlEliminar"\s+data-confirm-title="Eliminar el documento"\s+data-confirm-label="Sí, eliminar el documento"\s+data-confirm-tone="danger"\s+data-prevent-double-submit>/g)).toHaveLength(cantidad);
     }
     for (const js of MODULOS.concat('seguridad-index.js')) {
-        if (js === 'documento-module.js') continue; // conserva form.submit() solo en "limpiar filtros"
         expect(leer(`wwwroot/js/${js}`), js).not.toMatch(/Form\.submit\(\)|form\.submit\(\)/);
     }
 });

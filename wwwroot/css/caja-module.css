@@ -26,13 +26,6 @@
     width: 100%;
 }
 
-/* caja-page-scroll-hint: usado en Historial; se oculta en desktop. */
-@media (min-width: 1024px) {
-    .caja-page-scroll-hint {
-        display: none !important;
-    }
-}
-
 /* ══════════════════════════════════════════════════════════════
    INDEX
    ══════════════════════════════════════════════════════════════ */
@@ -44,6 +37,37 @@
 @media (min-width: 1024px) {
     .caja-index-shell {
         gap: 2rem;
+    }
+}
+
+/* «Tus cajas» (Index_tw): el listado de Clientes (erp-listado.css). Lo propio: el título a la vista en el renglón de «Más filtros»
+   (la pantalla tiene otras secciones arriba), el filtro elegido que se quita en el navegador y el texto «Sin acceso». */
+.caja-listado__titulo {
+    flex: 1 1 auto;
+    margin: 0;
+    font-size: var(--erp-fs-seccion);
+    font-weight: 600;
+    color: var(--erp-text);
+}
+
+/* candidato a erp-listado: .erp-listado__quitar como <button> (un filtro que se aplica en el navegador, sin enlace). */
+.caja-listado__quitar {
+    background: none;
+    font: inherit;
+    font-size: var(--erp-fs-apoyo);
+    cursor: pointer;
+}
+
+.caja-listado__sin-acceso {
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-2);
+}
+
+/* Teléfono: el título primero, después «Nueva caja» (erp-listado la sube a todo el ancho) y «Filtros». */
+@media (width < 640px) {
+    .caja-listado__titulo {
+        flex-basis: 100%;
+        order: -2;
     }
 }
 
@@ -321,16 +345,10 @@
    HISTORIAL
    ══════════════════════════════════════════════════════════════ */
 
-.caja-historial-filter-form {
-    display: grid;
-    gap: 1rem;
-}
-
-@media (min-width: 1024px) {
-    .caja-historial-filter-form {
-        align-items: end;
-        grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) auto auto;
-    }
+/* El listado de cierres (Historial_tw) usa el de «Tus cajas» (.caja-listado, arriba): el formulario de «Más filtros» va en el
+   renglón del título, con su botón y su ventana. */
+.caja-listado__filtros-form {
+    display: flex;
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -544,13 +562,6 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;utf8,
 .num { font-variant-numeric: tabular-nums; }
 .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 
-/* --- Responsive helpers (mobile/desktop) --- */
-.m-card { display: none; }
-@media (max-width: 767.98px) {
-    .hide-mobile { display: none !important; }
-    .m-card { display: block; }
-}
-
 /* --- Toggle switch (modal Activa) --- */
 .caja-switch { position: relative; display: inline-flex; align-items: center; width: 44px; height: 24px; cursor: pointer; flex-shrink: 0; }
 .caja-switch input[type="checkbox"] { position: absolute; opacity: 0; width: 0; height: 0; }
@@ -737,9 +748,6 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;utf8,
     .tbl { font-size: var(--erp-fs-min, 0.75rem); }
 }
 
-/* Historial: el respiro sobre el cuerpo de Filtros solo existe con el panel abierto (colapsado dejaba ~16px vacíos bajo el título). */
-.card > .filter-panel-erp__body:not([data-hidden="true"]) { margin-top: 1rem; }
-
 /* Formularios de Caja: el mensaje de validación reserva su línea. Sin esto, al corregir un campo y pulsar
    "Guardar" el blur retira el mensaje, el botón sube y el primer click se pierde. */
 .caja-page-shell [data-valmsg-for]:empty { display: block; min-height: 1rem; }
@@ -762,7 +770,6 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;utf8,
 [data-dolares-billete] .radio-tile:has(input:focus-visible) { outline: 2px solid var(--pal-accent); outline-offset: 2px; }
 [data-dolares-billete] .recepcion-calculo { margin-top: .6rem; padding: .55rem .8rem; border: 1px solid var(--pal-neutral-800); border-radius: 9px; background: var(--pal-neutral-900); font-size: .875rem; }
 [data-dolares-billete] .recepcion-calculo[data-excede] { border-color: color-mix(in srgb, var(--pal-danger-500) 55%, transparent); }
-[data-cheques-pendientes] .importe-cheque { font-weight: 700; font-size: .95rem; white-space: nowrap; }
 /* Cierre UI 2: el resumen se acomoda por ancho disponible (en 1024 con la barra lateral la columna del formulario es angosta: tres tarjetas fijas partían los importes). */
 [data-dolares-billete] .recepcion-resumen { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr)); }
 [data-dolares-billete] .recepcion-resumen .result-value,

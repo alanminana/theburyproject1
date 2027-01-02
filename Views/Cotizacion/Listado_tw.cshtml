@@ -7,6 +7,10 @@
     var filtros = ViewBag.Filtros as CotizacionFiltros ?? new CotizacionFiltros();
     var ordenActual = filtros.Orden?.ToLowerInvariant();
     var fechasAplicadas = (filtros.FechaDesde != null ? 1 : 0) + (filtros.FechaHasta != null ? 1 : 0);
+
+    // Armado como el listado de Clientes: las pestañas del módulo van en la tarjeta del listado (no en la barra del layout).
+    ViewData["SinBarraModulo"] = true;
+    var barra = NavegacionModulos.Barra(User, "Cotizacion", "Listado");
 }
 
 <div class="erp-legible erp-listado cotizaciones">
@@ -14,8 +18,20 @@
     <h1 class="sr-only">Cotizaciones guardadas</h1>
 
     <section class="card-erp-panel" aria-label="Listado de cotizaciones">
-        <div class="erp-listado__barra">
-            <form asp-controller="Cotizacion" asp-action="Listado" method="get" data-listado="cotizaciones-resultados" class="erp-listado__buscar" role="search">
+        @* Las pestañas del módulo, solas: «Nueva cotización» va con la búsqueda (no compite con la pestaña activa). *@
+        @if (barra is not null)
+        {
+            <div class="modulo-cabeza erp-listado__cabeza">
+                <partial name="_ModuloTabsNav" model="barra" />
+            </div>
+        }
+
+        <div class="erp-listado__barra erp-listado__barra--busqueda">
+            @* Búsqueda en vivo (erp-listado.js): filtra mientras se escribe y Enter la envía; pide solo la región de resultados con
+               ?parcial=true. El filtro rápido, el estado y el orden viajan ocultos; las fechas, en «Más filtros». Cambiar algo vuelve a
+               la página 1. *@
+            <form asp-controller="Cotizacion" asp-action="Listado" method="get" data-listado="cotizaciones-resultados" class="erp-listado__buscar" role="search"
+                  aria-label="Buscar y filtrar cotizaciones">
                 @if (filtros.Vista != VistaCotizaciones.Todas)
                 {
                     <input type="hidden" name="vista" value="@filtros.Vista" />
@@ -29,16 +45,16 @@
                     <input type="hidden" name="orden" value="@ordenActual" />
                     <input type="hidden" name="sentido" value="@(filtros.Descendente ? "desc" : "asc")" />
                 }
-                <label class="sr-only" for="cotizaciones-buscar">Buscar por número de cotización o cliente</label>
-                <input id="cotizaciones-buscar" class="input-erp" type="search" name="busqueda" value="@filtros.Busqueda" autocomplete="off"
-                       placeholder="Número o cliente" />
-                <button type="submit" class="btn-erp-secondary">
+                <div class="erp-listado__campo">
                     <span class="material-symbols-outlined" aria-hidden="true">search</span>
-                    Buscar
-                </button>
+                    <label class="sr-only" for="cotizaciones-buscar">Buscar por número de cotización o cliente</label>
+                    <input id="cotizaciones-buscar" class="input-erp" type="search" name="busqueda" value="@filtros.Busqueda" autocomplete="off"
+                           placeholder="Número o cliente" />
+                </div>
                 <button type="button" class="btn-erp-ghost" data-ayuda-ancla="cotizacion-mas-filtros" popovertarget="cotizaciones-filtros">
                     <span class="material-symbols-outlined" aria-hidden="true">tune</span>
-                    Más filtros@(fechasAplicadas > 0 ? $" ({fechasAplicadas})" : "")
+                    @* En el teléfono, «Filtros»: deja lugar a la búsqueda en el mismo renglón. *@
+                    <span class="erp-listado__texto-largo">Más filtros</span><span class="erp-listado__texto-corto">Filtros</span>@(fechasAplicadas > 0 ? $" ({fechasAplicadas})" : "")
                 </button>
 
                 <div id="cotizaciones-filtros" class="erp-menu erp-listado__filtros" popover="auto" role="group" aria-label="Más filtros">

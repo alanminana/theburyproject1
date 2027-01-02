@@ -1,6 +1,6 @@
 /**
  * caja-index.js — Módulo de Cajas Index
- * Toast auto-dismiss + modales Crear / Editar caja
+ * Toast auto-dismiss, el filtro «Mostrar» de «Tus cajas» y el panel Crear / Editar caja
  */
 (() => {
     'use strict';
@@ -10,44 +10,56 @@
     const lgMedia = window.matchMedia('(min-width: 1024px)');
 
     TheBury.autoDismissToasts();
-    initScrollAffordances();
-    initFilterTabs();
+    initFiltro();
 
     // ── Helpers ──
-    function initScrollAffordances() {
-        if (typeof TheBury.initHorizontalScrollAffordance !== 'function') {
-            return;
+    // «Tus cajas»: «Mostrar» (en «Más filtros») filtra en el navegador por data-state. Por defecto, las activas (disponibles y en
+    // uso); «Archivadas» muestra solo las archivadas. El conteo dice qué se ve y el filtro elegido es un botón que lo quita.
+    function initFiltro() {
+        const select = document.querySelector('[data-caja-filtro]');
+        if (!select) return;
+        const popover = document.getElementById('caja-filtros');
+        const conteo = document.querySelector('[data-caja-conteo]');
+        const quitar = document.querySelector('[data-caja-filtro-quitar]');
+        const nombre = quitar?.querySelector('[data-caja-filtro-nombre]');
+        const vacio = document.querySelector('[data-caja-sin-filas]');
+        const sufijos = { all: ['caja activa', 'cajas activas'], disp: ['caja disponible', 'cajas disponibles'],
+            uso: ['caja en uso', 'cajas en uso'], arch: ['caja archivada', 'cajas archivadas'] };
+
+        function aplicar(valor) {
+            let visibles = 0;
+            document.querySelectorAll('#cajas-activas-tbody tr, #cajas-inactivas-tbody tr').forEach((fila) => {
+                const ver = valor === 'all' ? fila.dataset.state !== 'arch' : fila.dataset.state === valor;
+                fila.hidden = !ver;
+                if (ver) visibles++;
+            });
+            const sufijo = (sufijos[valor] || sufijos.all)[visibles === 1 ? 0 : 1];
+            if (conteo) {
+                const cifra = document.createElement('strong');
+                cifra.textContent = String(visibles);
+                conteo.replaceChildren(cifra, document.createTextNode(' ' + sufijo));
+            }
+            if (quitar && nombre) {
+                const opcion = select.querySelector(`option[value="${valor}"]`);
+                nombre.textContent = opcion?.dataset.texto || '';
+                quitar.setAttribute('aria-label', `Quitar el filtro ${nombre.textContent.toLowerCase()}: volver a las cajas activas`);
+                quitar.hidden = valor === 'all';
+            }
+            if (vacio) vacio.hidden = visibles > 0;
         }
 
-        document.querySelectorAll('[data-oc-scroll]').forEach((root) => {
-            TheBury.initHorizontalScrollAffordance(root);
+        document.querySelector('[data-caja-filtro-aplicar]')?.addEventListener('click', () => {
+            aplicar(select.value);
+            if (popover?.matches(':popover-open')) popover.hidePopover();
         });
-    }
-
-    function initFilterTabs() {
-        const tabs = document.querySelectorAll('.filter-tab');
-        if (!tabs.length) return;
-
-        function filterCajas(f, btn) {
-            tabs.forEach((b) => {
-                b.classList.remove('btn-soft');
-                b.classList.add('btn-ghost');
-                b.setAttribute('aria-pressed', 'false');
-            });
-            btn.classList.add('btn-soft');
-            btn.classList.remove('btn-ghost');
-            btn.setAttribute('aria-pressed', 'true');
-            document.querySelectorAll('#cajas-activas-tbody tr, #cajas-inactivas-tbody tr, #cajas-m-cards article').forEach((el) => {
-                el.hidden = f === 'all' ? el.dataset.state === 'arch' : el.dataset.state !== f;
-            });
-        }
-
-        tabs.forEach((btn) => {
-            btn.addEventListener('click', function () { filterCajas(this.dataset.filter, this); });
+        // El botón que se toca desaparece: el foco pasa a «Más filtros».
+        quitar?.addEventListener('click', () => {
+            select.value = 'all';
+            aplicar('all');
+            document.querySelector('[popovertarget="caja-filtros"]')?.focus();
         });
-
-        const initialTab = document.querySelector('.filter-tab[data-filter="all"]');
-        if (initialTab) filterCajas('all', initialTab);
+        // La página llega con las activas a la vista (el servidor esconde las archivadas): el navegador no debe recordar otra opción.
+        select.value = 'all';
     }
 
     function showPageFeedback(message, type) {
@@ -176,7 +188,7 @@
     }
 
     // Tras guardar se recarga en vez de parchar el DOM: las filas/tarjetas armadas en el cliente no
-    // traían "Eliminar" ni el RowVersion vigente, y los contadores (KPIs, chips "Todas/Disponibles/En uso")
+    // traían "Eliminar" ni el RowVersion vigente, y los contadores (KPIs, cantidades de «Mostrar» y el conteo)
     // quedaban desactualizados hasta el próximo F5.
     function onCajaGuardada(entity, form) {
         if (!entity) return;

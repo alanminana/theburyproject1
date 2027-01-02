@@ -104,6 +104,9 @@ public class CreditoPagoCuotaIndividualContractTests
         Assert.Contains("asp-route-id=\"@cuota.Id\"", details);
         Assert.Contains("User.TienePermiso(\"cobranzas\", \"payinstallment\")", vencidas);
         Assert.Contains("asp-route-id=\"@cuota.Id\"", vencidas);
+        // «Cobrar» y «Ver» vuelven a Cuotas vencidas: la dirección actual, no la que arma el controlador.
+        Assert.Contains("var aca = Context.Request.DireccionActual();", vencidas);
+        Assert.Contains("asp-route-returnUrl=\"@aca\"", vencidas);
     }
 
     /// <summary>

@@ -1,31 +1,25 @@
 /* Documentos emitidos (Views/Documento), panel DocumentosOperacion y vista previa de DocumentoCliente. Solo usa tokens de palette.css.
-   Las pantallas de configuración de documentos usan erp-legible.css y configuracion-datos.css. */
-.doc-module { display: flex; flex-direction: column; gap: 1rem; width: 100%; min-width: 0; max-width: 100%; }
-.doc-module > *, .doc-card, .doc-head, .doc-op { min-width: 0; max-width: 100%; }
-.doc-head { border: 1px solid var(--pal-neutral-800); border-radius: 12px; background: color-mix(in srgb, var(--pal-neutral-925) 60%, transparent); padding: 1rem 1.25rem; }
-.doc-title { margin: 0; font-size: clamp(1.25rem, 2.2vw, 1.6rem); font-weight: 800; color: var(--pal-white); line-height: 1.2; }
-.doc-head:has(> .doc-head-text) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem 1rem; }
-.doc-head-text { min-width: 0; flex: 1 1 24rem; }
-.doc-sub { margin: .3rem 0 0; color: var(--pal-neutral-400); font-size: .875rem; line-height: 1.5; max-width: 60rem; }
-.doc-tabs { display: flex; gap: .25rem; flex-wrap: wrap; margin-top: .75rem; padding: .25rem; border: 1px solid var(--pal-neutral-800); border-radius: .75rem; width: fit-content; max-width: 100%; }
-.doc-tab { display: inline-flex; align-items: center; gap: .4rem; padding: .5rem .9rem; border-radius: .55rem; font-size: .8125rem; font-weight: 600; color: var(--pal-neutral-300); text-decoration: none; min-height: 44px; }
-.doc-tab:hover { color: var(--pal-white); background: color-mix(in srgb, var(--pal-neutral-800) 60%, transparent); }
-.doc-tab[aria-current="page"] { color: var(--pal-accent); background: color-mix(in srgb, var(--pal-accent) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pal-accent) 35%, transparent); }
-.doc-tab:focus-visible, .doc-btn:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: 2px; }
+   Las pantallas de configuración de documentos usan erp-legible.css y configuracion-datos.css. El listado de documentos emitidos
+   (Documento/Index y _DocumentosResultados) tiene el formato del de Clientes (erp-listado.css): acá va solo lo propio (.doc-listado). */
 
-.doc-card { border: 1px solid var(--pal-neutral-800); border-radius: 12px; background: color-mix(in srgb, var(--pal-neutral-925) 60%, transparent); padding: 1rem 1.25rem; }
-.doc-card h2 { margin: 0 0 .5rem; font-size: 1rem; font-weight: 700; color: var(--pal-white); }
+/* ---------- Listado de documentos emitidos ---------- */
+/* El texto de la pantalla debajo del título. */
+.doc-listado__sub { flex-basis: 100%; margin: 0; max-width: 60rem; color: var(--erp-fg-2); font-size: var(--erp-fs-apoyo); }
+/* «Imprimir» es un formulario: en la fila queda al lado de «Ver»; en la tarjeta, su botón se reparte el renglón con «Ver». */
+.doc-listado__tabla .erp-listado__acciones > form { display: inline; }
+.doc-listado__tabla:where([data-erp-tarjetas]) .erp-listado__acciones > form { display: contents; }
+.doc-listado__tabla:where([data-erp-tarjetas]) .erp-listado__acciones > form > button { flex: 1; }
+
+/* ---------- Piezas del panel de la operación y de la vista previa ---------- */
+.doc-op { min-width: 0; max-width: 100%; }
+.doc-btn:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: 2px; }
+
 .doc-hint { color: var(--pal-neutral-400); font-size: .8125rem; line-height: 1.5; margin: .25rem 0 .75rem; }
 
 .doc-alert { display: flex; gap: .6rem; align-items: flex-start; border-radius: 12px; padding: .8rem 1rem; font-size: .875rem; font-weight: 600; }
 .doc-alert-ok { border: 1px solid color-mix(in srgb, var(--pal-success-500) 30%, transparent); background: color-mix(in srgb, var(--pal-success-500) 10%, transparent); color: var(--pal-success-300); }
 .doc-alert-bad { border: 1px solid color-mix(in srgb, var(--pal-danger-500) 30%, transparent); background: color-mix(in srgb, var(--pal-danger-500) 10%, transparent); color: var(--pal-danger-300); }
 
-.doc-table-wrap { position: relative; overflow-x: auto; max-width: 100%; }
-.doc-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
-.doc-table th { text-align: left; font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--pal-neutral-400); padding: .55rem .6rem; border-bottom: 1px solid var(--pal-neutral-800); white-space: nowrap; }
-.doc-table td { padding: .65rem .6rem; border-bottom: 1px solid var(--pal-neutral-800); color: var(--pal-neutral-200); vertical-align: top; }
-.doc-table tr:last-child td { border-bottom: 0; }
 .doc-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8125rem; }
 .doc-muted { color: var(--pal-neutral-400); }
 .doc-actions { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
@@ -42,8 +36,6 @@
 .doc-btn-danger { border-color: color-mix(in srgb, var(--pal-danger-500) 40%, transparent); color: var(--pal-danger-300); }
 .doc-btn .material-symbols-outlined { font-size: 17px; }
 
-.doc-field { display: flex; flex-direction: column; gap: .3rem; min-width: 0; }
-.doc-field > label { font-size: .8125rem; font-weight: 600; color: var(--pal-neutral-300); }
 .doc-input, .doc-select { width: 100%; min-height: 44px; border-radius: 8px; border: 1px solid var(--pal-neutral-700); background: var(--pal-neutral-925); color: var(--pal-neutral-100); padding: .45rem .7rem; font-size: .875rem; }
 
 .doc-input:focus, .doc-select:focus { outline: none; border-color: var(--pal-info-500, var(--pal-accent)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pal-info-500, var(--pal-accent)) 35%, transparent); }
@@ -68,9 +60,6 @@
     /* Objetivos táctiles de 44px en teléfono */
     .doc-op-more summary { min-height: 2.75rem; }
     .doc-op-item { grid-template-columns: minmax(0, 1fr); }
-    .doc-tabs { width: 100%; }
-    .doc-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .doc-tab { justify-content: center; text-align: center; padding: .4rem .5rem; line-height: 1.2; }
 }
 
 /* Modal de vista previa (PDF final) */
@@ -83,50 +72,9 @@
 .doc-modal [hidden] { display: none !important; }
 @media (max-width: 720px) { .doc-modal { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; padding: .75rem; } }
 
-/* Documentos emitidos: utilidades locales (reemplazan estilos inline) y filas densas */
-.doc-actions-between { justify-content: space-between; margin-top: .8rem; }
-.doc-filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .9rem; }
-.doc-filtros .doc-field { flex: 1 1 9.5rem; }
-.doc-filtros > .doc-field-texto { flex: 1.6 1 13rem; }
-.doc-table .doc-btn { min-height: 2.25rem; }
-.doc-table td.doc-mono:first-child, .doc-table td.doc-fecha { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.doc-table td:last-child .doc-actions { flex-wrap: nowrap; }
-
-/* Tablet y laptop angosto: la tabla de 7 columnas no entra junto al menú lateral; se lee en tarjetas.
-   Usa los data-label/data-card que ya completa erp-table-cards.js (el componente compartido solo cubre <640px). */
-@media (max-width: 1100px) {
-    .doc-table-wrap { overflow: visible; }
-    .doc-card:has(> .doc-table-wrap) { padding: 0; border: 0; background: transparent; }
-    .doc-table[data-erp-cards] { display: block; }
-    .doc-table[data-erp-cards] > thead { display: none; }
-    .doc-table[data-erp-cards] > tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: .75rem; }
-    .doc-table[data-erp-cards] > tbody > tr { display: flex; flex-wrap: wrap; padding: .4rem 0; border: 1px solid var(--pal-neutral-800); border-radius: .9rem; background: var(--pal-neutral-900); }
-    .doc-table[data-erp-cards] > tbody > tr > td { display: block; flex: 1 1 100%; min-width: 0; padding: .4rem 1rem; border: 0; overflow-wrap: anywhere; white-space: normal; }
-    .doc-table[data-erp-cards] > tbody > tr > td[data-label]::before { content: attr(data-label); display: block; margin-bottom: .15rem; font-size: .75rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--pal-neutral-400); }
-    .doc-table[data-erp-cards] > tbody > tr > td[data-card="half"] { flex: 1 1 50%; }
-    .doc-table[data-erp-cards] > tbody > tr > td[data-card="title"] { order: -1; padding-top: .75rem; }
-    .doc-table[data-erp-cards] > tbody > tr > td[data-card="actions"] { display: flex; justify-content: flex-end; margin-top: .35rem; padding-top: .7rem; border-top: 1px solid var(--pal-neutral-800); }
-}
-@media (max-width: 720px) {
-    .doc-filtros-toggle { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; font-size: .8125rem; font-weight: 600; color: var(--pal-neutral-300); }
-    .doc-filtros-mas-body.is-collapsed { display: none; }
-}
-.doc-filtros-mas-body { display: contents; }
-.doc-filtros-toggle { background: transparent; border: 0; padding: 0; gap: .35rem; }
-@media (min-width: 721px) { .doc-filtros-toggle { display: none; } }
-.doc-filtros-toggle:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: 2px; }
-.doc-card > p.doc-muted { margin: 0; }
-.doc-filtros > .doc-actions { margin-left: auto; }
-@media (max-width: 1100px) { .doc-filtros > .doc-field-texto { flex: 1 1 100%; } }
-
-.doc-table a.doc-btn[href], .doc-table button.doc-btn { min-height: 2.25rem; }
 .doc-inline-form { display: inline-flex; margin: 0; }
 
 .doc-hint-flush { margin: 0; }
-.doc-table tr[hidden] { display: none; }
-.doc-head:has(> .doc-head-text) > .doc-tabs { flex: 0 0 100%; max-width: fit-content; margin-top: .75rem; }
-@media (max-width: 720px) { .doc-head:has(> .doc-head-text) > .doc-tabs { max-width: 100%; } }
-.doc-card > p.doc-muted { font-size: .875rem; line-height: 1.5; }
 .doc-mb-sm { margin-bottom: .6rem; }
 
 /* Panel de documentos de la operación (Venta/Cobranza): conserva su altura de botón original, fuera de la configuración. */

@@ -4,7 +4,8 @@
     var columnas = (IReadOnlyList<ColumnaTabla>)ViewData["Columnas"]!;
     var porEntregar = ViewData["PorEntregar"] is true;
     var acciones = VentaAccionesUi.EnListado(Model, (PermisosVentaUi)ViewData["Permisos"]!);
-    var detalle = Url.Action("Details", "Venta", new { id = Model.Id, volverA = porEntregar ? "envios" : null });
+    // returnUrl: «Volver» del detalle regresa al listado con su búsqueda, filtros y página; volverA=envios le gana (el cambio de envío lo conserva).
+    var detalle = Url.Action("Details", "Venta", new { id = Model.Id, volverA = porEntregar ? "envios" : null, returnUrl = Context.Request.DireccionActual() });
     var menu = $"venta-mas-{Model.Id}";
     var ar = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
     var cotizacion = Model.CotizacionOperacion?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
