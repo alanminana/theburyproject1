@@ -4,8 +4,13 @@
 @{
     var vista = UsarSaldoAFavorVista.DeAnticipo(Model);
     ViewData["Title"] = vista.Titulo;
+    // «‹ Volver a …»: a la vuelta (returnUrl: el pago, la nota, el anticipo) o, sin ella, al adelanto que se usa, como «Cancelar».
+    var origen = ViewData[VueltaAlLugar.Parametro] as string;
+    ViewData["Volver"] = Url.Vuelta(origen, CuentaPorPagarUiHelper.TextoVolverAlPago(origen))
+        ?? new VolverAlLugar(Url.Action(vista.AccionDelSaldo, new { id = vista.Id })!, vista.TextoVolverAlSaldo);
 }
 
+<partial name="_Volver" />
 <partial name="_UsarSaldoAFavor" model="vista" />
 
 <partial name="~/Views/CuentaPorPagar/_AyudaCuentasPorPagar.cshtml" />

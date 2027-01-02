@@ -5,8 +5,8 @@
     ViewData["Title"] = "Configuración";
     ViewData["Seccion"] = esNuevo ? "Nuevo paquete" : "Editar paquete";
     ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Documentos;
-    ViewData["CfgAcciones"] = "~/Views/DocumentosConfig/_Encabezado.cshtml";
-    ViewData["DocVolver"] = ("Paquetes", "Volver a paquetes");
+    // «‹ Volver a Paquetes» (encabezado común, Shared/_Volver): el editor vuelve a la lista de la que depende.
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Paquetes", "DocumentosConfig")!, "Volver a Paquetes");
     var plantillas = (List<PlantillaDocumento>)ViewBag.Plantillas;
     var elegidas = Model.PlantillaIds.Where(id => id > 0).ToList();
     // El PDF del paquete exige documentos.managetemplates (PaqueteVistaPreviaPdf): sin ese permiso no se ofrece la vista previa.

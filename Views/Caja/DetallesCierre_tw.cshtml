@@ -2,7 +2,8 @@
 @{
     ViewData["Title"] = "Detalle de cierre";
     var returnUrl = ViewBag.ReturnUrl as string;
-    var volverUrl = !string.IsNullOrEmpty(returnUrl) ? returnUrl : Url.Action("Historial");
+    // «‹ Volver a …» (Shared/_Volver): a la dirección de origen, si es local; si no, al historial de cierres.
+    ViewData["Volver"] = Url.Vuelta(returnUrl, "Volver al historial") ?? new VolverAlLugar(Url.Action("Historial")!, "Volver al historial");
 
     // L6: cada moneda con su tolerancia; el chip de dólares solo aparece si el cierre arqueó dólares.
     var difPesos = Model.TieneDiferencia ? Model.DiferenciaCaja : 0m;
@@ -13,10 +14,7 @@
 }
 
 <div class="caja-page-shell cc-shell space-y-4" data-caja-detalle>
-
-    <a href="@volverUrl" class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition no-underline cc-noprint">
-        <span class="material-symbols-outlined" style="font-size:18px">arrow_back</span>Volver al historial
-    </a>
+    <partial name="_Volver" />
 
     <div class="page-head">
         <div class="min-w-0">

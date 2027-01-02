@@ -9,11 +9,12 @@
     var puedePagar = User.TienePermiso("cuentasporpagar", "pay");
     var puedeAnular = User.TienePermiso("cuentasporpagar", "cancel");
     var veProveedor = User.TienePermiso("proveedores", "view");
-    var vuelta = Url.Vuelta(ViewData[VueltaAlLugar.Parametro] as string);
     var aca = Context.Request.DireccionActual();
 }
 
 <div class="erp-legible grid gap-4">
+    @* «‹ Volver a …»: a la vuelta (returnUrl) o, sin ella, a Facturas y pagos. *@
+    <partial name="_Volver" />
     <partial name="_CxpAlertas" />
 
     <header class="erp-seccion" aria-labelledby="cxp-ant-titulo">
@@ -38,10 +39,6 @@
                 <span class="@(Model.Anulado ? "badge-erp badge-erp-neutral" : "badge-erp badge-erp-success")">@(Model.Anulado ? "Anulado" : "Vigente")</span>
             </div>
             <div class="erp-encabezado__acciones">
-                @if (vuelta is not null)
-                {
-                    <partial name="_VolverAlLugar" model="vuelta" />
-                }
                 <a asp-action="EstadoCuenta" asp-route-proveedorId="@Model.ProveedorId" class="btn-erp-secondary">
                     <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
                     Cuenta corriente

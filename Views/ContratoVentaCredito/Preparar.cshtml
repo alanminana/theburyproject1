@@ -27,9 +27,12 @@
     // La plantilla y los datos de la empresa: el aviso de siempre, salvo que este usuario pueda arreglar todo lo que la menciona.
     var deLaPlantilla = faltasConfiguracion.Where(f => f is FaltaConfiguracion.PlantillaContrato or FaltaConfiguracion.DatosEmpresa).ToList();
     var avisoPlantilla = faltaPlantilla && !(deLaPlantilla.Count > 0 && deLaPlantilla.All(configurables.Contains));
+    // «‹ Volver a …» (Shared/_Volver): a la venta del contrato (la madre por defecto sería Ventas).
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Details", "Venta", new { id = ventaId })!, "Volver a la venta");
 }
 
 <div class="erp-legible mx-auto grid w-full max-w-3xl gap-3" data-contrato-panel>
+    <partial name="_Volver" />
     @if (TempData["Error"] is string errorMsg)
     {
         <div class="alert-erp alert-erp-error" role="alert">
@@ -41,10 +44,7 @@
     <p class="sr-only" role="status" data-contrato-anuncio></p>
 
     <section class="erp-seccion">
-        <a asp-controller="Venta" asp-action="Details" asp-route-id="@ventaId" class="inline-flex items-center gap-1">
-            <span class="material-symbols-outlined text-xl" aria-hidden="true">arrow_back</span> <span class="erp-enlace">Volver a la venta</span>
-        </a>
-        <h1 class="erp-encabezado__titulo mt-2">Contrato del crédito</h1>
+        <h1 class="erp-encabezado__titulo">Contrato del crédito</h1>
 
         <dl class="erp-datos erp-datos--renglones mt-2">
             <div>

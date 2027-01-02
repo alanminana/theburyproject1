@@ -379,6 +379,9 @@
                 @* Una vista que ya muestra su propio contexto (ficha de proveedor) puede ocultar la barra del módulo. *@
                 @if (barraModulo is not null && ViewData["SinBarraModulo"] is not true)
                 {
+                    @* «‹ Volver a …» va primero, arriba de la barra del módulo (STANDARD §4): la vista lo delega acá. *@
+                    ViewData["VolverEnLayout"] = true;
+                    <partial name="_Volver" />
                     <partial name="_ModuloTabs" model="barraModulo" />
                 }
                 @RenderBody()

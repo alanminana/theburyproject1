@@ -11,6 +11,11 @@
 
     var f = Model.Filtro;
     var volverInventario = ViewData["VolverInventario"] as string;
+    if (volverInventario != null)
+    {
+        // Se llegó desde el aviso de Inventario: «‹ Volver a Inventario» (encabezado común) vuelve a esa lista, con su filtro (S-24).
+        ViewData["Volver"] = new VolverAlLugar(volverInventario, "Volver a Inventario");
+    }
     var enPanel = new[] { f.Regla != null, f.Gravedad != null, f.Estado != EstadoInconsistencia.Abierta, f.Activo != null }.Count(x => x);
 }
 
@@ -23,14 +28,6 @@
 
 <div id="calidad-datos" class="erp-legible cfg-page erp-listado">
     <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
-
-    @if (volverInventario != null)
-    {
-        @* Se llegó desde el aviso de Inventario: vuelve a esa lista, con su filtro (S-24). *@
-        <p class="mb-3"><a class="btn-erp-ghost btn-erp-sm no-underline" href="@volverInventario">
-            <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Volver a Inventario
-        </a></p>
-    }
 
     <section class="card-erp-panel" aria-label="Datos por completar o revisar">
         <div class="erp-listado__barra">

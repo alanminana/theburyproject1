@@ -25,6 +25,9 @@
     string Ars(decimal valor) => "$ " + valor.ToString("#,##0.00", cultura);
     string Usd(decimal valor) => "US$ " + valor.ToString("#,##0.00######", cultura);
     string Fecha(DateTime utc) => Reloj.UtcAComercial(utc).ToString("dd/MM/yyyy HH:mm", cultura);
+    // «‹ Volver a …» (lo dibuja el encabezado común): ConversionMoneda no es una sección de Configuración, así que sin esto no
+    // tendría adónde volver.
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Index", "ConfiguracionMoneda", new { tab = "precios" })!, "Volver a Precios en dólares");
 }
 
 @section Styles {
@@ -55,9 +58,6 @@
     <section data-ayuda-ancla="moneda-conversion-resumen" class="erp-seccion dolar-pila" aria-labelledby="resumen-titulo">
         <div class="dolar-cabeza">
             <h2 id="resumen-titulo" class="erp-seccion__titulo">Qué se va a hacer</h2>
-            <a class="btn-erp-ghost btn-erp-sm no-underline" asp-controller="ConfiguracionMoneda" asp-action="Index" asp-route-tab="precios">
-                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Volver a Precios en dólares
-            </a>
         </div>
         <p class="cfg-intro">@explicacion Ventas, deudas, caja y comprobantes no se modifican.</p>
         <dl class="erp-datos">

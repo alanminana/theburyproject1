@@ -1,8 +1,12 @@
 @{
     ViewData["Title"] = "Privacidad";
+    // Fuera de los módulos y sin madre propia: «‹ Volver al inicio».
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Index", "Home")!, "Volver al inicio");
 }
 
 <div class="max-w-3xl mx-auto py-8 px-4">
+    <partial name="_Volver" />
+
     <h1 class="text-xl font-bold text-white mb-4">Privacidad</h1>
     <div class="card-erp flex flex-col gap-4 text-slate-300">
         @* Mismo texto de protección de datos que los Términos y Condiciones del ingreso (Login). *@

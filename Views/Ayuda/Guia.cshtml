@@ -4,6 +4,8 @@
 @model AyudaGuiaViewModel
 @{
     ViewData["Title"] = Model.Guia.Titulo;
+    // «‹ Volver a …» lleva a la ayuda del módulo de la guía (la miga: Centro de ayuda › módulo › guía).
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Modulo", new { modulo = Model.Modulo.Clave })!, $"Volver a la ayuda de {Model.Modulo.Titulo}");
 }
 
 @section Styles {
@@ -11,6 +13,8 @@
 }
 
 <div class="ayuda-centro ayuda-guia">
+    <partial name="_Volver" />
+
     <nav class="ayuda-migas" aria-label="Ubicación">
         <a asp-action="Index">Centro de ayuda</a>
         <span aria-hidden="true">›</span>

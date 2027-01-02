@@ -26,14 +26,10 @@
 }
 
 <div class="caja-page-shell" style="padding-bottom:1.5rem">
-
-    <!-- Back link -->
-    <a asp-action="Index" class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition" style="text-decoration:none">
-        <span class="material-symbols-outlined" style="font-size:18px">arrow_back</span>Volver a cajas
-    </a>
+    <partial name="_Volver" />
 
     <!-- Page head -->
-    <div class="page-head" style="margin-top:.6rem">
+    <div class="page-head">
         <div class="min-w-0">
             <h1 class="page-title">Historial de cierres</h1>
             <p class="page-sub">Auditá los cierres de caja: diferencias, sobrantes y faltantes por turno.</p>

@@ -3,12 +3,14 @@
 @{
     ViewData["Title"] = "Registrar ajuste de stock";
     var tieneProducto = Model?.ProductoId > 0 && !string.IsNullOrEmpty(Model?.ProductoNombre);
+    // «‹ Volver a Movimientos»: al listado propio, como «Cancelar».
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Index", "MovimientoStock")!, "Volver a Movimientos");
 }
 
 <div class="inv-screen inv-screen--form inv-page">
+    <partial name="_Volver" />
     <header class="inv-head">
         <div class="inv-head__titulo">
-            <a asp-controller="MovimientoStock" asp-action="Index" class="inv-crumb"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Movimientos</a>
             <h1>Registrar ajuste de stock</h1>
             <p>El stock se gestiona por producto. No registra unidades con número de serie.</p>
         </div>

@@ -92,6 +92,8 @@
 }
 
 <div class="erp-legible venta-detalle cotizacion-detalle">
+    @* «‹ Volver a …» (Shared/_Volver): a la dirección de origen o, si no vino, a Cotizaciones. *@
+    <partial name="_Volver" />
     @* Las acciones de Documentos (generar, firmar, regenerar) vuelven a esta ficha con su resultado en TempData. *@
     @if (TempData["Success"] is string exito)
     {
@@ -109,9 +111,6 @@
     }
 
     <header class="erp-seccion venta-detalle__cabecera">
-        <a asp-controller="Cotizacion" asp-action="Listado" class="venta-detalle__volver">
-            <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> <span class="erp-enlace">Cotizaciones</span>
-        </a>
         <div class="erp-encabezado__texto">
             <h1 class="erp-encabezado__titulo">Cotización <span class="whitespace-nowrap">@Model.Numero ·</span> @cliente</h1>
             <span class="@CotizacionEstadoUi.Clase(Model.Estado, Model.FechaVencimiento, hoy)" data-cotizacion-estado="@Model.Estado">@CotizacionEstadoUi.Texto(Model.Estado, Model.FechaVencimiento, hoy)</span>

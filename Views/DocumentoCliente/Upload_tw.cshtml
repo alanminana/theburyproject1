@@ -7,6 +7,9 @@
     var volverHref = !string.IsNullOrWhiteSpace(returnUrl)
         ? returnUrl
         : Url.Action("Index", new { clienteId = Model.ClienteId }) ?? "/DocumentoCliente";
+    // «‹ Volver a …» va adonde va «Cancelar»: la pantalla de origen (con su nombre) o los documentos del cliente.
+    ViewData["Volver"] = Url.Vuelta(returnUrl)
+        ?? new VolverAlLugar(Url.Action("Index", new { clienteId = Model.ClienteId }) ?? "/DocumentoCliente", "Volver a Documentación");
     var operacionLabel = Model.ReemplazarExistente ? "Reemplazo" : "Carga nueva";
     var clienteResumen = !string.IsNullOrWhiteSpace(Model.ClienteNombre) ? Model.ClienteNombre : "Cliente a definir";
     var documentoObjetivo = Model.ReemplazarExistente
@@ -25,6 +28,8 @@
 }
 
 <div class="space-y-8">
+    <partial name="_Volver" />
+
     <section class="card-erp-panel-padded">
         <header class="flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
             <div class="max-w-3xl space-y-4">
@@ -74,11 +79,6 @@
             </div>
 
             <div class="documento-upload-hero-actions flex w-full flex-col gap-3 sm:flex-row xl:w-auto">
-                <a href="@volverHref"
-                   class="documento-upload-hero-action btn-erp-secondary no-underline">
-                    <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
-                    Volver
-                </a>
                 <a asp-action="Index" asp-route-clienteId="@Model.ClienteId"
                    class="documento-upload-hero-action btn-erp-secondary no-underline">
                     <span class="material-symbols-outlined text-[20px]" aria-hidden="true">folder_open</span>

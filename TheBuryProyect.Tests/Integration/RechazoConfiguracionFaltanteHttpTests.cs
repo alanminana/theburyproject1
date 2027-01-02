@@ -74,7 +74,7 @@ public class RechazoConfiguracionFaltanteHttpTests : IClassFixture<CustomWebAppl
         using (var client = _factory.CreateAuthenticatedClient())
         {
             var html = await HtmlAsync(await client.GetAsync($"/ConfiguracionContratoCredito?returnUrl={Uri.EscapeDataString(preparar)}"));
-            Assert.Matches($"<a href=\"{System.Text.RegularExpressions.Regex.Escape(preparar)}\" class=\"btn-erp-ghost\">\\s*<span[^>]*>arrow_back</span> Volver", html);
+            Assert.Matches($"<a href=\"{System.Text.RegularExpressions.Regex.Escape(preparar)}\" class=\"btn-erp-secondary erp-volver__enlace\" data-erp-volver>\\s*<span[^>]*>arrow_back</span>\\s*<span>Volver", html);
             // La miga «Crédito personal» sigue yendo a Crédito personal, no a la pantalla de origen.
             Assert.Contains("<a class=\"erp-enlace\" href=\"/ConfiguracionPago/CreditoPersonal\">Crédito personal</a>", html);
         }
@@ -133,7 +133,7 @@ public class RechazoConfiguracionFaltanteHttpTests : IClassFixture<CustomWebAppl
     {
         using var client = _factory.CreateAuthenticatedClient();
         const string origen = "/Venta/Edit/7";
-        const string volver = "<a href=\"/Venta/Edit/7\" class=\"btn-erp-ghost\">";
+        const string volver = "<a href=\"/Venta/Edit/7\" class=\"btn-erp-secondary erp-volver__enlace\" data-erp-volver>";
 
         Assert.Contains(volver, await HtmlAsync(await client.GetAsync($"/ConfiguracionMoneda?tab=hoy&returnUrl={Uri.EscapeDataString(origen)}")));
         Assert.DoesNotContain("otro.sitio", await HtmlAsync(await client.GetAsync("/ConfiguracionMoneda?tab=hoy&returnUrl=https%3A%2F%2Fotro.sitio%2F")));
@@ -146,7 +146,7 @@ public class RechazoConfiguracionFaltanteHttpTests : IClassFixture<CustomWebAppl
         const string origen = "/ContratoVentaCredito/Preparar?ventaId=7";
 
         var conVuelta = await HtmlAsync(await client.GetAsync($"/DocumentosConfig/Empresa?returnUrl={Uri.EscapeDataString(origen)}"));
-        Assert.Contains($"<a href=\"{origen}\" class=\"btn-erp-ghost\">", conVuelta);
+        Assert.Contains($"<a href=\"{origen}\" class=\"btn-erp-secondary erp-volver__enlace\" data-erp-volver>", conVuelta);
         Assert.Contains($"name=\"returnUrl\" value=\"{origen}\"", conVuelta);
 
         var externa = await HtmlAsync(await client.GetAsync("/DocumentosConfig/Empresa?returnUrl=https%3A%2F%2Fotro.sitio%2F"));

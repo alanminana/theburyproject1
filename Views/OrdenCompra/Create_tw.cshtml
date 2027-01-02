@@ -58,6 +58,10 @@
     var vuelta = ViewData["Vuelta"] as VolverAlLugar;
     var volverA = vuelta?.Url;
     var salir = volverA ?? (esEdicion ? Url.Action("Details", "OrdenCompra", new { id = Model!.Id }) : Url.Action("Index", "OrdenCompra"));
+    // Arriba, Shared/_Volver lleva al mismo lugar que «Cancelar» (ordencompra-form.js pregunta antes también en él, data-erp-volver).
+    ViewData["Volver"] = vuelta ?? (esEdicion
+        ? new VolverAlLugar(salir!, "Volver a la orden")
+        : VueltaAlLugar.Madre(Url, User, "OrdenCompra"));
     // El número de la orden en la ruta abre su ficha con la misma vuelta (si se vino de esa ficha, con la vuelta de la ficha).
     var fichaDeLaOrden = esEdicion
         ? Url.Action("Details", "OrdenCompra", new
@@ -81,6 +85,7 @@
 @* data-oc-asociar-url: solo con permiso para editar proveedores (S-07, «Agregarlo a sus productos»); sin él, va vacío y el formulario no lo ofrece. *@
 <div id="ordencompra-form" class="erp-legible oc-alta"
      data-oc-asociar-url="@(permisos.AsociarProductos ? Url.Action("AsociarProducto", "OrdenCompra") : null)">
+    <partial name="_Volver" />
     <header class="oc-alta__cabecera">
         @* data-oc-salir: con productos cargados, salir por acá pregunta antes (ordencompra-form.js, P-05). *@
         <nav aria-label="Ruta de navegación" class="oc-ficha__ruta">
@@ -105,11 +110,6 @@
                     <span class="@OrdenCompraUiHelper.EstadoBadgeClass(Model!.Estado)">@OrdenCompraUiHelper.EstadoNombre(Model.Estado)</span>
                 }
             </div>
-            @* «‹ Volver a …» (S-11) en las acciones del encabezado, como en la ficha de la orden. *@
-            @if (vuelta is not null)
-            {
-                <div class="erp-encabezado__acciones" data-oc-salir><partial name="_VolverAlLugar" model="vuelta" /></div>
-            }
         </div>
         @* F12: el número lo asigna el sistema; se muestra como dato, no como un campo que no se puede tocar. B-5 (P-43): en el alta se
            asigna al guardar, así dos personas pueden cargar órdenes a la vez sin trabarse. *@

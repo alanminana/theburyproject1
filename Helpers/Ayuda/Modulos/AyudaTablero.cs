@@ -200,7 +200,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     BuscarTicket,
                     new(Ancla("tickets-ver-detalle"), "Ver detalle", "Tocá «Ver detalle» en la fila del ticket.", AccionPaso.Tocar),
                     new(Ancla("tickets-detalle-acciones"), "Lo que podés hacer",
-                        "Arriba, quién lo reportó y desde dónde. Con estos botones lo gestionás en el panel, cambiás su estado o volvés al listado. Abajo están la descripción, la resolución, las tareas y los archivos. El recorrido termina acá.",
+                        "Arriba, quién lo reportó y desde dónde. Con estos botones lo gestionás en el panel o cambiás su estado; «Volver a Tickets», arriba a la izquierda, te lleva al listado. Abajo están la descripción, la resolución, las tareas y los archivos. El recorrido termina acá.",
                         Pantalla: TicketDetalle)
                 ],
                 Requisito: new("al menos un ticket", "tickets-reportar")),

@@ -5,15 +5,15 @@
     var tipo = AlertaStockUi.Tipo(Model.Tipo);
     var estado = AlertaStockUi.Estado(Model.Estado);
     var activa = AlertaStockUi.EstaActiva(Model.Estado);
-    var volver = ViewData["ReturnUrl"] as string ?? Url.Action("Index", "Catalogo", new { tab = "alertas" });
     var aqui = Url.Action("Details", "AlertaStock", new { id = Model.Id });
     var version = Model.RowVersion != null ? Convert.ToBase64String(Model.RowVersion) : null;
 }
 
 <div class="inv-screen inv-screen--form inv-page">
+    @* «‹ Volver a …»: a la dirección de origen (ViewData["ReturnUrl"]) o, sin ella, a la pestaña Alertas de Inventario. *@
+    <partial name="_Volver" />
     <header class="inv-head">
         <div class="inv-head__titulo">
-            <a href="@volver" class="inv-crumb"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Volver</a>
             <h1>@Model.ProductoNombre <span class="@estado.Clase">@estado.Texto</span></h1>
             <p>@Model.ProductoCodigo · @Model.CategoriaNombre@(string.IsNullOrEmpty(Model.MarcaNombre) ? "" : " · " + Model.MarcaNombre)</p>
         </div>

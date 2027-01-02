@@ -63,6 +63,12 @@
         error = string.Join(" ", rechazo!.Errores.SelectMany(e => e.Value));
     }
     var avisosEnCuentas = Model.AbrirCuentas;
+    // Una cuenta rechazada vuelve a dibujar esta pantalla (TesoreriaController.Guardar): el returnUrl enviado es esta misma, no una
+    // pantalla de la que se vino, así que no lleva «‹ Volver a …».
+    if (rechazo is not null)
+    {
+        ViewData["SinVolver"] = true;
+    }
 
     // «Más ▾ › Cuentas de pago» (TES-03): la ventana de las cuentas. Elegir un ítem cierra el menú y el foco vuelve a «Más».
     void MenuMas()
@@ -81,6 +87,7 @@
 }
 
 <div class="erp-legible erp-listado tes-pagos">
+    <partial name="_Volver" />
     <h1 class="sr-only">Pagos hechos</h1>
 
     @if (!avisosEnCuentas)

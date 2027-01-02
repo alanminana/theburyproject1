@@ -32,6 +32,8 @@
 }
 
 <div class="tk-page space-y-6">
+    @* Pantalla principal (menú del usuario): «‹ Volver a …» solo si se llegó desde otra (returnUrl). *@
+    <partial name="_Volver" />
 
     @if (TempData["TicketSuccess"] is string successMessage)
     {

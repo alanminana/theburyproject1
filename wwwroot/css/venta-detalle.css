@@ -31,27 +31,6 @@
     gap: .5rem;
 }
 
-.venta-detalle__volver {
-    display: inline-flex;
-    align-items: center;
-    justify-self: start;
-    gap: .25rem;
-}
-
-.venta-detalle__volver:hover .erp-enlace {
-    text-decoration-color: currentColor;
-}
-
-.venta-detalle__volver:focus-visible {
-    border-radius: .375rem;
-    outline: 2px solid var(--erp-primary);
-    outline-offset: 2px;
-}
-
-.venta-detalle__volver .material-symbols-outlined {
-    font-size: 1.25rem;
-}
-
 .venta-detalle__nota,
 .venta-detalle__dato {
     font-size: var(--erp-fs-apoyo);
@@ -319,7 +298,7 @@
         overflow: visible;
     }
 
-    .venta-detalle :is(.alert-erp, .erp-encabezado__acciones, .venta-detalle__volver, .venta-detalle__interno, .doc-btn) {
+    .venta-detalle :is(.alert-erp, .erp-encabezado__acciones, .erp-volver, .venta-detalle__interno, .doc-btn) {
         display: none;
     }
 

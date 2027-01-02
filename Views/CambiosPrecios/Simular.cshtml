@@ -7,12 +7,13 @@
     var categorias = ViewBag.Categorias as SelectList ?? new SelectList(Enumerable.Empty<object>());
     var marcas = ViewBag.Marcas as SelectList ?? new SelectList(Enumerable.Empty<object>());
     var alcanceUsado = (Model.CategoriasIds?.Any() ?? false) || (Model.MarcasIds?.Any() ?? false) || !string.IsNullOrWhiteSpace(Model.ProductoIdsText);
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Index", "CambiosPrecios")!, "Volver a Cambios por lotes");
 }
 
 <div class="inv-screen inv-screen--form inv-page">
+    <partial name="_Volver" />
     <header class="inv-head">
         <div class="inv-head__titulo">
-            <a asp-action="Index" class="inv-crumb"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Cambios por lotes</a>
             <h1>Nueva simulación</h1>
             <p>Simular no cambia ningún precio. La vigencia se elige al aplicar.</p>
         </div>

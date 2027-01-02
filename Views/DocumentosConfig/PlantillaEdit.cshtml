@@ -17,8 +17,8 @@
     ViewData["Seccion"] = guardada?.Nombre ?? "Nueva plantilla";
     ViewData["CfgSubtitulo"] = guardada is null ? null : DocumentosConfigUi.CuandoSale(guardada.Activa, reglas) + ".";
     ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Documentos;
-    ViewData["CfgAcciones"] = "~/Views/DocumentosConfig/_Encabezado.cshtml";
-    ViewData["DocVolver"] = ("Plantillas", "Volver a plantillas");
+    // «‹ Volver a Plantillas» (encabezado común, Shared/_Volver): el editor vuelve a la lista de la que depende.
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Plantillas", "DocumentosConfig")!, "Volver a Plantillas");
 
     var ar = CultureInfo.GetCultureInfo("es-AR");
     var firma = Model.RequiereFirma ? $"Firma: {(DocumentosConfigUi.Firmantes(Model.FirmantesRequeridos) is { } quienes ? DocumentosConfigUi.Minuscula(quienes) : "sí")}" : "Sin firma";

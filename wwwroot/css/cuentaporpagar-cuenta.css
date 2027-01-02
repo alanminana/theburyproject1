@@ -115,7 +115,7 @@
        de la pantalla («Le debés» va una vez: en el papel es el saldo final), las herramientas, las páginas y los botones. */
     body:has(.cxp-imprimible) #main-content > :not(.cxp-imprimible),
     .cxp-imprimible > .alert-erp,
-    .cxp-imprimible :is(.cxp-pantalla, .erp-encabezado__acciones, nav, form, button, .btn-erp-primary, .btn-erp-secondary, .btn-erp-ghost) {
+    .cxp-imprimible :is(.cxp-pantalla, .erp-volver, .erp-encabezado__acciones, nav, form, button, .btn-erp-primary, .btn-erp-secondary, .btn-erp-ghost) {
         display: none !important;
     }
 

@@ -2,6 +2,8 @@
 @model MercadoLibreOrderDetalleViewModel
 @{
     ViewData["Title"] = $"Orden ML #{Model.MeliOrderId}";
+    // «‹ Volver a …» lo dibuja _MercadoLibre1Layout; esta pantalla vuelve a su pestaña.
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Ordenes")!, "Volver a Órdenes");
     var mensajes = ViewBag.Mensajes as List<TheBuryProject.Models.Entities.MercadoLibreMessage> ?? new();
     var modoSimulacionMensajes = ViewBag.ModoSimulacionMensajes as bool? ?? true;
     var ordenSimuladaLocal = Model.EsSimuladaQa || Model.EsSimuladaOperativa;

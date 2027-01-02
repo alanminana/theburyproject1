@@ -1,6 +1,8 @@
 @model Uri
 @{
     ViewData["Title"] = "Continuar a Mercado Libre";
+    // «‹ Volver a …» lo dibuja _MercadoLibre1Layout; esta pantalla vuelve a su pestaña.
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Index")!, "Volver a Conexión");
 }
 
 @* Paso intermedio de la conexión OAuth: Model es la URL de autorización (lleva el state). Se sale del ERP con un enlace común,

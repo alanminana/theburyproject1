@@ -112,6 +112,41 @@ public static class NavegacionConfiguracion
             .Where(g => g.Secciones.Count > 0)
             .ToList();
 
+    private static bool Es(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    private static bool Coincide(DestinoNav destino, string? controlador, string? accion) =>
+        Es(destino.Controlador, controlador) && Es(destino.Accion, string.IsNullOrEmpty(accion) ? "Index" : accion);
+
+    /// <summary>true si la pantalla es Inicio de Configuración o una de sus secciones (una pantalla principal: «‹ Volver a …» solo
+    /// si se llegó desde otra, STANDARD §4).</summary>
+    public static bool EsSeccion(string? controlador, string? accion) =>
+        Grupos.SelectMany(g => g.Secciones).Any(s => Coincide(s.Destino, controlador, accion));
+
+    /// <summary>
+    /// La sección de la que depende una pantalla secundaria de Configuración (editar una plantilla de Documentos, una corrección
+    /// de Calidad de datos): la primera sección del mismo controlador que el usuario puede abrir, o Inicio. null si el controlador
+    /// no es de Configuración.
+    /// </summary>
+    public static (DestinoNav Destino, string Titulo)? Madre(ClaimsPrincipal user, string? controlador)
+    {
+        // Primero la sección que abre el Index del controlador (Documentos antes que Datos de la empresa, los dos de DocumentosConfig).
+        var secciones = Grupos.Where(g => g.Clave != "inicio").SelectMany(g => g.Secciones)
+            .Where(s => Es(s.Destino.Controlador, controlador))
+            .OrderBy(s => Es(s.Destino.Accion, "Index") ? 0 : 1)
+            .ToList();
+        if (secciones.Count == 0)
+            return null;
+        if (secciones.FirstOrDefault(s => s.Permitida(user)) is { } seccion)
+            return (seccion.Destino, seccion.Titulo);
+        return Entrada(user) is { } entrada ? (entrada, "Configuración") : null;
+    }
+
+    /// <summary>El nombre de la sección que abre la pantalla indicada (para «Volver a …»); null si no es una sección.</summary>
+    public static string? TituloDe(string? controlador, string? accion) =>
+        Grupos.SelectMany(g => g.Secciones).FirstOrDefault(s => Coincide(s.Destino, controlador, accion)) is { } s
+            ? (s.Clave == Inicio ? "Configuración" : s.Titulo)
+            : null;
+
     /// <summary>
     /// Barra de la sección indicada; null si la sección no existe o si el usuario solo tendría una opción. Un nivel con una
     /// única opción tampoco se muestra.

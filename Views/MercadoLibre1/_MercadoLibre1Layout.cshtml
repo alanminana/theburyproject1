@@ -74,6 +74,10 @@
 }
 
 <div class="ml-canvas">
+    @* «‹ Volver a …» de todas las pantallas del canal, en el mismo lugar que en el resto del ERP (STANDARD §4): lo primero, arriba
+       de las pestañas. Una pantalla que sabe adónde volver (la publicación, la orden) lo arma en ViewData["Volver"]. *@
+    <partial name="_Volver" />
+
     <nav class="ml-subnav" aria-label="Navegación Mercado Libre">
         <div class="tabs" id="tabs">
             @foreach (var n in mainNav.Where(x => x.Show))

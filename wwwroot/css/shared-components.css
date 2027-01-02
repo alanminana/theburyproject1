@@ -344,6 +344,35 @@
     border-radius: 0.625rem;
 }
 
+/* «‹ Volver a …» (Shared/_Volver y _VolverAlLugar, STANDARD §4, 2027-01-02): primero en la pantalla, arriba a la izquierda y en
+   su propio renglón, con el mismo tamaño en todas (dentro y fuera de .erp-legible). Texto de lectura (16 px), control de 40 px
+   (44 con puntero grueso, por --erp-control) y contorno visible. Un texto largo se corta en dos renglones en lugar de salirse. */
+.erp-volver {
+    display: flex;
+    margin-block-end: 1rem;
+}
+.erp-volver > .erp-volver__enlace.btn-erp-secondary {
+    justify-content: flex-start;
+    max-inline-size: 100%;
+    min-block-size: var(--erp-control, 2.5rem);
+    padding: .375rem 1rem .375rem .75rem;
+    border-color: var(--pal-field-border);
+    color: var(--erp-text);
+    font-size: var(--erp-fs-lectura, 1rem);
+    line-height: 1.25;
+    text-align: start;
+}
+.erp-volver > .erp-volver__enlace .material-symbols-outlined {
+    flex: none;
+    font-size: 1.25rem;
+}
+/* En papel no hay adónde volver. */
+@media print {
+    .erp-volver {
+        display: none;
+    }
+}
+
 /* Ancho completo en contextos móviles */
 .btn-erp-block {
     width: 100%;

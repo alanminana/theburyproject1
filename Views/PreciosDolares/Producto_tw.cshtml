@@ -25,32 +25,14 @@
     ViewData["Seccion"] = $"{producto.Codigo} · {producto.Nombre}";
     ViewData["CfgSoloLectura"] = Model.Referencia.Dolarizado && !puedeEditar;
 
-    // Las vueltas van en el primer bloque, con o sin dólares.
-    async Task Volver()
-    {
-        <div class="dolar-acciones">
-            @if (volverInventario != null)
-            {
-                @* Se llegó desde Inventario (S-24): vuelve a esa pantalla. *@
-                <a class="btn-erp-ghost btn-erp-sm no-underline" href="@volverInventario">
-                    <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Volver a Inventario
-                </a>
-            }
-            @if (Model.Referencia.Dolarizado)
-            {
-                <a class="btn-erp-ghost btn-erp-sm no-underline" asp-action="Index" asp-route-volverA="@volverInventario">
-                    <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Volver a Precios en dólares
-                </a>
-            }
-            else
-            {
-                @* En pesos el listado tampoco tiene nada: vuelve directo a la sección, donde se pasan los precios a dólares. *@
-                <a class="btn-erp-ghost btn-erp-sm no-underline" asp-controller="ConfiguracionMoneda" asp-action="Index" asp-route-tab="precios">
-                    <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Volver a Precios en dólares
-                </a>
-            }
-        </div>
-    }
+    // «‹ Volver a …» (lo dibuja _EncabezadoConfiguracion): si se llegó desde Inventario (S-24), vuelve a esa pantalla; si no, a la
+    // lista de Precios en dólares. En pesos la lista tampoco tiene nada: vuelve directo a la sección, donde se pasan los precios a
+    // dólares.
+    ViewData["Volver"] = volverInventario != null
+        ? new VolverAlLugar(volverInventario, "Volver a Inventario")
+        : Model.Referencia.Dolarizado
+            ? new VolverAlLugar(Url.Action("Index", "PreciosDolares")!, "Volver a Precios en dólares")
+            : new VolverAlLugar(Url.Action("Index", "ConfiguracionMoneda", new { tab = "precios" })!, "Volver a Precios en dólares");
 }
 
 @section Styles {
@@ -66,7 +48,6 @@
         <section data-ayuda-ancla="inventario-usd-base" class="erp-seccion" aria-labelledby="base-titulo">
             <div class="dolar-cabeza">
                 <h2 id="base-titulo" class="erp-seccion__titulo">Precio y costos base</h2>
-                @{ await Volver(); }
             </div>
             <p class="cfg-intro">Los pesos se calculan con la cotización aplicada: <strong class="whitespace-nowrap">@Ars(Model.Referencia.Compra!.Value)</strong>.</p>
             <form asp-action="GuardarProducto" method="post" class="dolar-formulario" aria-labelledby="base-titulo" data-prevent-double-submit>
@@ -140,7 +121,6 @@
     {
         <section class="erp-seccion" aria-label="Precios en dólares">
             <p class="cfg-intro">Los precios están en pesos: no hay precios en dólares para cambiar. Se cambian en Inventario, como siempre; para pasarlos a dólares, usá «Pasar los precios a dólares» en Precios en dólares.</p>
-            @{ await Volver(); }
         </section>
     }
 </div>

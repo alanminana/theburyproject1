@@ -13,6 +13,9 @@
 }
 
 <div class="ayuda-centro">
+    @* /Ayuda es una pantalla principal: «Volver» solo si se llegó desde otra. La ayuda de un módulo vuelve al centro. *@
+    <partial name="_Volver" />
+
     <header class="ayuda-centro__cabecera">
         @if (Model.Modulo is not null)
         {

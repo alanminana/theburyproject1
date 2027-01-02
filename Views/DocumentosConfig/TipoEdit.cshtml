@@ -5,8 +5,8 @@
     ViewData["Title"] = "Configuración";
     ViewData["Seccion"] = esNuevo ? "Nuevo tipo de documento" : "Editar tipo de documento";
     ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Documentos;
-    ViewData["CfgAcciones"] = "~/Views/DocumentosConfig/_Encabezado.cshtml";
-    ViewData["DocVolver"] = ("Tipos", "Volver a tipos");
+    // «‹ Volver a Tipos de documento» (encabezado común, Shared/_Volver): el editor vuelve a la lista de la que depende.
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Tipos", "DocumentosConfig")!, "Volver a Tipos de documento");
     var sufijo = $"-{Reloj.HoyComercial():yyyyMM}-000001";
 }
 

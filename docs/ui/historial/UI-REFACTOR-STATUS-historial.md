@@ -5701,7 +5701,7 @@ Reevaluación integral del menú Proveedores (Proveedores, Órdenes de compra, C
 - Del resumen común quedan `.prov-summary` y `.prod-form__resumen` para la purga.
 - La barra en Venta Create, Confirmación y Devolución: la caja del administrador estaba cerrada.
 - El panel de Cliente con cambios y la confirmación de cerrar caja.
-- Un lector de pantalla real y la aceptación del propietario.
+- Un lector de pantalla real. El propietario aceptó las tandas 0 y 1 el 2027-01-01 (ver «Proveedores / Tablas con el formato de Clientes»).
 
 ## Proveedores / Tablas con el formato de Clientes (2026-12-31)
 
@@ -5835,7 +5835,7 @@ Tanda 2 del plan (`docs/ux-ui/modulos/proveedores/plan.md` §9): una deuda, la v
 
 **Revisión independiente:** sin hallazgos medios ni altos. Dos bajos, corregidos: la vuelta del formulario modal compara el origen con `new URL()` (una dirección como «/⇥/otro» pasaba el filtro anterior) y los dos métodos nuevos del servicio de proveedores son obligatorios en la interfaz, así ningún doble de prueba los omite.
 
-**Regla reusable:** ninguna nueva para STANDARD. **Pendientes:** un lector de pantalla real y la aceptación del propietario.
+**Regla reusable:** ninguna nueva para STANDARD. **Aceptación:** el propietario la aceptó el 2027-01-02. **Pendiente:** un lector de pantalla real.
 
 ## Proveedores / Rediseño integral — tanda 3 (2027-01-01)
 
@@ -5931,7 +5931,7 @@ Tanda 3 del plan (`docs/ux-ui/modulos/proveedores/plan.md` §9): pagar. Rama `ta
 
 **Revisión independiente:** sin hallazgos críticos, altos ni medios. Uno bajo, corregido: sin cuentas, crear la primera recargaba la página, y si esa página era la respuesta a un pago rechazado, el navegador ofrecía reenviarlo (no se duplicaba: el servidor y la clave lo frenan). Ahora va a la pantalla por GET.
 
-**Regla reusable:** ninguna nueva para STANDARD. **Pendientes:** un lector de pantalla real y la aceptación del propietario.
+**Regla reusable:** ninguna nueva para STANDARD. **Aceptación:** el propietario la aceptó el 2027-01-02. **Pendiente:** un lector de pantalla real.
 
 ## Proveedores / Rediseño integral — tanda técnica (2027-01-01)
 
@@ -5978,7 +5978,7 @@ Bloque B del plan (`docs/ux-ui/modulos/proveedores/plan.md` §2.3 y §9): B-2, B
 
 **Ayuda.** La guía «Cargar y consultar un proveedor» suma los reclamos a lo que impide eliminar y cómo anular los cheques del sistema anterior, con el recorrido nuevo `proveedores-anular-cheques`, que termina en el botón sin tocarlo. Runner a 1366 y a 390: con un proveedor con cheques vigentes llega al final (y `proveedores-eliminar` también); con uno sin cheques avisa qué falta. Su requisito no ofrece otro recorrido: los cheques del sistema anterior no se cargan en ninguna pantalla.
 
-**Regla reusable:** ninguna nueva para STANDARD. **Pendientes:** un lector de pantalla real y la aceptación del propietario.
+**Regla reusable:** ninguna nueva para STANDARD. **Aceptación:** el propietario la aceptó el 2027-01-02. **Pendiente:** un lector de pantalla real.
 
 ## Proveedores / Rediseño integral — tanda 6 (2027-01-01)
 
@@ -5989,7 +5989,7 @@ Tanda 6 del plan (`docs/ux-ui/modulos/proveedores/plan.md` §9): el proveedor. R
 - **Paneles.** Alta y edición en `<dialog>`, con contacto, teléfono y email a la vista. `modal-form-base.js` acepta `<dialog>`; el camino de Clientes no cambia.
 - **Servidor.** Dos lecturas en lote; `EF.Parameter` para los ids de los filtros rápidos; los avisos con la razón social terminan en un solo punto.
 - **Validación.** Pruebas focalizadas y de arquitectura; harness `e2e-js` 716 de 716; `cliente-wizard-nuevo` 78 de 78 (una supone que no hay condición de IVA por defecto y falla igual contra `main` si la hay); QA en navegador a 390, 768, 1366, 1920 y zoom 200 % sin desbordes ni errores de consola; roles Gerente, Contador, Repositor y Vendedor (los dos últimos, «Sin permiso»); 14 recorridos de ayuda a 1366 y 390; filtros rápidos sobre SQL Server.
-- **Sin validar:** lector de pantalla real y aceptación del propietario.
+- **Sin validar:** lector de pantalla real. **Aceptación:** el propietario la aceptó el 2027-01-02.
 
 ## Proveedores / Rediseño integral — tandas 4 y 5 (2027-01-01)
 
@@ -6104,7 +6104,7 @@ Se integraron en una sola PR porque la 5 une la orden con la factura. Decisiones
 - Se regeneró la captura `proveedores/orden-de-compra/listado`.
 - `cobertura.md` tiene una fila nueva y `lista-de-tareas.md` tacha 271 de 305.
 
-**Regla reusable:** ninguna nueva para STANDARD. **Pendientes:** un lector de pantalla real, la aceptación del propietario y las dos medidas sin repetir.
+**Regla reusable:** ninguna nueva para STANDARD. **Aceptación:** el propietario las aceptó el 2027-01-02. **Pendientes:** un lector de pantalla real y las dos medidas sin repetir.
 
 ## Proveedores / Rediseño integral — tanda 7 (2027-01-02)
 
@@ -6169,8 +6169,8 @@ Tanda 7 del plan (`docs/ux-ui/modulos/proveedores/plan.md` §9): Facturas y pago
 
 **Quedan.**
 
-- La aceptación del propietario y un lector de pantalla real.
-- Con muchas facturas con saldo (el proveedor de prueba tiene 96), «Comprobantes con saldo» deja los movimientos muy abajo en la cuenta corriente. No es de esta tanda; queda para la aceptación.
+- Un lector de pantalla real. El propietario aceptó la tanda el 2027-01-02.
+- Con muchas facturas con saldo (el proveedor de prueba tiene 96), «Comprobantes con saldo» deja los movimientos muy abajo en la cuenta corriente. No es de esta tanda: el propietario aceptó la tanda sin pedir cambiarlo, así que queda anotado.
 - En «Adelantar dinero», el título sigue diciendo «Pagar a …» (de la tanda 3).
 - La purga (P-47, P-49) viene después, en su propia tanda.
 
@@ -6196,3 +6196,62 @@ Rama `task/ux-proveedores-purga`, sobre la tanda 7 (#495). Método `purga-segura
 - Sin vistas, JS, clases CSS ni miembros de helpers sin uso en el módulo, incluido lo nuevo de la tanda 7.
 
 **Validación.** Build, 1643 pruebas .NET de lo tocado (OrdenCompra, CuentaPorPagar, Proveedor, Ayuda, UiContract, CspHandlers, Frontend, Architecture y Codificacion; ninguna falla), la prueba nueva del helper, el inventario de acciones mutantes igual, y el harness `e2e-js` completo (735 de 735).
+
+## Transversal / «‹ Volver a …» en todas las pantallas — tanda 0 (2027-01-02)
+
+Pedido del propietario (2027-01-02): «en todas o casi todas las páginas falta el botón volver atrás: ponelo y fijate que esté bien ubicado». Había unas 35 pantallas sin ninguno. Donde existía, estaba hecho a mano de seis formas distintas, la mayoría un enlace gris chico, y en Proveedores, Órdenes y Cuentas por pagar era la primera acción de la derecha. Rama `task/volver`, con tres ejecutores por carpetas. Se consultó Modern Web Guidance (accesibilidad, migas, navegación).
+
+**Decisiones del propietario.**
+- P1: arriba a la izquierda, en su propio renglón y primero en la pantalla, antes del título.
+- P2: en las pantallas principales (menú, pestañas y secciones de Configuración), solo si se llegó desde otra pantalla.
+
+**Lo común** (STANDARD §4 y §15 bis; fila de `Shared/_Volver` en el catálogo).
+- `Shared/_Volver` es la única forma de dibujarlo: un `<a href>` real con contorno, 16 px y 40 px de alto (44 en táctil). Nunca `history.back()`, que después de guardar vuelve al formulario vacío.
+- El destino lo resuelve `Url.Resolver` (`Helpers/VueltaAlLugar.cs`), en este orden:
+  1. `ViewData["Volver"]`;
+  2. el `returnUrl` local, con el nombre del destino (también por pestaña: «Volver a Usuarios», «Volver a Alertas»);
+  3. nada, en una pantalla principal;
+  4. la pestaña madre que el usuario puede ver (`NavegacionModulos.Madre`, `NavegacionConfiguracion.Madre`).
+- Quién lo dibuja:
+  - Configuración lo dibuja en `_EncabezadoConfiguracion` y Mercado Libre en su layout, los dos arriba de sus pestañas.
+  - Cuando `_Layout` dibuja la barra del módulo, la vista se lo delega y va arriba de la barra.
+  - `_VolverConfiguracion` se retiró.
+- Al imprimir no se ve.
+- `VolverEnTodasLasPantallasTests` exige que cada vista completa lo dibuje una sola vez, antes del título, y que no quede ningún `arrow_back` de vuelta hecho a mano.
+
+**Migración.**
+- 126 vistas: se quitó el «Volver» a mano, se conservó el destino de cada una en `ViewData["Volver"]` (p. ej. «Volver a Por entregar», «Volver al turno», la vuelta S-11 de Proveedores) y se agregó donde faltaba.
+- Los textos que nombran una pestaña van con su nombre («Volver a Clientes», «Volver a Cajas»).
+- El listado de Clientes pasa `returnUrl` a la ficha para volver con la búsqueda.
+- La confirmación de salida del alta de una orden también pregunta al tocar el «Volver» de arriba (`ordencompra-form.js`).
+
+**QA en navegador** (previsualización temporal, copia de la base de la instancia de pruebas, 390, 768, 1366 y 1920). Se recorrieron:
+- pantallas principales con y sin vuelta, y una vuelta externa, que se ignora;
+- altas y formularios, fichas abiertas desde su listado y pantallas secundarias.
+
+Resultados:
+- Mismo alto, misma letra y la misma alineación con el contenido en todas.
+- Sin scroll horizontal y sin errores de consola.
+- Destinos que abren sin error.
+- Después de guardar, la vuelta no lleva al formulario.
+- Con teclado: foco de 3 px, y Enter vuelve a la lista con la búsqueda.
+
+Se corrigió durante la QA:
+- en Configuración y Mercado Libre iba debajo de las pestañas, a más de 400 px en el teléfono;
+- en una principal con vuelta iba debajo de la barra del módulo;
+- «Completar venta» sumaba 56 px de scroll por su alto mínimo.
+
+**Queda, con motivo.**
+- El espacio debajo de «Volver» es de 16 px en las pantallas de bloque y de 28 a 32 en las que separan sus bloques con `gap`, que se suma al margen. No hay un contenedor común donde unificarlo sin listar módulos.
+- En Clientes y Créditos queda 24 px más abajo por el margen superior propio de esas pantallas.
+- Las pantallas secundarias de Mercado Libre conservan su miga, que repite el primer destino.
+- Falta la aceptación del propietario.
+
+**Validación.**
+- Build y 1.477 pruebas .NET de lo tocado, sin fallas; después, 1.308 de layout, navegación, Mercado Libre y Ventas, con la prueba nueva del orden.
+- Harness `e2e-js` completo.
+- `css:check` y `git diff --check`.
+- Recorridos de ayuda de las pantallas donde cambió el lugar, a 1366 y a 390: 30 de 30 llegan al final. Además, uno necesita datos que
+  la base no tiene, como antes, y cinco no se los ofrece ninguna guía a este usuario.
+- La captura del asistente de venta del manual, regenerada. Las demás que marca `ayuda:capturas:revisar` no cambian a la vista
+  (pantallas principales, sin vuelta) y se regeneran con las tandas de listados.

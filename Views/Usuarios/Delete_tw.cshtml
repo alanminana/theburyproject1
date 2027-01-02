@@ -2,22 +2,15 @@
 @{
     ViewData["Title"] = "Eliminar Usuario";
     var returnUrl = ViewData["ReturnUrl"] as string;
+    // «‹ Volver a …» va adonde va «Cancelar»: la pantalla de origen (con su nombre) o la pestaña Usuarios de Seguridad.
+    ViewData["Volver"] = Url.Vuelta(returnUrl)
+        ?? new VolverAlLugar(Url.Action("Index", "Seguridad", new { tab = "usuarios" })!, "Volver a Usuarios");
 }
 
 <div class="max-w-2xl mx-auto space-y-5">
+    <partial name="_Volver" />
+
     <div class="flex items-start gap-3">
-        @if (!string.IsNullOrWhiteSpace(returnUrl))
-        {
-            <a href="@returnUrl" class="btn-erp-icon shrink-0" aria-label="Volver">
-                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-            </a>
-        }
-        else
-        {
-            <a asp-controller="Seguridad" asp-action="Index" asp-route-tab="usuarios" class="btn-erp-icon shrink-0" aria-label="Volver">
-                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-            </a>
-        }
         <div class="min-w-0">
             <h1 class="text-2xl font-black tracking-tight text-white">Eliminar usuario</h1>
             <p class="text-sm text-slate-400">Es una baja lógica: la cuenta queda inactiva y el registro no se borra.</p>

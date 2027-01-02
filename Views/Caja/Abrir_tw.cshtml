@@ -11,15 +11,17 @@
     var hayDisponibles = cajas != null && cajas.Any();
     // Fase 4.8: fondo en dólares billete, solo con la caja en dólares disponible.
     var cajaDolares = CajaDolares.MotivoNoDisponible() is null;
+    // «‹ Volver a …» (Shared/_Volver): si se llegó desde Ventas, vuelve a Ventas; si no, a Cajas (la pantalla madre).
+    if (origen == "ventas")
+    {
+        ViewData["Volver"] = new VolverAlLugar(Url.Action("Index", "Venta")!, "Volver a Ventas");
+    }
 }
 
 <div class="caja-page-shell" style="padding-bottom:1.5rem">
+    <partial name="_Volver" />
 
-    <a href="@(origen == "ventas" ? Url.Action("Index", "Venta") : Url.Action("Index", "Caja"))" class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition" style="text-decoration:none">
-        <span class="material-symbols-outlined" style="font-size:18px">arrow_back</span>@(origen == "ventas" ? "Volver a ventas" : "Volver a cajas")
-    </a>
-
-    <div class="page-head" style="margin-top:.6rem">
+    <div class="page-head">
         <div class="min-w-0">
             <h1 class="page-title">Abrir caja</h1>
             @if (hayDisponibles)

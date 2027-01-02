@@ -7,15 +7,15 @@
       "origen": [
         {
           "vista": "Views/Venta/Create_tw.cshtml",
-          "hash": "ae44c5a0ff3c665d"
+          "hash": "cf0142cfb5df02d7"
         },
         {
           "vista": "Views/Venta/_VentaWizardForm.cshtml",
-          "hash": "ca2ce451ec36729d"
+          "hash": "21935f30df0b211f"
         },
         {
           "vista": "Views/Cotizacion/_CotizadorForm.cshtml",
-          "hash": "3de1c10f1c42c4d3"
+          "hash": "2005ee8e1d4446ee"
         }
       ]
     },
@@ -26,15 +26,15 @@
       "origen": [
         {
           "vista": "Views/Venta/Create_tw.cshtml",
-          "hash": "ae44c5a0ff3c665d"
+          "hash": "cf0142cfb5df02d7"
         },
         {
           "vista": "Views/Venta/_VentaWizardForm.cshtml",
-          "hash": "ca2ce451ec36729d"
+          "hash": "21935f30df0b211f"
         },
         {
           "vista": "Views/Cotizacion/_CotizadorForm.cshtml",
-          "hash": "3de1c10f1c42c4d3"
+          "hash": "2005ee8e1d4446ee"
         }
       ]
     },

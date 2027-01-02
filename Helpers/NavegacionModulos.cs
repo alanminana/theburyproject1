@@ -224,6 +224,76 @@ public static class NavegacionModulos
         return new BarraModulo(modulo.Clave, modulo.Titulo, [], vistas.Count < 2 ? [] : vistas);
     }
 
+    // Sin sesión: sirve para leer los destinos fijos de las pestañas (los de Inventario dependen del permiso de ver el catálogo).
+    private static readonly ClaimsPrincipal SinUsuario = new(new ClaimsIdentity());
+
+    // Las pantallas principales fuera de los módulos: las que abren el menú lateral y el del usuario, y las pestañas propias de
+    // Mercado Libre (_MercadoLibre1Layout).
+    private static readonly string[] OtrasPrincipales =
+    [
+        "Home/Index", "Dashboard/Index", "Seguridad/Index", "Ticket/Index", "Ayuda/Index", "Catalogo/Index",
+        "MercadoLibre/Listings", "MercadoLibre/Ordenes", "MercadoLibre/Preguntas", "MercadoLibre/Mensajes", "MercadoLibre/Aumentos",
+        "MercadoLibre/Borradores", "MercadoLibre/Index", "MercadoLibre/Configuracion"
+    ];
+
+    private static readonly HashSet<string> Principales = ArmarPrincipales();
+
+    private static HashSet<string> ArmarPrincipales()
+    {
+        var paginas = new HashSet<string>(OtrasPrincipales, StringComparer.OrdinalIgnoreCase);
+        foreach (var pestana in Modulos.SelectMany(m => m.Pestanas).SelectMany(p => (p.SubPestanas ?? []).Prepend(p)))
+        {
+            paginas.UnionWith(pestana.Paginas);
+            if (pestana.Destino(SinUsuario) is { Controlador: { Length: > 0 } c } destino)
+                paginas.Add($"{c}/{destino.Accion}");
+        }
+        return paginas;
+    }
+
+    /// <summary>
+    /// true si la pantalla se abre desde el menú lateral o desde una pestaña de módulo (Clientes, Ventas › Cotizaciones, Cobranza y
+    /// mora › Alertas, Inventario…). Esas pantallas llevan «‹ Volver a …» solo si se llegó desde otra (STANDARD §4). Las secciones de
+    /// Configuración las responde <see cref="NavegacionConfiguracion.EsSeccion"/>.
+    /// </summary>
+    public static bool EsPantallaPrincipal(string? controlador, string? accion) =>
+        !string.IsNullOrEmpty(controlador) && Principales.Contains($"{controlador}/{(string.IsNullOrEmpty(accion) ? "Index" : accion)}");
+
+    /// <summary>
+    /// La pantalla principal de la que depende una pantalla del controlador indicado (una ficha, un formulario, una pantalla
+    /// secundaria), para «‹ Volver a …» cuando no vino una dirección de origen: la pestaña del módulo que abre ese controlador y que el
+    /// usuario puede ver; si el controlador no tiene pestaña propia (Producto, ClienteReferencia), la primera pestaña permitida de su
+    /// módulo, con el nombre del módulo. null si el controlador no es de ningún módulo o el usuario no ve ninguna pestaña.
+    /// </summary>
+    public static (DestinoNav Destino, string Titulo)? Madre(ClaimsPrincipal user, string? controlador)
+    {
+        if (string.IsNullOrEmpty(controlador))
+            return null;
+        var modulo = Modulos.FirstOrDefault(m => m.Controladores.Any(c => Es(c, controlador)));
+        if (modulo is null)
+            return null;
+
+        var propia = modulo.Pestanas.FirstOrDefault(p => p.Permitida(user)
+            && (Es(p.Destino(user).Controlador, controlador) || p.Paginas.Any(x => x.StartsWith(controlador + "/", StringComparison.OrdinalIgnoreCase))));
+        if (propia is not null)
+            return (propia.Destino(user), propia.Titulo);
+
+        var primera = modulo.Pestanas.FirstOrDefault(p => p.Permitida(user));
+        return primera is null ? null : (primera.Destino(user), modulo.Titulo);
+    }
+
+    /// <summary>El nombre de la pestaña que abre la pantalla indicada (para «Volver a …»); null si no es una pestaña.</summary>
+    public static string? TituloDe(string? controlador, string? accion)
+    {
+        var pagina = $"{controlador}/{(string.IsNullOrEmpty(accion) ? "Index" : accion)}";
+        foreach (var pestana in Modulos.SelectMany(m => m.Pestanas))
+        {
+            if (pestana.Paginas.Any(x => Es(x, pagina))
+                || (pestana.Destino(SinUsuario) is { Controlador: { Length: > 0 } c } d && Es($"{c}/{d.Accion}", pagina)))
+                return pestana.Titulo;
+        }
+        return null;
+    }
+
     private static IReadOnlyList<PestanaVisible> Visibles(Pestana[] pestanas, ClaimsPrincipal user, string pagina) =>
         pestanas.Where(p => p.Permitida(user))
             .Select(p => new PestanaVisible(p.Clave, p.Titulo, p.Icono, p.Destino(user),

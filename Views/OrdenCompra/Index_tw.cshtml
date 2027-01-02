@@ -12,6 +12,13 @@
     // proveedor manda su encabezado (_ProveedorContexto), con sus propias pestañas.
     ViewData["SinBarraModulo"] = true;
     var barra = enContexto ? null : NavegacionModulos.Barra(User, "OrdenCompra", "Index");
+    // «‹ Volver a …»: en el listado del menú, solo si se vino de otra pantalla (returnUrl). En la pestaña de la ficha del proveedor, sin
+    // vuelta, a Proveedores, como la miga y las otras pestañas de la ficha.
+    if (enContexto && User.TienePermiso("proveedores", "view"))
+    {
+        ViewData["Volver"] = Url.Vuelta(Context.Request.Query[VueltaAlLugar.Parametro].FirstOrDefault())
+            ?? new VolverAlLugar(Url.Action("Index", "Proveedor")!, "Volver a Proveedores");
+    }
     var ordenActual = filtro.OrderBy?.Trim().ToLowerInvariant();
     var enPanel = new[]
     {
@@ -20,6 +27,8 @@
     }.Count(x => x);
 }
 
+@* Antes del encabezado del proveedor (su título) o, en el listado general, del título del listado. *@
+<partial name="_Volver" />
 @if (enContexto)
 {
     @* Órdenes de UN proveedor: es una pestaña de su ficha; reemplaza la barra del módulo y el título propio. *@

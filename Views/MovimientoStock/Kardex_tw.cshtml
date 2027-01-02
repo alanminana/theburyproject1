@@ -83,20 +83,19 @@
 
     string FormatMoney(decimal v) =>
         v.ToString("C", new System.Globalization.CultureInfo("es-AR"));
+
+    // «‹ Volver a Inventario»: a la lista con su filtro (data-volver-lista, inventario-ui.js). Sin productos.view el catálogo
+    // responde «Acceso denegado»: vuelve al listado propio de Movimientos.
+    var veCatalogo = User.TienePermiso("productos", "view");
+    ViewData["Volver"] = veCatalogo
+        ? new VolverAlLugar(Url.Action("Index", "Catalogo")!, "Volver a Inventario")
+        : new VolverAlLugar(Url.Action("Index", "MovimientoStock")!, "Volver a Movimientos");
 }
 
-<div class="inv-screen inv-page inv-imprimible">
+<div class="inv-screen inv-page inv-imprimible" data-volver-lista="@(veCatalogo ? "" : null)">
+    <partial name="_Volver" />
     <header class="inv-head">
         <div class="inv-head__titulo">
-            @* Sin productos.view el catálogo responde «Acceso denegado»: la miga vuelve al listado propio. *@
-            @if (User.TienePermiso("productos", "view"))
-            {
-                <a asp-controller="Catalogo" asp-action="Index" data-volver-lista class="inv-crumb inv-no-print"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Inventario</a>
-            }
-            else
-            {
-                <a asp-controller="MovimientoStock" asp-action="Index" class="inv-crumb inv-no-print"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Movimientos</a>
-            }
             <h1>Movimientos de stock</h1>
             @if (producto != null)
             {

@@ -14,6 +14,9 @@
         : Model.VentaId.HasValue
             ? Url.Action("Details", "Venta", new { id = Model.VentaId.Value }) ?? $"/Venta/Details/{Model.VentaId.Value}"
             : Url.Action("Details", "Credito", new { id = Model.CreditoId }) ?? $"/Credito/Details/{Model.CreditoId}";
+    // «‹ Volver a …» va adonde va «Cancelar»: la pantalla de origen (con su nombre), la venta o, sin venta, el crédito.
+    ViewData["Volver"] = Url.Vuelta(returnUrl)
+        ?? new VolverAlLugar(volverHref, Model.VentaId.HasValue ? "Volver a la venta" : "Volver al crédito");
     // B-9: la vuelta de «Configurar…» es esta pantalla por GET. Después de un POST rechazado la dirección actual es la del POST, que
     // no vuelve a abrirla.
     var volverAEstaPantalla = Url.Action("ConfigurarVenta", "Credito", new { id = Model.CreditoId, ventaId = Model.VentaId, returnUrl });
@@ -32,13 +35,7 @@
 }
 
 <div class="shell" style="padding-top:1.5rem;padding-bottom:3rem">
-    <a href="@volverHref"
-       class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition"
-       style="text-decoration:none"
-       data-credito-cancel-url="@volverHref">
-        <span class="material-symbols-outlined" style="font-size:18px">arrow_back</span>
-        Volver a la venta
-    </a>
+    <partial name="_Volver" />
 
     <div class="page-head" style="margin-top:.95rem">
         <div class="min-w-0">
@@ -67,10 +64,6 @@
                     Ajustes del crédito personal
                 </a>
             }
-            <a href="@volverHref" class="btn btn-ghost">
-                <span class="material-symbols-outlined">arrow_back</span>
-                Volver
-            </a>
         </div>
     </div>
 

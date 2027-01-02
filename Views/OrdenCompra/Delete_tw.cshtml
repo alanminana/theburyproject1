@@ -11,6 +11,8 @@
     var volverA = vuelta?.Url;
     var salir = volverA ?? Url.Action("Details", "OrdenCompra", new { id = Model.Id });
     var salirTexto = vuelta?.Texto ?? "Volver a la orden";
+    // Arriba, Shared/_Volver lleva al mismo lugar que la salida sin eliminar.
+    ViewData["Volver"] = new VolverAlLugar(salir!, salirTexto);
     // El número de la orden en la ruta abre su ficha con la misma vuelta (si se vino de esa ficha, con la vuelta de la ficha).
     var fichaDeLaOrden = Url.Action("Details", "OrdenCompra", new
     {
@@ -24,6 +26,7 @@
 }
 
 <div id="ordencompra-eliminar" class="erp-legible oc-eliminar">
+    <partial name="_Volver" />
     @if (TempData["Error"] is string errorMsg)
     {
         <div id="toast-error" class="alert-erp alert-erp-error" role="alert">

@@ -4,6 +4,9 @@
     var returnUrl = ViewData["ReturnUrl"] as string;
     var currentUrl = Context.Request.Path + Context.Request.QueryString;
     var backUrl = returnUrl ?? Url.Action("Index", "Seguridad", new { tab = "roles" });
+    // «‹ Volver a Roles»: a la lista de roles de la que se llegó (returnUrl) o a la pestaña Roles de Seguridad.
+    ViewData["Volver"] = Url.Vuelta(returnUrl, "Volver a Roles")
+        ?? new VolverAlLugar(Url.Action("Index", "Seguridad", new { tab = "roles" })!, "Volver a Roles");
     var modulosAgrupados = Model.Permisos
         .GroupBy(p => p.ModuloNombre)
         .OrderBy(g => g.Key)
@@ -18,6 +21,8 @@
 }
 
 <div class="max-w-7xl mx-auto space-y-8">
+    <partial name="_Volver" />
+
     <section class="bg-slate-900/50 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
         <div class="px-6 md:px-8 py-8 border-b border-slate-800">
             <div class="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
@@ -46,11 +51,6 @@
                 </div>
 
                 <div class="seguridad-role-detail-actions">
-                    <a href="@backUrl"
-                       class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 px-5 py-3 text-sm font-semibold text-slate-300 hover:bg-slate-800 transition-colors no-underline">
-                        <span class="material-symbols-outlined text-sm">arrow_back</span>
-                        Volver
-                    </a>
                     <a asp-controller="Seguridad" asp-action="Index" asp-route-tab="permisos-rol" asp-route-roleId="@Model.Id"
                        class="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white hover:bg-primary/90 transition-colors no-underline">
                         <span class="material-symbols-outlined text-sm">admin_panel_settings</span>

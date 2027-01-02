@@ -43,6 +43,7 @@
     };
 
     string Motivo(AccionImportacionItem accion) => accion == AccionImportacionItem.Conflicto ? "Ya existe" : "Con errores";
+    ViewData["Volver"] = new VolverAlLugar(PlanillasUi.RutaDelListado(Url, Model.Entidad), $"Volver a {PlanillasUi.NombreDelListado(Model.Entidad)}");
 }
 
 @section Styles {
@@ -51,15 +52,10 @@
 }
 
 <div id="planillas-lote-alta" class="erp-legible planillas-page">
+    <partial name="_Volver" />
     <header class="erp-encabezado">
         <div class="erp-encabezado__texto">
             <h1 class="erp-encabezado__titulo">Alta de @plural con una planilla</h1>
-        </div>
-        <div class="erp-encabezado__acciones">
-            <a class="btn-erp-ghost" href="@PlanillasUi.RutaDelListado(Url, Model.Entidad)">
-                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-                Volver a @PlanillasUi.NombreDelListado(Model.Entidad)
-            </a>
         </div>
     </header>
 

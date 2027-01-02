@@ -90,8 +90,12 @@ public class OrdenCompraVueltaAlLugarHttpTests : IClassFixture<CustomWebApplicat
     private static List<string> VueltasOcultas(string html) =>
         Regex.Matches(html, "name=\"returnUrl\" value=\"([^\"]*)\"").Select(m => m.Groups[1].Value).ToList();
 
-    // «‹ Volver a …» (parcial compartido _VolverAlLugar).
-    private const string Vuelta = "class=\"btn-erp-ghost\">\\s*<span[^>]*>arrow_back</span>";
+    // «‹ Volver a …» (Shared/_Volver, arriba de la pantalla): el enlace a <paramref name="href"/> con su texto.
+    private static string VolverA(string href, string texto) =>
+        $"<a href=\"{Regex.Escape(href)}\" class=\"btn-erp-secondary erp-volver__enlace\" data-erp-volver>\\s*<span[^>]*>arrow_back</span>\\s*<span>{Regex.Escape(texto)}</span>";
+
+    // Sin vuelta válida, la ficha y el alta vuelven a la pestaña del módulo (VueltaAlLugar.Madre).
+    private static readonly string VolverALasOrdenes = VolverA("/OrdenCompra", "Volver a Órdenes de compra");
 
     private static string Ubicacion(HttpResponseMessage respuesta)
     {
@@ -155,7 +159,7 @@ public class OrdenCompraVueltaAlLugarHttpTests : IClassFixture<CustomWebApplicat
 
         var html = await HtmlAsync(client, ficha);
         // «‹ Volver a las órdenes de compra» lleva al listado del que se salió; la miga sigue yendo al listado general.
-        Assert.Matches($"<a href=\"{Regex.Escape(listado)}\" class=\"btn-erp-ghost\">\\s*<span[^>]*>arrow_back</span> Volver a las órdenes de compra", html);
+        Assert.Matches(VolverA(listado, "Volver a las órdenes de compra"), html);
         Assert.Contains("<a class=\"erp-enlace\" href=\"/OrdenCompra\">Órdenes de compra</a>", html);
         // Sus formularios vuelven a la ficha misma, con su vuelta.
         var vueltas = VueltasOcultas(html);
@@ -177,7 +181,9 @@ public class OrdenCompraVueltaAlLugarHttpTests : IClassFixture<CustomWebApplicat
 
         var html = await HtmlAsync(client, $"/OrdenCompra/Details/{s.OrdenId}?returnUrl={Uri.EscapeDataString($"/OrdenCompra/Details/{s.OrdenId}")}");
 
-        Assert.DoesNotMatch(Vuelta, html);
+        // «‹ Volver a …» no lleva a la orden misma: va a Órdenes de compra.
+        Assert.Matches(VolverALasOrdenes, html);
+        Assert.DoesNotContain($"href=\"/OrdenCompra/Details/{s.OrdenId}\" class=\"btn-erp-secondary erp-volver__enlace\"", html);
     }
 
     [Theory]
@@ -190,14 +196,16 @@ public class OrdenCompraVueltaAlLugarHttpTests : IClassFixture<CustomWebApplicat
         var otra = await SembrarAsync();
         using var client = _factory.CreateAuthenticatedClient();
 
-        // Ninguna pantalla lo ofrece como vuelta ni lo lleva oculto: la ficha y el alta no muestran «‹ Volver a …», y la salida de
-        // eliminar va a la ficha de la orden, como antes.
+        // Ninguna pantalla lo ofrece como vuelta ni lo lleva oculto: «‹ Volver a …» de la ficha y del alta va a Órdenes de compra, y
+        // el de eliminar y su salida van a la ficha de la orden, como antes.
         var ficha = await HtmlAsync(client, $"/OrdenCompra/Details/{s.OrdenId}?returnUrl={Uri.EscapeDataString(externo)}");
         var alta = await HtmlAsync(client, $"/OrdenCompra/Create?returnUrl={Uri.EscapeDataString(externo)}");
         var eliminarPagina = await HtmlAsync(client, $"/OrdenCompra/Delete/{s.OrdenId}?returnUrl={Uri.EscapeDataString(externo)}");
+        Assert.Matches(VolverALasOrdenes, ficha);
+        Assert.Matches(VolverALasOrdenes, alta);
+        Assert.Matches(VolverA($"/OrdenCompra/Details/{s.OrdenId}", "Volver a la orden"), eliminarPagina);
         foreach (var html in new[] { ficha, alta, eliminarPagina })
         {
-            Assert.DoesNotMatch(Vuelta, html);
             Assert.DoesNotContain($"href=\"{externo}\"", html);
             Assert.DoesNotContain($"value=\"{externo}\"", html);
         }
