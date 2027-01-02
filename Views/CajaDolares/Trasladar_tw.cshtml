@@ -3,12 +3,12 @@
 @{
     ViewData["Title"] = "Trasladar dólares";
     var ar = CultureInfo.GetCultureInfo("es-AR");
+    // «‹ Volver a …» (Shared/_Volver): al turno de origen del traslado, como «Cancelar».
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("DetallesApertura", "Caja", new { id = Model.AperturaOrigenId })!, "Volver al turno");
 }
 
 <div class="caja-page-shell space-y-4" data-moneda-fija data-dolares-billete>
-    <a asp-controller="Caja" asp-action="DetallesApertura" asp-route-id="@Model.AperturaOrigenId" class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition no-underline">
-        <span class="material-symbols-outlined" style="font-size:18px" aria-hidden="true">arrow_back</span>Volver al turno
-    </a>
+    <partial name="_Volver" />
 
     <div class="page-head">
         <div class="min-w-0">

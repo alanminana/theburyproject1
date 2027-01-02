@@ -723,7 +723,8 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;utf8,
 
 /* ── Impresión: cierre claro para revisar a mano ── */
 @media print {
-    .cc-noprint { display: none !important; }
+    /* «‹ Volver a …» (Shared/_Volver) no se imprime, como el resto de los controles de pantalla. */
+    .cc-noprint, .caja-page-shell > .erp-volver { display: none !important; }
     .cc-tabs { display: none !important; }
     .cc-panel.is-hidden { display: block !important; } /* expandir todos los tabs */
     .cc-panel { break-inside: avoid; margin-bottom: 1rem; }

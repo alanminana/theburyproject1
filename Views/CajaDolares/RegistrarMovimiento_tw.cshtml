@@ -8,12 +8,12 @@
     // Rechazo del servidor (p. ej. un egreso mayor que el saldo): el aviso va junto a «Registrar» y toma el foco al cargar,
     // así se anuncia y, a 390 px, queda a la vista con la acción principal (antes quedaba arriba y Registrar, 194 px abajo).
     var hayErrorGeneral = ViewData.ModelState.TryGetValue(string.Empty, out var errorGeneral) && errorGeneral.Errors.Count > 0;
+    // «‹ Volver a …» (Shared/_Volver): al turno del movimiento, como «Cancelar».
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("DetallesApertura", "Caja", new { id = Model.AperturaCajaId })!, "Volver al turno");
 }
 
 <div class="caja-page-shell space-y-4" data-dolares-billete>
-    <a asp-controller="Caja" asp-action="DetallesApertura" asp-route-id="@Model.AperturaCajaId" class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition no-underline">
-        <span class="material-symbols-outlined" style="font-size:18px" aria-hidden="true">arrow_back</span>Volver al turno
-    </a>
+    <partial name="_Volver" />
 
     <div class="page-head">
         <div class="min-w-0">

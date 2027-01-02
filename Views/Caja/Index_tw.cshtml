@@ -42,6 +42,9 @@
 
 <div class="caja-index-shell flex min-h-full items-start gap-0">
     <div id="cajaMainContent" class="caja-page-shell flex-1 min-w-0 space-y-5">
+        @* Pantalla principal: «‹ Volver a …» solo si se llegó desde otra (returnUrl). Va en la columna del contenido, no en la fila
+           que comparte con el panel acoplable. *@
+        <partial name="_Volver" />
 
         <!-- Page header -->
         <div class="page-head">

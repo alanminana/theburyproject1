@@ -16,6 +16,8 @@
     var usdEnviado = Model.DolaresContados is > 0m
         || ViewData.ModelState.ContainsKey(nameof(Model.DolaresContados)) && ViewData.ModelState[nameof(Model.DolaresContados)]!.Errors.Count > 0
         || ViewData.ModelState.ContainsKey(nameof(Model.JustificacionDiferenciaDolares)) && ViewData.ModelState[nameof(Model.JustificacionDiferenciaDolares)]!.Errors.Count > 0;
+    // «‹ Volver a …» (Shared/_Volver): al turno que se está cerrando, como «Cancelar».
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("DetallesApertura", new { id = Model.AperturaCajaId })!, "Volver al turno");
 }
 
 @{
@@ -64,9 +66,7 @@
 }
 
 <div class="caja-page-shell cierre-shell space-y-4">
-    <a asp-action="DetallesApertura" asp-route-id="@Model.AperturaCajaId" class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition no-underline">
-        <span class="material-symbols-outlined" style="font-size:18px" aria-hidden="true">arrow_back</span>Volver al turno
-    </a>
+    <partial name="_Volver" />
 
     <div class="cierre-head">
         <div class="min-w-0">

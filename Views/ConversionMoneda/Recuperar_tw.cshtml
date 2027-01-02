@@ -14,15 +14,14 @@
     string Ars(decimal valor) => "$ " + valor.ToString("#,##0.00", cultura);
     string Usd(decimal? valor) => valor is { } v ? "US$ " + v.ToString("#,##0.00######", cultura) : "sin referencia";
     string Fecha(DateTime utc) => Reloj.UtcAComercial(utc).ToString("dd/MM/yyyy HH:mm", cultura);
+    // «‹ Volver a …» (lo dibuja el encabezado común): a la conversión que se recupera.
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Detalle", new { id = original.Id })!, $"Volver a la conversión {original.Id}");
 
-    // El primer bloque, con o sin bloqueos, lleva la vuelta a la conversión y qué hace recuperar.
+    // El primer bloque, con o sin bloqueos, dice qué hace recuperar.
     async Task Cabeza(string id, string titulo)
     {
         <div class="dolar-cabeza">
             <h2 id="@id" class="erp-seccion__titulo">@titulo</h2>
-            <a class="btn-erp-ghost btn-erp-sm no-underline" asp-action="Detalle" asp-route-id="@original.Id">
-                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Volver a la conversión @original.Id
-            </a>
         </div>
         <p class="cfg-intro">
             Para una conversión confirmada por error: devuelve cada importe y su referencia en dólares exactamente a como

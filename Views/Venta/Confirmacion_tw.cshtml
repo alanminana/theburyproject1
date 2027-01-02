@@ -16,9 +16,12 @@
     // El descuento general prorrateado ya está restado en el importe de cada producto: se informa, no se vuelve a restar.
     var descuentoYaRestado = venta.Detalles.Any(d => d.DescuentoGeneralProrrateado > 0);
     var ajusteMedio = venta.AjusteMedioPagoIntegradoEnTotal() ?? 0m;
+    // «‹ Volver a …» (Shared/_Volver): al detalle de la venta que se confirma (la madre por defecto sería Ventas).
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Details", new { id = venta.Id })!, "Volver al detalle");
 }
 
 <div class="erp-legible venta-detalle" data-venta-confirmacion>
+    <partial name="_Volver" />
 
     @if (TempData["Error"] is string errorMsg)
     {
@@ -49,9 +52,6 @@
     }
 
     <header class="erp-seccion venta-detalle__cabecera">
-        <a asp-action="Details" asp-route-id="@venta.Id" class="venta-detalle__volver">
-            <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> <span class="erp-enlace">Volver al detalle</span>
-        </a>
         <h1 class="erp-encabezado__titulo">Confirmar la venta <span class="whitespace-nowrap">@venta.Numero ·</span> @venta.ClienteNombre</h1>
         <p>La preparó @(venta.VendedorNombre ?? "el vendedor") y acá no se modifica. Si algo no coincide, volvé sin confirmar y pedile que la corrija.</p>
     </header>

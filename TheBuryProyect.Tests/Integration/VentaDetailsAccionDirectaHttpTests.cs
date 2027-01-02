@@ -121,10 +121,13 @@ public class VentaDetailsAccionDirectaHttpTests : IClassFixture<CustomWebApplica
         using var client = _factory.CreateAuthenticatedClient();
 
         var html = await HtmlAsync(client, $"/Venta/Details/{ventaId}?volverA=envios");
-        Assert.Matches("<a href=\"/Venta\\?Vista=PorEntregar\" class=\"venta-detalle__volver\"", html);
+        // «‹ Volver a …» común (Shared/_Volver, STANDARD §4), con el destino y el texto de siempre.
+        Assert.Matches("<a href=\"/Venta\\?Vista=PorEntregar\" class=\"btn-erp-secondary erp-volver__enlace\" data-erp-volver>\\s*<span[^>]*>arrow_back</span>\\s*<span>Volver a Por entregar</span>", html);
         Assert.Equal("envios", Campo(html, "volverA"));
 
-        Assert.DoesNotContain("Vista=PorEntregar\" class=\"venta-detalle__volver\"", await HtmlAsync(client, $"/Venta/Details/{ventaId}"));
+        var sinVista = await HtmlAsync(client, $"/Venta/Details/{ventaId}");
+        Assert.DoesNotContain("Vista=PorEntregar\" class=\"btn-erp-secondary erp-volver__enlace\"", sinVista);
+        Assert.Matches("<a href=\"/Venta\" class=\"btn-erp-secondary erp-volver__enlace\" data-erp-volver>\\s*<span[^>]*>arrow_back</span>\\s*<span>Volver a Ventas</span>", sinVista);
     }
 
     // ---------------------------------------------------------------- helpers

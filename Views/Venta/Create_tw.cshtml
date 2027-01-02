@@ -9,6 +9,9 @@
     var porPasos = !ViewData.ModelState.IsValid || !conCotizador;
 }
 
+@* «‹ Volver a …» (Shared/_Volver), uno para los dos modos: por eso va antes de elegir cuál se dibuja. *@
+<partial name="_Volver" />
+
 @if (porPasos)
 {
     <div id="venta-create-page">
