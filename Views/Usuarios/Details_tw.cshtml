@@ -3,6 +3,9 @@
 @{
     ViewData["Title"] = $"Usuario: {Model.UserName}";
     var returnUrl = ViewData["ReturnUrl"] as string;
+    // «‹ Volver a …»: a la pantalla de origen (la lista de usuarios, el rol) o a la pestaña Usuarios de Seguridad.
+    ViewData["Volver"] = Url.Vuelta(returnUrl)
+        ?? new VolverAlLugar(Url.Action("Index", "Seguridad", new { tab = "usuarios" })!, "Volver a Usuarios");
     var isLocked = Model.LockoutEnabled && Model.LockoutEnd.HasValue && Model.LockoutEnd > DateTimeOffset.UtcNow;
     // El bloqueo sin fecha se guarda como DateTimeOffset.MaxValue: mostrar "31/12/9999" no informa nada.
     var bloqueoIndefinido = isLocked && Model.LockoutEnd!.Value.Year >= 9999;
@@ -71,6 +74,8 @@
 }
 
 <div class="max-w-6xl mx-auto space-y-6">
+    <partial name="_Volver" />
+
     @foreach (var aviso in avisos)
     {
         if (TempData[aviso.Clave] is { } mensaje)
@@ -87,18 +92,6 @@
 
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex items-start gap-3 min-w-0">
-            @if (!string.IsNullOrWhiteSpace(returnUrl))
-            {
-                <a href="@returnUrl" class="btn-erp-icon shrink-0" aria-label="Volver">
-                    <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-                </a>
-            }
-            else
-            {
-                <a asp-controller="Seguridad" asp-action="Index" asp-route-tab="usuarios" class="btn-erp-icon shrink-0" aria-label="Volver">
-                    <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-                </a>
-            }
             <div class="hidden sm:flex size-12 shrink-0 items-center justify-center rounded-full bg-slate-800 text-sm font-bold text-slate-200" aria-hidden="true">@iniciales</div>
             <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-x-2 gap-y-1">

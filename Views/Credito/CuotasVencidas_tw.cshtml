@@ -20,9 +20,7 @@
         .Where(nombre => !string.IsNullOrWhiteSpace(nombre))
         .Distinct(StringComparer.OrdinalIgnoreCase)
         .Count();
-    var volverHref = !string.IsNullOrWhiteSpace(returnUrl)
-        ? returnUrl
-        : Url.Action("Index", "Credito") ?? "/Credito";
+    // «‹ Volver a …» (Shared/_Volver): a la pantalla de origen (returnUrl) o a Créditos, la pestaña de la que depende.
     var puedePagarCuota = User.TienePermiso("cobranzas", "payinstallment");
 }
 
@@ -60,10 +58,7 @@
 
 <div class="cred-t3">
 <div class="shell cred-shell">
-    <a href="@volverHref" class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition" style="text-decoration:none">
-        <span class="material-symbols-outlined" style="font-size:18px" aria-hidden="true">arrow_back</span>
-        Volver a créditos
-    </a>
+    <partial name="_Volver" />
 
     <div class="page-head" style="margin-top:.95rem">
         <div class="min-w-0">

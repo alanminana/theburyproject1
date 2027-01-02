@@ -13,6 +13,8 @@
     var puedeExportar = User.TienePermiso("reportes", "export");
     var f = Model.Filtro;
     var volverA = Context.Request.Path + Context.Request.QueryString;
+    // «‹ Volver a Reportes»: el reporte se abre desde Reportes (no es una pestaña de módulo, no tiene madre propia).
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Index", "Reporte")!, "Volver a Reportes");
     string TipoTexto(TipoComprobanteDiferenciaCambio t) => t switch
     {
         TipoComprobanteDiferenciaCambio.NotaDebito => "Nota de débito",
@@ -32,8 +34,9 @@
 }
 
 <div class="mx-auto w-full max-w-7xl space-y-4" data-diferencias-cambio>
+    <partial name="_Volver" />
+
     <header class="space-y-1">
-        <a asp-controller="Reporte" asp-action="Index" class="text-xs text-slate-400 hover:text-white">← Reportes</a>
         <h1 class="text-xl font-bold text-white">Diferencias de cambio</h1>
         <p class="text-sm text-slate-400">
             Cobros de créditos en dólares (laboratorio). Por cada cobro: lo que la parte de cuota valía a la cotización de origen (capital, interés y gastos,

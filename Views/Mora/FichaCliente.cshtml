@@ -22,6 +22,10 @@
     var puedeCobrar = User.TienePermiso("cobranzas", "payinstallment");
     var urlActual = Context.Request.Path + Context.Request.QueryString;
     var volverUrl = ViewData["ReturnUrl"] as string;
+    // «‹ Volver a …»: a la pantalla de origen (Clientes en mora, las alertas, la ficha del cliente) con su nombre; si no, a Clientes
+    // en mora, el listado del que sale la ficha (la madre por defecto sería el panel de Cobranza y mora).
+    ViewData["Volver"] = Url.Vuelta(volverUrl)
+        ?? new VolverAlLugar(Url.Action("ClientesMora", "Mora")!, "Volver a Clientes en mora");
 
     // MoraService arma NombreCliente con ToDisplayName() ("Apellido, Nombre - {tipo}: {doc}") y además
     // envía DocumentoCliente: se quita el sufijo para no mostrar el documento dos veces.
@@ -41,6 +45,8 @@
 }
 
 <div class="space-y-6" data-mora-ficha-page data-cliente-id="@Model.ClienteId">
+    <partial name="_Volver" />
+
     <section class="card-erp-panel-padded">
         <header class="flex flex-col gap-6">
             <div class="space-y-4">
@@ -73,30 +79,16 @@
                 </div>
             </div>
 
-            <div class="mc-actions">
-                @if (!string.IsNullOrEmpty(volverUrl))
-                {
-                    <a href="@volverUrl" class="btn-erp-secondary sm:py-2.5 no-underline" data-mora-volver>
-                        <span class="material-symbols-outlined text-[20px]">arrow_back</span>
-                        Volver
-                    </a>
-                }
-                else
-                {
-                    <a asp-controller="Mora" asp-action="ClientesMora" class="btn-erp-secondary sm:py-2.5 no-underline" data-mora-volver>
-                        <span class="material-symbols-outlined text-[20px]">arrow_back</span>
-                        Volver a clientes en mora
-                    </a>
-                }
-                @if (puedeVerCliente)
-                {
+            @if (puedeVerCliente)
+            {
+                <div class="mc-actions">
                     <a asp-controller="Cliente" asp-action="Details" asp-route-id="@Model.ClienteId" asp-route-returnUrl="@urlActual"
                        class="btn-erp-ghost sm:py-2.5 no-underline">
                         <span class="material-symbols-outlined text-[20px]">person</span>
                         Ver ficha del cliente
                     </a>
-                }
-            </div>
+                </div>
+            }
         </header>
     </section>
 

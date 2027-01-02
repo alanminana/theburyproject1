@@ -37,6 +37,8 @@
 }
 
 <div class="tk-page space-y-6">
+    @* «‹ Volver a …»: a la pantalla de origen (returnUrl) o a Tickets, el listado del que depende. *@
+    <partial name="_Volver" />
 
     @* Sin hero (ERP-UI-STANDARD §4): la barra global ya dice "Ticket #N"; acá va el título real del
        reporte. Las acciones van debajo, en su propia fila, para que un título largo no quede aplastado. *@
@@ -99,10 +101,6 @@
                     @AccionLabel(Model.Estado, nuevoEstado)
                 </button>
             }
-            <a asp-action="Index" class="btn-erp-ghost no-underline">
-                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
-                Volver al listado
-            </a>
             @if (canDeleteTicket)
             {
                 <button type="button"

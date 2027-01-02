@@ -20,6 +20,8 @@
         ["Buscar"] = string.IsNullOrWhiteSpace(f.Buscar) ? null : f.Buscar.Trim(),
     }.Where(p => p.Value != null).ToDictionary(p => p.Key, p => p.Value);
     var volver = QueryHelpers.AddQueryString(Url.Action("Index", "CalidadDatos")!, ruta);
+    // «‹ Volver a Calidad de datos» (encabezado común): al listado con lo que estaba filtrado.
+    ViewData["Volver"] = new VolverAlLugar(volver, "Volver a Calidad de datos");
     string Descargar(FormatoPlanilla formato) => QueryHelpers.AddQueryString(Url.Action("Exportar", "CalidadDatos")!,
         new Dictionary<string, string?>(ruta) { ["tipo"] = "correccion", ["formato"] = formato.ToString() });
 
@@ -57,13 +59,7 @@
     <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
 
     <section class="card-erp-panel p-6" aria-labelledby="corregir-titulo">
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
-            <h2 id="corregir-titulo" class="text-lg font-bold">Corregir @plural con una planilla</h2>
-            <a class="btn-erp-ghost" href="@volver">
-                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-                Volver a Calidad de datos
-            </a>
-        </div>
+        <h2 id="corregir-titulo" class="text-lg font-bold mb-3">Corregir @plural con una planilla</h2>
         <p class="mb-6">
             Para completar muchos datos de una vez. La planilla trae
             <strong>@CalidadDatosUi.Cantidad(f.Entidad, Model.Registros)</strong>

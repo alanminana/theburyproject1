@@ -164,7 +164,7 @@
 @media print {
   body:has(.cred-t3) :is(#sidebar, #erp-columna > header, .skip-link) { display: none; }
   body:has(.cred-t3) :is(#erp-app-shell, #erp-columna, #main-content) { display: block; height: auto; min-height: 0; overflow: visible; }
-  .cred-t3 :is(.cred-actions, .head-actions, .cred-sensible, .cred-mora .btn) { display: none; }
+  .cred-t3 :is(.erp-volver, .cred-actions, .head-actions, .cred-sensible, .cred-mora .btn) { display: none; }
   /* Más específico que la vista en tarjetas del contenedor, que también aplica al imprimir en A4. */
   .cred-t3 .cred-plan table.tbl tbody td:is(.c-pun, .c-acc, .v-acc) { display: none; }
   .cred-t3 .cred-plan, .cred-t3 .cred-info > *, .cred-t3 tr { break-inside: avoid; }

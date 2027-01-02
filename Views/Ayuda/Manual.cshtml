@@ -8,6 +8,11 @@
     var cantidad = Model.Grupos.Sum(g => g.Guias.Count);
     var fecha = Reloj.HoyComercial.ToString("d 'de' MMMM 'de' yyyy", CultureInfo.GetCultureInfo("es-AR"));
     var alcance = Model.Rol is null ? "lo que puede hacer tu usuario" : $"lo que puede hacer el rol {Model.Rol}";
+    // «‹ Volver a …»: el manual de un módulo vuelve a la ayuda de ese módulo; el de todos, al centro de ayuda (la madre).
+    if (Model.Modulo is not null)
+    {
+        ViewData["Volver"] = new VolverAlLugar(Url.Action("Modulo", new { modulo = Model.Modulo.Clave })!, $"Volver a la ayuda de {Model.Modulo.Titulo}");
+    }
 }
 
 @section Styles {
@@ -15,6 +20,8 @@
 }
 
 <div class="ayuda-centro ayuda-manual">
+    <partial name="_Volver" />
+
     <nav class="ayuda-migas" aria-label="Ubicación">
         <a asp-action="Index">Centro de ayuda</a>
         <span aria-hidden="true">›</span>

@@ -152,7 +152,8 @@ for (const v of VIEWPORTS) {
         });
         await escenario('L8', 'ficha-cliente', 'volver-al-listado', async () => {
             if (!urlFichaDesdeListado) { noEjecutable('L8', 'ficha-cliente', 'volver-al-listado', 'No se llegó a la ficha desde el listado (L7).'); return; }
-            await page.locator('[data-mora-volver]').first().click();
+            // «‹ Volver a …» común (Shared/_Volver, data-erp-volver): arriba a la izquierda, antes de la ficha.
+            await page.locator('[data-erp-volver]').first().click();
             await expect(page).toHaveURL(/\/Mora\/ClientesMora/);
             await expect(page.locator('[data-mora-clientes-page]')).toBeVisible();
         });

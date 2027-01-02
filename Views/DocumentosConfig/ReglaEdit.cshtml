@@ -8,8 +8,8 @@
     ViewData["Title"] = "Configuración";
     ViewData["Seccion"] = esNueva ? "Nueva regla" : "Editar regla";
     ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Documentos;
-    ViewData["CfgAcciones"] = "~/Views/DocumentosConfig/_Encabezado.cshtml";
-    ViewData["DocVolver"] = ("Reglas", "Volver a reglas");
+    // «‹ Volver a Reglas» (encabezado común, Shared/_Volver): el editor vuelve a la lista de la que depende.
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Reglas", "DocumentosConfig")!, "Volver a Reglas");
     var eventos = (IReadOnlyList<EventoDocumentalInfo>)ViewBag.Eventos;
     var plantillas = (List<PlantillaDocumento>)ViewBag.Plantillas;
     var paquetes = (List<PaqueteDocumental>)ViewBag.Paquetes;

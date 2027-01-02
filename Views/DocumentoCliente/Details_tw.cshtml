@@ -8,9 +8,9 @@
     var puedeRechazarDocs = User.TienePermiso("clientes", "rejectdocs");
     var puedeEliminarDocs = User.TienePermiso("clientes", "deletedocs");
     var puedeSubirDocs = User.TienePermiso("clientes", "uploaddocs");
-    var volverHref = !string.IsNullOrWhiteSpace(returnUrl)
-        ? returnUrl
-        : Url.Action("Index", new { clienteId = Model.ClienteId }) ?? "/DocumentoCliente";
+    // «‹ Volver a …»: a la pantalla de origen (la ficha del cliente, el listado) con su nombre; si no, a los documentos del cliente.
+    ViewData["Volver"] = Url.Vuelta(returnUrl)
+        ?? new VolverAlLugar(Url.Action("Index", new { clienteId = Model.ClienteId }) ?? "/DocumentoCliente", "Volver a Documentación");
     var vencimientoTexto = Model.FechaVencimiento?.ToString("dd/MM/yyyy") ?? "Sin vencimiento";
     var tieneNotas = !string.IsNullOrWhiteSpace(Model.Observaciones) || !string.IsNullOrWhiteSpace(Model.MotivoRechazo);
     // Solo para ofrecer el botón: el servidor vuelve a decidir con la extensión y la firma del archivo.
@@ -45,6 +45,8 @@
 }
 
 <div class="space-y-8">
+    <partial name="_Volver" />
+
     @if (TempData["Success"] != null)
     {
         <div class="toast-msg flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3 text-sm font-semibold text-emerald-400" role="status">
@@ -98,11 +100,6 @@
             </div>
 
             <div class="documento-details-hero-actions flex w-full flex-col gap-3 sm:flex-row xl:w-auto">
-                <a href="@volverHref"
-                   class="documento-details-hero-action btn-erp-secondary no-underline">
-                    <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
-                    Volver
-                </a>
                 @if (tieneVistaPrevia)
                 {
                 <button type="button" class="documento-details-hero-action btn-erp-secondary"

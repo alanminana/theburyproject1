@@ -2,6 +2,9 @@
 @{
     ViewData["Title"] = "Editar cliente";
     var returnUrl = ViewData["ReturnUrl"] as string;
+    // «‹ Volver a la ficha»: a la ficha de la que se llegó (returnUrl) o a la de este cliente.
+    ViewData["Volver"] = Url.Vuelta(returnUrl, "Volver a la ficha")
+        ?? new VolverAlLugar(Url.Action("Details", new { id = Model.Id })!, "Volver a la ficha");
     var nombreResumen = string.IsNullOrWhiteSpace(Model.NombreCompleto)
         ? $"{Model.Apellido}, {Model.Nombre}".Trim(' ', ',')
         : Model.NombreCompleto;
@@ -20,18 +23,8 @@
 }
 
 <div class="shell" style="padding-top:1.5rem;padding-bottom:3rem">
-    @if (!string.IsNullOrWhiteSpace(returnUrl))
-    {
-        <a href="@returnUrl" data-cliente-cancel class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition" style="text-decoration:none">
-            <span class="material-symbols-outlined" style="font-size:18px">arrow_back</span>Volver a la ficha
-        </a>
-    }
-    else
-    {
-        <a asp-action="Details" asp-route-id="@Model.Id" data-cliente-cancel class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition" style="text-decoration:none">
-            <span class="material-symbols-outlined" style="font-size:18px">arrow_back</span>Volver a la ficha
-        </a>
-    }
+    @* Escape sale por el «Cancelar» del formulario (data-cliente-cancel, cliente-form.js), que lleva al mismo lugar. *@
+    <partial name="_Volver" />
 
     <div class="page-head" style="margin-top:.85rem">
         <div class="min-w-0">

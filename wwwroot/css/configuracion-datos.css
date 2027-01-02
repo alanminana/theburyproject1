@@ -99,16 +99,6 @@
     gap: .75rem 1.5rem;
 }
 
-/* En un editor, volver va arriba del título. */
-.erp-encabezado__acciones:has(.doc-volver) {
-    order: -1;
-    flex-basis: 100%;
-}
-
-.doc-volver {
-    padding-block: .5rem;
-}
-
 .doc-lista__filtro {
     display: flex;
     flex-wrap: wrap;

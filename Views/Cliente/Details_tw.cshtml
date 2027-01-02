@@ -244,47 +244,36 @@
     <partial name="_ClienteModuleStyles" />
 }
 
-@* Los cuatro avisos que dejan las acciones que vuelven a la ficha (P-25): antes se perdían «Warning» e «Info». *@
-@if (TempData["Success"] != null || TempData["Error"] != null || TempData["Warning"] != null || TempData["Info"] != null)
-{
-    <div id="clienteIndexFeedback" class="shell cliente-details space-y-2" style="margin-top:1rem" role="alert" aria-live="polite">
-        @if (TempData["Success"] != null)
-        {
-            <div class="alert alert-ok"><span class="material-symbols-outlined">check_circle</span><span class="flex-1 self-center">@TempData["Success"]</span></div>
-        }
-        @if (TempData["Error"] != null)
-        {
-            <div class="alert alert-bad"><span class="material-symbols-outlined">error</span><span class="flex-1 self-center">@TempData["Error"]</span></div>
-        }
-        @if (TempData["Warning"] != null)
-        {
-            <div class="alert-erp alert-erp-warning"><span class="material-symbols-outlined" aria-hidden="true">warning</span><span class="flex-1 self-center">@TempData["Warning"]</span></div>
-        }
-        @if (TempData["Info"] != null)
-        {
-            <div class="alert-erp alert-erp-info"><span class="material-symbols-outlined" aria-hidden="true">info</span><span class="flex-1 self-center">@TempData["Info"]</span></div>
-        }
-    </div>
-}
-else
-{
-    <div id="clienteIndexFeedback" class="hidden shell cliente-details" style="margin-top:1rem" role="alert" aria-live="polite"></div>
-}
-
 <div class="shell cliente-details" style="padding-top:1.5rem;padding-bottom:3rem">
-    @* Una sola vía de regreso: "Volver a clientes" (target más grande que las migas);
-       la ubicación la dan la barra global ("Detalle de Cliente") y el ítem activo del menú. *@
-    @if (!string.IsNullOrWhiteSpace(returnUrl))
+    @* Una sola vía de regreso, primero en la pantalla (STANDARD §4): «‹ Volver a …» a la pantalla de origen (returnUrl, con su
+       búsqueda y su página) o a Clientes. La ubicación la dan la barra global ("Detalle de Cliente") y el ítem activo del menú. *@
+    <partial name="_Volver" />
+
+    @* Los cuatro avisos que dejan las acciones que vuelven a la ficha (P-25): antes se perdían «Warning» e «Info». *@
+    @if (TempData["Success"] != null || TempData["Error"] != null || TempData["Warning"] != null || TempData["Info"] != null)
     {
-        <a href="@returnUrl" class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition" style="text-decoration:none;margin-top:.35rem">
-            <span class="material-symbols-outlined" style="font-size:18px">arrow_back</span>Volver a clientes
-        </a>
+        <div id="clienteIndexFeedback" class="shell cliente-details space-y-2" style="margin-top:1rem" role="alert" aria-live="polite">
+            @if (TempData["Success"] != null)
+            {
+                <div class="alert alert-ok"><span class="material-symbols-outlined">check_circle</span><span class="flex-1 self-center">@TempData["Success"]</span></div>
+            }
+            @if (TempData["Error"] != null)
+            {
+                <div class="alert alert-bad"><span class="material-symbols-outlined">error</span><span class="flex-1 self-center">@TempData["Error"]</span></div>
+            }
+            @if (TempData["Warning"] != null)
+            {
+                <div class="alert-erp alert-erp-warning"><span class="material-symbols-outlined" aria-hidden="true">warning</span><span class="flex-1 self-center">@TempData["Warning"]</span></div>
+            }
+            @if (TempData["Info"] != null)
+            {
+                <div class="alert-erp alert-erp-info"><span class="material-symbols-outlined" aria-hidden="true">info</span><span class="flex-1 self-center">@TempData["Info"]</span></div>
+            }
+        </div>
     }
     else
     {
-        <a asp-action="Index" class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition" style="text-decoration:none;margin-top:.35rem">
-            <span class="material-symbols-outlined" style="font-size:18px">arrow_back</span>Volver a clientes
-        </a>
+        <div id="clienteIndexFeedback" class="hidden shell cliente-details" style="margin-top:1rem" role="alert" aria-live="polite"></div>
     }
 
     <div class="page-head" style="margin-top:.95rem">
