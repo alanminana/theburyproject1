@@ -18,6 +18,12 @@ namespace TheBuryProject.Services.Interfaces
     /// </summary>
     public sealed record ProveedorSugerido(int Id, string Nombre, string Cuit, string? Contacto, bool Activo, bool TieneProducto);
 
+    /// <summary>
+    /// Las órdenes de compra abiertas de un proveedor (S-01, S-15): las que no están recibidas ni canceladas. «Esperando mercadería»
+    /// son las ya mandadas (Enviada, Confirmada y En tránsito, también las recibidas en parte); un borrador está abierto pero no espera nada.
+    /// </summary>
+    public sealed record OrdenesAbiertasProveedor(int Abiertas, int EsperandoMercaderia);
+
     /// <summary>Resultado de desactivar o reactivar: el nombre para el aviso y si cambió algo (false: ya estaba así).</summary>
     public sealed record ProveedorCambioActividad(string RazonSocial, bool Cambio);
 
@@ -103,15 +109,24 @@ namespace TheBuryProject.Services.Interfaces
         Task<ProveedorCambioActividad?> CambiarActividadAsync(int id, bool activo, byte[] rowVersion);
 
         Task<bool> ExistsCuitAsync(string cuit, int? excludeId = null);
+
+        /// <summary>
+        /// La búsqueda del listado sin paginar (la usa Exportar). <paramref name="searchTerm"/> busca por razón social, nombre de
+        /// fantasía, CUIT, email, contacto y teléfono; el CUIT y el teléfono, también escritos con guiones, puntos, espacios o
+        /// paréntesis. <paramref name="idsPermitidos"/>: si viene, solo esos proveedores (los filtros rápidos del listado).
+        /// </summary>
         Task<IEnumerable<Proveedor>> SearchAsync(
             string? searchTerm = null,
             bool soloActivos = false,
             string? orderBy = null,
-            string? orderDirection = "asc");
+            string? orderDirection = "asc",
+            IReadOnlyCollection<int>? idsPermitidos = null);
 
         /// <summary>
         /// Misma búsqueda que <see cref="SearchAsync"/>, pero devuelve una sola página y los totales del filtro completo.
-        /// <paramref name="activo"/>: true solo activos, false solo inactivos, null todos.
+        /// <paramref name="activo"/>: true solo activos, false solo inactivos, null todos. <paramref name="idsPermitidos"/>: si
+        /// viene, solo esos proveedores, y los totales cuentan solo a ellos (S-15: «Con deuda vencida» y «Con órdenes esperando»
+        /// filtran sobre todas las páginas).
         /// </summary>
         Task<ProveedorPaginaResultado> SearchPagedAsync(
             string? searchTerm,
@@ -119,7 +134,8 @@ namespace TheBuryProject.Services.Interfaces
             string? orderBy,
             string? orderDirection,
             int pageNumber,
-            int pageSize);
+            int pageSize,
+            IReadOnlyCollection<int>? idsPermitidos = null);
 
         /// <summary>
         /// S-04: los proveedores del buscador que reemplaza al desplegable. Busca por razón social, nombre de fantasía, contacto y CUIT
@@ -134,6 +150,12 @@ namespace TheBuryProject.Services.Interfaces
         /// Obtiene los productos asociados a un proveedor (relaciones activas, no eliminadas).
         /// </summary>
         Task<List<ProveedorProducto>> GetProductosProveedorAsync(int proveedorId);
+
+        /// <summary>
+        /// Las órdenes abiertas de varios proveedores en una lectura (S-01, S-15). Solo trae a los que tienen alguna;
+        /// <paramref name="proveedorIds"/> nulo = todos.
+        /// </summary>
+        Task<IReadOnlyDictionary<int, OrdenesAbiertasProveedor>> ObtenerOrdenesAbiertasAsync(IReadOnlyCollection<int>? proveedorIds = null);
 
         /// <summary>
         /// Obtiene los productos activos y no eliminados de un proveedor, proyectados como DTOs.

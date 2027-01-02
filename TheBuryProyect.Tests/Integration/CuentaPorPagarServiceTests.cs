@@ -796,6 +796,44 @@ public class CuentaPorPagarServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DeudaPorProveedor_EsLaMismaQueLaDeCadaUno_YSoloTraeALosQueTienenAlgo()
+    {
+        var p1 = await SeedProveedorAsync("P1");
+        var p2 = await SeedProveedorAsync("P2");
+        var sinNada = await SeedProveedorAsync("P3");
+        var hoy = Hoy.ToDateTime(TimeOnly.MinValue);
+        var f1 = await NuevoComprobanteAsync(p1.Id, "F-1", 1000m, vencimiento: hoy.AddDays(-3));
+        await NuevoComprobanteAsync(p1.Id, "F-2", 200m, vencimiento: hoy.AddDays(2));
+        var nc = await NuevoComprobanteAsync(p1.Id, "NC-1", 150m, TipoComprobanteProveedor.NotaCredito);
+        Assert.True((await _service.ImputarNotaCreditoAsync(nc, new[] { new ImputacionRequest { ComprobanteId = f1, Monto = 100m } }, null, "t")).Ok);
+        var anulada = await NuevoComprobanteAsync(p1.Id, "F-3", 300m);
+        Assert.True((await _service.AnularComprobanteAsync(anulada, "mal cargada", "t")).Ok);
+        await NuevoComprobanteAsync(p2.Id, "F-1", 80m);
+        await NuevoComprobanteAsync(p2.Id, "NC-1", 250m, TipoComprobanteProveedor.NotaCredito);
+
+        var todas = await _service.ObtenerDeudaPorProveedorAsync();
+        var pedidas = await _service.ObtenerDeudaPorProveedorAsync(new[] { p2.Id, sinNada.Id });
+
+        Assert.DoesNotContain(sinNada.Id, todas.Keys);
+        foreach (var prov in new[] { p1, p2 })
+        {
+            var una = await _service.ObtenerDeudaAsync(prov.Id);
+            var deLaLista = todas[prov.Id];
+            Assert.Equal(una.FacturasSinPagar, deLaLista.FacturasSinPagar);
+            Assert.Equal(una.FacturasSinPagarCantidad, deLaLista.FacturasSinPagarCantidad);
+            Assert.Equal(una.NotasCreditoSinUsar, deLaLista.NotasCreditoSinUsar);
+            Assert.Equal(una.AnticiposSinUsar, deLaLista.AnticiposSinUsar);
+            Assert.Equal(una.Vencido, deLaLista.Vencido);
+            Assert.Equal(una.VenceEn7Dias, deLaLista.VenceEn7Dias);
+            Assert.Equal(una.LeDebes, deLaLista.LeDebes);
+        }
+        Assert.Equal(900m, todas[p1.Id].Vencido);
+        Assert.Equal(-170m, todas[p2.Id].LeDebes);
+        Assert.Equal(new[] { p2.Id }, pedidas.Keys);
+        Assert.Empty(await _service.ObtenerDeudaPorProveedorAsync(Array.Empty<int>()));
+    }
+
+    [Fact]
     public async Task Deuda_ConMasAFavorQueFacturas_DaNegativo()
     {
         var prov = await SeedProveedorAsync();

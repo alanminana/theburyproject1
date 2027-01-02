@@ -7,6 +7,7 @@ using TheBuryProject.Filters;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Constants;
 using TheBuryProject.Models.Entities;
+using TheBuryProject.Services;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.ViewModels;
 
@@ -45,23 +46,43 @@ namespace TheBuryProject.Controllers
             string? orderBy = null,
             string? orderDirection = "asc",
             int pageNumber = 1,
-            bool parcial = false)
+            bool parcial = false,
+            bool conDeudaVencida = false,
+            bool conOrdenesEsperando = false)
         {
             // parcial=true: la búsqueda en vivo (erp-listado.js) pide solo la región de resultados.
             IActionResult Responder(ProveedorFilterViewModel vm) =>
                 parcial ? PartialView("_ProveedoresResultados", vm) : View("Index_tw", vm);
 
+            // S-15: «Le debés» y «Con deuda vencida» solo con cuentasporpagar.view; «Órdenes abiertas» y «Con órdenes esperando» solo con
+            // ordenescompra.view. Sin el permiso el servidor no consulta el dato y el filtro que traiga la dirección se ignora.
+            var veDeuda = User.TienePermiso("cuentasporpagar", "view");
+            var veOrdenes = User.TienePermiso("ordenescompra", "view");
+            conDeudaVencida &= veDeuda;
+            conOrdenesEsperando &= veOrdenes;
+
             try
             {
                 const int pageSize = 25;
                 // Por defecto solo activos: un proveedor inactivo no recibe órdenes de compra ni reclamos nuevos.
+                var activo = EstadoActividadListado.FiltroActivo(estado);
+
+                // Una lectura de cada dato, de todos los proveedores que tienen algo: da la cantidad de cada filtro rápido, el filtro
+                // (sobre todas las páginas) y las celdas de la página. El que no está no debe nada o no tiene órdenes abiertas.
+                var deudas = veDeuda ? await _cuentaPorPagarService.ObtenerDeudaPorProveedorAsync(null) : null;
+                var ordenes = veOrdenes ? await _proveedorService.ObtenerOrdenesAbiertasAsync(null) : null;
+                var conVencido = deudas is null ? null : TheBuryProject.Services.Models.ProveedorFiltrosRapidos.ConDeudaVencida(deudas);
+                var esperando = ordenes is null ? null : TheBuryProject.Services.Models.ProveedorFiltrosRapidos.ConOrdenesEsperando(ordenes);
+                var permitidos = TheBuryProject.Services.Models.ProveedorFiltrosRapidos.Elegidos(conDeudaVencida ? conVencido : null, conOrdenesEsperando ? esperando : null);
+
                 var pagina = await _proveedorService.SearchPagedAsync(
                     searchTerm,
-                    EstadoActividadListado.FiltroActivo(estado),
+                    activo,
                     orderBy,
                     orderDirection,
                     pageNumber,
-                    pageSize
+                    pageSize,
+                    permitidos
                 );
 
                 var viewModels = _mapper.Map<List<ProveedorViewModel>>(pagina.Items);
@@ -75,10 +96,11 @@ namespace TheBuryProject.Controllers
                         p.SePuedeEliminar = !noSePueden.ContainsKey(p.Id);
                 }
 
-                // Cantidades de los filtros rápidos (Activos, Inactivos, Todos) con la misma búsqueda. Con «Todos» ya las trae la página.
+                // Cantidades de «Mostrar» (Activos, Inactivos, Todos) con la misma búsqueda y el mismo filtro rápido. Con «Todos» ya las
+                // trae la página.
                 var conteo = EstadoActividadListado.Normalizar(estado) == EstadoActividadListado.Todos
                     ? pagina
-                    : await _proveedorService.SearchPagedAsync(searchTerm, activo: null, null, null, 1, 1);
+                    : await _proveedorService.SearchPagedAsync(searchTerm, activo: null, null, null, 1, 1, permitidos);
 
                 // Si no quedó ningún activo, el listado vacío dice cuántos inactivos coinciden.
                 var inactivosOcultos = pagina.Total == 0 && EstadoActividadListado.EsPorDefecto(estado)
@@ -89,6 +111,15 @@ namespace TheBuryProject.Controllers
                 {
                     SearchTerm = searchTerm,
                     Estado = estado,
+                    VeDeuda = veDeuda,
+                    VeOrdenes = veOrdenes,
+                    ConDeudaVencida = conDeudaVencida,
+                    ConOrdenesEsperando = conOrdenesEsperando,
+                    // La cantidad de cada filtro rápido, con la búsqueda y el estado elegidos, no depende del filtro rápido elegido.
+                    ConteoDeudaVencida = await ContarFiltroRapidoAsync(conVencido, permitidos, pagina, searchTerm, activo),
+                    ConteoOrdenesEsperando = await ContarFiltroRapidoAsync(esperando, permitidos, pagina, searchTerm, activo),
+                    Deudas = deudas ?? new Dictionary<int, TheBuryProject.Services.Models.DeudaConProveedor>(),
+                    OrdenesAbiertas = ordenes ?? new Dictionary<int, OrdenesAbiertasProveedor>(),
                     InactivosOcultos = inactivosOcultos,
                     OrderBy = orderBy,
                     OrderDirection = orderDirection,
@@ -123,6 +154,10 @@ namespace TheBuryProject.Controllers
                     ErrorCarga = true,
                     SearchTerm = searchTerm,
                     Estado = estado,
+                    VeDeuda = veDeuda,
+                    VeOrdenes = veOrdenes,
+                    ConDeudaVencida = conDeudaVencida,
+                    ConOrdenesEsperando = conOrdenesEsperando,
                     OrderBy = orderBy,
                     OrderDirection = orderDirection,
                     PageNumber = Math.Max(1, pageNumber)
@@ -130,8 +165,25 @@ namespace TheBuryProject.Controllers
             }
         }
 
+        /// <summary>
+        /// Cuántos proveedores de la búsqueda y del estado elegido tiene un filtro rápido; 0 sin el permiso (<paramref name="filtro"/>
+        /// null). Si es el único filtro elegido, ya lo contó la página.
+        /// </summary>
+        private async Task<int> ContarFiltroRapidoAsync(HashSet<int>? filtro, IReadOnlyCollection<int>? permitidos,
+            ProveedorPaginaResultado pagina, string? searchTerm, bool? activo)
+        {
+            if (filtro is null)
+                return 0;
+            if (ReferenceEquals(filtro, permitidos))
+                return pagina.Total;
+            if (filtro.Count == 0)
+                return 0;
+            return (await _proveedorService.SearchPagedAsync(searchTerm, activo, null, null, 1, 1, filtro)).Total;
+        }
+
         // GET: Proveedor/Details/5
-        public async Task<IActionResult> Details(int? id)
+        // S-01: las órdenes de compra y el reloj, solo para las cifras y lo pendiente de la ficha (por eso en la acción y no en el constructor).
+        public async Task<IActionResult> Details(int? id, [FromServices] IOrdenCompraService ordenesCompra, [FromServices] IRelojComercial reloj)
         {
             if (id == null) return NotFound();
 
@@ -142,10 +194,12 @@ namespace TheBuryProject.Controllers
 
                 var viewModel = _mapper.Map<ProveedorViewModel>(proveedor);
                 OcultarIndicadoresSinPermiso(viewModel);
-                // D11 A, S-02: «Le debés» es el saldo neto de la cuenta corriente, el mismo de Cuentas por pagar › Cuenta corriente, con
-                // su desglose. Sin cuentasporpagar.view el dato ni se consulta.
-                if (User.TienePermiso("cuentasporpagar", "view"))
-                    viewModel.Deuda = await _cuentaPorPagarService.ObtenerDeudaAsync(proveedor.Id);
+                // S-01 (PRV-13, PRV-15): las cifras del encabezado y «Pendiente con este proveedor», leídas una vez; el encabezado las
+                // recibe ya armadas. D11 A, S-02: «Le debés» es el saldo neto de la cuenta corriente, el mismo de Cuentas por pagar ›
+                // Cuenta corriente, con su desglose. Sin cuentasporpagar.view la deuda ni se consulta; sin ordenescompra.view, las órdenes.
+                viewModel.Cifras = await ProveedorCifrasViewModel.CargarAsync(User, proveedor.Id, PestanaProveedor.Resumen,
+                    reloj.HoyComercial(), _cuentaPorPagarService, _proveedorService, ordenesCompra);
+                viewModel.Deuda = viewModel.Cifras.Deuda;
                 await CargarAsociacionesAsync(viewModel);
                 return View("Details_tw", viewModel);
             }
@@ -200,7 +254,7 @@ namespace TheBuryProject.Controllers
                 var proveedor = _mapper.Map<Proveedor>(viewModel);
                 await _proveedorService.CreateAsync(proveedor);
                 // P-10: al guardar, el panel abre la ficha del proveedor nuevo (redirectUrl, modal-form-base.js), que muestra el aviso.
-                var mensaje = $"Cargaste a {proveedor.RazonSocial}.";
+                var mensaje = CuentaPorPagarUiHelper.Frase($"Cargaste a {proveedor.RazonSocial}");
                 TempData["Success"] = mensaje;
                 return Json(new
                 {
@@ -294,7 +348,7 @@ namespace TheBuryProject.Controllers
                 var proveedor = _mapper.Map<Proveedor>(viewModel);
                 await _proveedorService.UpdateAsync(proveedor);
                 // Sin redirectUrl: el panel recarga la pantalla de la que se abrió (el listado o la ficha), que muestra el aviso.
-                var mensaje = $"Guardaste los cambios de {proveedor.RazonSocial}.";
+                var mensaje = CuentaPorPagarUiHelper.Frase($"Guardaste los cambios de {proveedor.RazonSocial}");
                 TempData["Success"] = mensaje;
                 return Json(new { success = true, message = mensaje, entity = new { id = proveedor.Id, cuit = proveedor.Cuit, razonSocial = proveedor.RazonSocial, nombreFantasia = proveedor.NombreFantasia, email = proveedor.Email, telefono = proveedor.Telefono, activo = proveedor.Activo } });
             }
@@ -374,7 +428,7 @@ namespace TheBuryProject.Controllers
                 }
 
                 if (resultado.Cambio)
-                    TempData["Success"] = $"{(activo ? "Reactivaste" : "Desactivaste")} a {resultado.RazonSocial}.";
+                    TempData["Success"] = CuentaPorPagarUiHelper.Frase($"{(activo ? "Reactivaste" : "Desactivaste")} a {resultado.RazonSocial}");
                 else
                     TempData["Warning"] = $"{resultado.RazonSocial} ya estaba {(activo ? "activo" : "inactivo")}: no cambió nada.";
             }

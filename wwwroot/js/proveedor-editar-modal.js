@@ -1,8 +1,9 @@
 /**
- * proveedor-editar-modal.js  –  Drawer de edición de Proveedor
+ * proveedor-editar-modal.js  –  Panel de edición de Proveedor (<dialog> lateral de _ProveedorModales)
  *
  * Expone:
- *   ProveedorEditarModal.open(id)
+ *   ProveedorEditarModal.open(id, opciones?)   opciones.seccion: abre con esa sección a la vista (contacto, direccion,
+ *                                              productos), cuando ya cargaron los datos
  *   ProveedorEditarModal.close()   (pide confirmación si hay cambios sin guardar)
  *   ProveedorEditarModal.submit()
  */
@@ -71,7 +72,7 @@ const ProveedorEditarModal = (() => {
         window.TheBury.ProveedorModule?.resumirPlegables(base.form());
     }
 
-    async function open(id) {
+    async function open(id, opciones) {
         if (!base.modal()) return;
 
         base.clearErrors();
@@ -101,7 +102,11 @@ const ProveedorEditarModal = (() => {
         } finally {
             loading().hidden = true;
             base.takeSnapshot();
-            if (loaded) base.setLocked(false);
+            if (loaded) {
+                base.setLocked(false);
+                // La sección pedida (la dirección desde Calidad de datos, los productos desde la ficha), con sus datos ya cargados.
+                if (opciones && opciones.seccion) window.TheBury.ProveedorModule?.abrirSeccion(base.form(), opciones.seccion);
+            }
         }
     }
 

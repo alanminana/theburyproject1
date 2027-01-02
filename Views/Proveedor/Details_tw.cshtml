@@ -2,7 +2,6 @@
 @{
     // P-34: «Ficha de …», como la «Ficha del cliente», y con el nombre, que es también el de la pestaña del navegador (antes «Detalle - …»).
     ViewData["Title"] = $"Ficha de {Model.RazonSocial}";
-    var cuitFormatted = ValoresProvisionales.CuitParaMostrar(Model.Cuit);
     var ciudadProvincia = string.Join(", ",
         new[] { Model.Ciudad, Model.Provincia }.Where(s => !string.IsNullOrWhiteSpace(s)));
 
@@ -11,10 +10,12 @@
     // DEF-008: órdenes (cantidad y total) solo con ordenescompra.view; cheques vigentes solo con cheques.view. El controlador ya no
     // manda esos datos sin el permiso.
     var puedeVerOrdenes = User.TienePermiso("ordenescompra", "view");
+    var puedeVerCuenta = User.TienePermiso("cuentasporpagar", "view");
     var puedeVerCheques = User.TienePermiso("cheques", "view");
-    // D11 A, S-02: «Le debés» (saldo neto de la cuenta corriente, con su desglose) es el dato principal con cuentasporpagar.view; el
-    // controlador solo lo carga con ese permiso. Sin él, el principal es «Total en órdenes».
+    // D11 A, S-02: «Le debés» (saldo neto de la cuenta corriente, con su desglose) va en las cifras del encabezado, con
+    // cuentasporpagar.view; el controlador solo lo carga con ese permiso. Sin él, el dato principal de la ficha es «Total en órdenes».
     var deuda = Model.Deuda;
+    var cifras = Model.Cifras;
     // D1: «Cheques vigentes» solo si hay alguno (no hay pantalla para cargarlos).
     var mostrarCheques = puedeVerCheques && Model.ChequesVigentes > 0;
     // B-6 (P-44): sin pantalla de cheques, los heredados vigentes se anulan de una vez desde acá (cheques.cancel), con un motivo.
@@ -24,6 +25,15 @@
     var totalOrdenes = CuentaPorPagarUiHelper.Moneda(Model.TotalDeuda);
     // El producto se edita en el modal del Catálogo (cotizaciones.view abre el Catálogo; productos.view carga el producto; productos.edit lo exige el guardado).
     var puedeEditarProductos = User.TienePermiso("productos", "view") && User.TienePermiso("productos", "edit") && User.TienePermiso("cotizaciones", "view");
+    // S-01 (PRV-13): «Pendiente con este proveedor» con alguno de los dos permisos que lo llenan; sin ninguno no hay nada que mostrar.
+    var muestraPendiente = cifras is not null && (puedeVerCuenta || puedeVerOrdenes);
+    var hayNumeros = puedeVerOrdenes || mostrarCheques;
+    var vuelta = Context.Request.DireccionActual();
+    var vacioPendiente = puedeVerCuenta && puedeVerOrdenes ? "No hay nada pendiente con este proveedor."
+        : puedeVerCuenta ? "No hay nada pendiente en su cuenta corriente."
+        : "No hay órdenes de compra abiertas.";
+    var tieneDireccion = !string.IsNullOrWhiteSpace(Model.Direccion) || !string.IsNullOrEmpty(ciudadProvincia) || !string.IsNullOrWhiteSpace(Model.CodigoPostal);
+    var resumenDireccion = string.Join(", ", new[] { Model.Direccion, ciudadProvincia }.Where(s => !string.IsNullOrWhiteSpace(s)));
     var modales = new ProveedorModalesViewModel
     {
         PuedeCrear = false,
@@ -63,200 +73,200 @@
         </div>
     }
 
+    @* El encabezado recibe el contacto, el estado y las cifras ya leídos: no los vuelve a pedir. *@
     <partial name="_ProveedorContexto"
-             model='new ProveedorContextoViewModel(Model.Id, Model.RazonSocial, PestanaProveedor.Resumen,
-                 $"CUIT {cuitFormatted}" + (string.IsNullOrWhiteSpace(Model.NombreFantasia) ? "" : $" · {Model.NombreFantasia}"),
-                 Model.Activo, MostrarEditar: true)' />
-
-    @await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Proveedor, id = Model.Id })
-
-    <section class="erp-seccion proveedor-ficha__resumen" data-ayuda-ancla="proveedores-ficha-resumen" aria-label="Resumen del proveedor">
-        @if (deuda is not null)
-        {
-            @* La misma cifra, el mismo nombre y el mismo desglose que la cuenta corriente y el pago (parcial compartida). *@
-            <div class="proveedor-ficha__principal" data-prov-indicador="saldo">
-                <dl class="erp-datos">
-                    <partial name="~/Views/CuentaPorPagar/_LeDebes.cshtml" model="new LeDebesViewModel(deuda)" />
-                </dl>
-                <a class="erp-enlace" data-ayuda-ancla="proveedores-ver-cuenta" asp-controller="CuentaPorPagar" asp-action="EstadoCuenta" asp-route-proveedorId="@Model.Id">Ver la cuenta corriente</a>
-            </div>
-        }
-        else if (puedeVerOrdenes)
-        {
-            <div class="proveedor-ficha__principal" data-prov-indicador="total-ordenes">
-                <p class="erp-total">
-                    <span class="erp-total__etiqueta">Total en órdenes</span>
-                    <strong class="erp-total__importe">@totalOrdenes</strong>
-                    <span class="erp-total__otra">Lo que suman sus órdenes de compra, sin contar las canceladas. No es lo que le debés.</span>
-                </p>
-            </div>
-        }
-
-        <dl class="erp-datos proveedor-ficha__datos">
-            @if (puedeVerOrdenes)
-            {
-                <div data-prov-indicador="ordenes">
-                    <dt>Órdenes de compra</dt>
-                    <dd>@Model.TotalOrdenesCompra.ToString("N0")</dd>
-                </div>
-                if (deuda is not null)
-                {
-                    <div data-prov-indicador="total-ordenes">
-                        <dt>Total en órdenes</dt>
-                        <dd>@totalOrdenes <span class="proveedor-ficha__aclaracion">sin las canceladas</span></dd>
-                    </div>
-                }
-            }
-            @if (mostrarCheques)
-            {
-                <div data-prov-indicador="cheques">
-                    <dt>Cheques vigentes</dt>
-                    <dd>@Model.ChequesVigentes.ToString("N0") <span class="proveedor-ficha__aclaracion">sin cobrar ni anular</span></dd>
-                </div>
-            }
-            <div data-prov-indicador="compra">
-                <dt>Qué le compramos</dt>
-                <dd>
-                    @Model.CategoriasAsociadas.Count @(Model.CategoriasAsociadas.Count == 1 ? "categoría" : "categorías")
-                    · @Model.MarcasAsociadas.Count @(Model.MarcasAsociadas.Count == 1 ? "marca" : "marcas")
-                </dd>
-            </div>
-        </dl>
-    </section>
-
-    @if (puedeAnularCheques)
-    {
-        var cantidadCheques = Model.ChequesVigentes == 1 ? "1 cheque emitido vigente" : $"{Model.ChequesVigentes:N0} cheques emitidos vigentes";
-        <section class="erp-seccion" aria-labelledby="prov-cheques-title">
-            <h2 id="prov-cheques-title" class="erp-seccion__titulo">Cheques del sistema anterior</h2>
-            <p>
-                Tiene @cantidadCheques, cargados antes de que se retirara la pantalla de cheques. Mientras sigan vigentes, no se lo puede
-                eliminar y sus órdenes no pueden pasar a otro proveedor.
-            </p>
-            <form asp-action="AnularChequesHeredados" asp-route-id="@Model.Id" method="post" class="grid gap-4 mt-4 max-w-2xl"
-                  data-prevent-double-submit data-erp-errores aria-label="Anular los cheques del sistema anterior"
-                  data-confirm-tone="danger" data-confirm-title="Anular los cheques" data-confirm-label="Sí, anular los cheques"
-                  data-confirm-cancel-label="No, volver"
-                  data-confirm-message="Se anulan los cheques vigentes de @Model.RazonSocial que no respaldan un pago. No se puede deshacer.">
-                <div class="erp-campo">
-                    <label for="motivo-cheques">Motivo de la anulación</label>
-                    <input id="motivo-cheques" name="motivo" type="text" required maxlength="@TheBuryProject.Services.ChequeService.MotivoAnulacionMaximo"
-                           autocomplete="off" class="input-erp" aria-describedby="motivo-cheques-ayuda" />
-                    <p id="motivo-cheques-ayuda" class="erp-campo__ayuda">
-                        Queda guardado en cada cheque y en la auditoría. Por ejemplo: cheques del sistema anterior que nunca se entregaron.
-                        Los que respaldan un pago vigente no se anulan.
-                    </p>
-                </div>
-                <div>
-                    <button type="submit" class="btn-erp-danger" data-ayuda-ancla="proveedores-cheques-anular">Anular los cheques</button>
-                </div>
-            </form>
-        </section>
-    }
+             model='new ProveedorContextoViewModel(Model.Id, Model.RazonSocial, PestanaProveedor.Resumen, Vigente: Model.Activo, MostrarEditar: true,
+                 Encabezado: new ProveedorEncabezadoDatos(Model.Cuit, Model.Telefono, Model.Email, Model.Contacto, Model.Activo, Model.RowVersion),
+                 Cifras: cifras)' />
 
     @{
-        var tieneContacto = !string.IsNullOrWhiteSpace(Model.Contacto) || !string.IsNullOrWhiteSpace(Model.Email) || !string.IsNullOrWhiteSpace(Model.Telefono);
-        var tieneUbicacion = !string.IsNullOrWhiteSpace(Model.Direccion) || !string.IsNullOrEmpty(ciudadProvincia) || !string.IsNullOrWhiteSpace(Model.CodigoPostal);
+        // P-09 (PRV-19): con permiso de editar, cada dato de dirección o de contacto que falta abre el panel de edición en su sección
+        // (Components/CalidadDatosAviso/Registro.cshtml). Sin el permiso, el aviso queda como en las demás pantallas.
+        ViewData["CalidadEditarProveedor"] = puedeEditar ? Model.Id : null;
     }
-    <div class="proveedor-ficha__cuerpo">
-        <section class="erp-seccion proveedor-ficha__info" aria-labelledby="prov-info-title">
-            <h2 id="prov-info-title" class="erp-seccion__titulo">Datos del proveedor</h2>
-            @* Solo se muestran los datos cargados: ocho «—» seguidos escondían lo único que importa. *@
-            @if (tieneContacto || tieneUbicacion || !string.IsNullOrWhiteSpace(Model.NombreFantasia))
-            {
-                <dl class="erp-datos">
-                    @if (!string.IsNullOrWhiteSpace(Model.Telefono))
-                    {
-                        <div><dt>Teléfono</dt><dd><a href="tel:@Model.Telefono" class="erp-enlace">@Model.Telefono</a></dd></div>
-                    }
-                    @if (!string.IsNullOrWhiteSpace(Model.Email))
-                    {
-                        <div><dt>Email</dt><dd><a href="mailto:@Model.Email" class="erp-enlace">@Model.Email</a></dd></div>
-                    }
-                    @if (!string.IsNullOrWhiteSpace(Model.Contacto))
-                    {
-                        <div><dt>Persona de contacto</dt><dd>@Model.Contacto</dd></div>
-                    }
-                    @if (!string.IsNullOrWhiteSpace(Model.NombreFantasia))
-                    {
-                        <div><dt>Nombre de fantasía</dt><dd>@Model.NombreFantasia</dd></div>
-                    }
-                    @if (!string.IsNullOrWhiteSpace(Model.Direccion))
-                    {
-                        <div><dt>Dirección</dt><dd>@Model.Direccion</dd></div>
-                    }
-                    @if (!string.IsNullOrEmpty(ciudadProvincia))
-                    {
-                        <div><dt>Ciudad y provincia</dt><dd>@ciudadProvincia</dd></div>
-                    }
-                    @if (!string.IsNullOrWhiteSpace(Model.CodigoPostal))
-                    {
-                        <div><dt>Código postal</dt><dd>@Model.CodigoPostal</dd></div>
-                    }
-                </dl>
-            }
-            else
-            {
-                <p class="proveedor-ficha__vacio">
-                    Sin datos de contacto ni dirección cargados@(puedeEditar ? ". Usá «Editar proveedor» para agregarlos." : ".")
+    @await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Proveedor, id = Model.Id })
+
+    <div class="proveedor-ficha__cuerpo" data-ayuda-ancla="proveedores-ficha-resumen">
+        @if (muestraPendiente || hayNumeros)
+        {
+            <section class="erp-seccion proveedor-ficha__resumen" aria-label="Resumen del proveedor">
+                @if (muestraPendiente)
+                {
+                    @* S-01: hasta cinco renglones con su acción (ProveedorCifrasViewModel.CargarAsync los arma y decide cada acción con su
+                       permiso): facturas con saldo por vencimiento, órdenes abiertas y lo que está a favor sin usar. *@
+                    <div class="proveedor-pendiente" data-proveedor-pendiente>
+                        <h2 class="erp-seccion__titulo">Pendiente con este proveedor</h2>
+                        @if (cifras!.Pendiente.Count == 0)
+                        {
+                            <p class="proveedor-ficha__vacio">@vacioPendiente</p>
+                        }
+                        else
+                        {
+                            <ul class="proveedor-pendiente__lista" role="list">
+                                @foreach (var p in cifras.Pendiente)
+                                {
+                                    <li class="proveedor-pendiente__item@(p.Vencida ? " proveedor-pendiente__item--vencida" : "")" data-pendiente="@p.Tipo.ToString().ToLowerInvariant()">
+                                        <span class="proveedor-pendiente__texto">
+                                            <strong>@p.Titulo</strong>
+                                            <span class="proveedor-pendiente__detalle">@p.Detalle</span>
+                                        </span>
+                                        @switch (p.Accion)
+                                        {
+                                            case AccionPendienteProveedor.Pagar:
+                                                <a asp-controller="CuentaPorPagar" asp-action="Pagar" asp-route-proveedorId="@Model.Id" asp-route-comprobanteId="@p.Id"
+                                                   asp-route-returnUrl="@vuelta" class="btn-erp-secondary btn-erp-sm no-underline">
+                                                    Pagar<span class="sr-only"> @p.Titulo</span>
+                                                </a>
+                                                break;
+                                            case AccionPendienteProveedor.Recibir:
+                                                @* La recepción está en la ficha de la orden, que la abre con #recibir. *@
+                                                <a asp-controller="OrdenCompra" asp-action="Details" asp-route-id="@p.Id" asp-route-returnUrl="@vuelta" asp-fragment="recibir"
+                                                   class="btn-erp-secondary btn-erp-sm no-underline">
+                                                    Recibir<span class="sr-only"> la orden @p.Titulo</span>
+                                                </a>
+                                                break;
+                                            case AccionPendienteProveedor.Ver:
+                                                <a asp-controller="OrdenCompra" asp-action="Details" asp-route-id="@p.Id" asp-route-returnUrl="@vuelta"
+                                                   class="btn-erp-ghost btn-erp-sm no-underline">
+                                                    Ver<span class="sr-only"> la orden @p.Titulo</span>
+                                                </a>
+                                                break;
+                                            case AccionPendienteProveedor.UsarNotaCredito:
+                                                <a asp-controller="CuentaPorPagar" asp-action="ImputarNotaCredito" asp-route-id="@p.Id" asp-route-returnUrl="@vuelta"
+                                                   class="btn-erp-secondary btn-erp-sm no-underline">
+                                                    Usar<span class="sr-only"> en sus facturas la @p.Titulo.ToLowerInvariant()</span>
+                                                </a>
+                                                break;
+                                            case AccionPendienteProveedor.UsarAdelanto:
+                                                <a asp-controller="CuentaPorPagar" asp-action="AplicarAnticipo" asp-route-id="@p.Id" asp-route-returnUrl="@vuelta"
+                                                   class="btn-erp-secondary btn-erp-sm no-underline">
+                                                    Usar<span class="sr-only"> en sus facturas el @p.Titulo.ToLowerInvariant()</span>
+                                                </a>
+                                                break;
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        @if (puedeVerCuenta)
+                        {
+                            <p class="proveedor-pendiente__todo">
+                                <a class="erp-enlace" data-ayuda-ancla="proveedores-ver-cuenta" asp-controller="CuentaPorPagar" asp-action="EstadoCuenta"
+                                   asp-route-proveedorId="@Model.Id">Ver todo en Cuenta corriente ›</a>
+                            </p>
+                        }
+                        else if (cifras.PendienteTotal > cifras.Pendiente.Count)
+                        {
+                            <p class="proveedor-pendiente__todo">
+                                <a class="erp-enlace" asp-controller="OrdenCompra" asp-action="Index" asp-route-ProveedorId="@Model.Id"
+                                   asp-route-FichaProveedor="true">Ver todas sus órdenes ›</a>
+                            </p>
+                        }
+                    </div>
+                }
+
+                @if (hayNumeros)
+                {
+                    <div class="proveedor-ficha__numeros">
+                        @if (deuda is null && puedeVerOrdenes)
+                        {
+                            @* A-4: sin la cuenta corriente, lo que suman sus órdenes es el dato principal. *@
+                            <div class="proveedor-ficha__principal" data-prov-indicador="total-ordenes">
+                                <p class="erp-total">
+                                    <span class="erp-total__etiqueta">Total en órdenes</span>
+                                    <strong class="erp-total__importe">@totalOrdenes</strong>
+                                    <span class="erp-total__otra">Lo que suman sus órdenes de compra, sin contar las canceladas. No es lo que le debés.</span>
+                                </p>
+                            </div>
+                        }
+                        <dl class="erp-datos proveedor-ficha__datos">
+                            @if (puedeVerOrdenes)
+                            {
+                                <div data-prov-indicador="ordenes">
+                                    <dt>Órdenes de compra</dt>
+                                    <dd>@Model.TotalOrdenesCompra.ToString("N0")</dd>
+                                </div>
+                                if (deuda is not null)
+                                {
+                                    <div data-prov-indicador="total-ordenes">
+                                        <dt>Total en órdenes</dt>
+                                        <dd>@totalOrdenes <span class="proveedor-ficha__aclaracion">sin las canceladas</span></dd>
+                                    </div>
+                                }
+                            }
+                            @if (mostrarCheques)
+                            {
+                                <div data-prov-indicador="cheques">
+                                    <dt>Cheques vigentes</dt>
+                                    <dd>@Model.ChequesVigentes.ToString("N0") <span class="proveedor-ficha__aclaracion">sin cobrar ni anular</span></dd>
+                                </div>
+                            }
+                        </dl>
+                    </div>
+                }
+            </section>
+        }
+
+        @if (puedeAnularCheques)
+        {
+            var cantidadCheques = Model.ChequesVigentes == 1 ? "1 cheque emitido vigente" : $"{Model.ChequesVigentes:N0} cheques emitidos vigentes";
+            <section class="erp-seccion" aria-labelledby="prov-cheques-title">
+                <h2 id="prov-cheques-title" class="erp-seccion__titulo">Cheques del sistema anterior</h2>
+                <p>
+                    Tiene @cantidadCheques, cargados antes de que se retirara la pantalla de cheques. Mientras sigan vigentes, no se lo puede
+                    eliminar y sus órdenes no pueden pasar a otro proveedor.
                 </p>
-            }
-
-            <h3 class="proveedor-ficha__subtitulo">Aclaraciones</h3>
-            @if (!string.IsNullOrWhiteSpace(Model.Aclaraciones))
-            {
-                <p class="proveedor-ficha__nota">@Model.Aclaraciones</p>
-            }
-            else
-            {
-                <p class="proveedor-ficha__vacio">Sin aclaraciones.</p>
-            }
-        </section>
-
-        <div class="proveedor-ficha__lateral">
-            <section class="erp-seccion" aria-labelledby="prov-cat-title">
-                <h2 id="prov-cat-title" class="erp-seccion__titulo">Categorías</h2>
-                @if (Model.CategoriasAsociadas.Any())
-                {
-                    <ul class="proveedor-ficha__etiquetas">
-                        @foreach (var cat in Model.CategoriasAsociadas)
-                        {
-                            <li>@cat</li>
-                        }
-                    </ul>
-                }
-                else
-                {
-                    <p class="proveedor-ficha__vacio">Sin categorías asignadas.</p>
-                }
+                <form asp-action="AnularChequesHeredados" asp-route-id="@Model.Id" method="post" class="grid gap-4 mt-4 max-w-2xl"
+                      data-prevent-double-submit data-erp-errores aria-label="Anular los cheques del sistema anterior"
+                      data-confirm-tone="danger" data-confirm-title="Anular los cheques" data-confirm-label="Sí, anular los cheques"
+                      data-confirm-cancel-label="No, volver"
+                      data-confirm-message="Se anulan los cheques vigentes de @Model.RazonSocial que no respaldan un pago. No se puede deshacer.">
+                    <div class="erp-campo">
+                        <label for="motivo-cheques">Motivo de la anulación</label>
+                        <input id="motivo-cheques" name="motivo" type="text" required maxlength="@TheBuryProject.Services.ChequeService.MotivoAnulacionMaximo"
+                               autocomplete="off" class="input-erp" aria-describedby="motivo-cheques-ayuda" />
+                        <p id="motivo-cheques-ayuda" class="erp-campo__ayuda">
+                            Queda guardado en cada cheque y en la auditoría. Por ejemplo: cheques del sistema anterior que nunca se entregaron.
+                            Los que respaldan un pago vigente no se anulan.
+                        </p>
+                    </div>
+                    <div>
+                        <button type="submit" class="btn-erp-danger" data-ayuda-ancla="proveedores-cheques-anular">Anular los cheques</button>
+                    </div>
+                </form>
             </section>
-
-            <section class="erp-seccion" aria-labelledby="prov-marca-title">
-                <h2 id="prov-marca-title" class="erp-seccion__titulo">Marcas</h2>
-                @if (Model.MarcasAsociadas.Any())
-                {
-                    <ul class="proveedor-ficha__etiquetas">
-                        @foreach (var marca in Model.MarcasAsociadas)
-                        {
-                            <li>@marca</li>
-                        }
-                    </ul>
-                }
-                else
-                {
-                    <p class="proveedor-ficha__vacio">Sin marcas asignadas.</p>
-                }
-            </section>
-        </div>
+        }
 
         <section id="prov-productos" class="erp-seccion proveedor-ficha__productos" aria-labelledby="prov-prod-title"
                  data-puede-editar-productos="@(puedeEditarProductos ? "true" : "false")" data-puede-ver-costo="@(puedeVerCosto ? "true" : "false")">
             <div class="proveedor-ficha__productos-encabezado">
-                <h2 id="prov-prod-title" class="erp-seccion__titulo">Productos que le compramos</h2>
-                <span id="productos-badge" class="badge-erp badge-erp-neutral" role="status">
-                    <span data-productos-badge-text>Cargando</span>
-                </span>
+                <div class="proveedor-ficha__productos-titulo">
+                    <h2 id="prov-prod-title" class="erp-seccion__titulo">Qué le compramos</h2>
+                    <span id="productos-badge" class="badge-erp badge-erp-neutral" role="status">
+                        <span data-productos-badge-text>Cargando</span>
+                    </span>
+                </div>
+                @if (puedeEditar)
+                {
+                    @* Abre el panel de edición en la sección de productos (el panel la abre y enfoca su primer campo). *@
+                    <button type="button" class="btn-erp-secondary btn-erp-sm" data-proveedor-modal-action="open" data-proveedor-modal="edit"
+                            data-proveedor-id="@Model.Id" data-proveedor-modal-seccion="productos">
+                        <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                        Agregar productos
+                    </button>
+                }
             </div>
+            @* Las categorías y las marcas que se le compran, en un renglón (antes, dos secciones aparte). *@
+            <dl class="erp-datos proveedor-ficha__compra" data-prov-indicador="compra">
+                <div>
+                    <dt>@(Model.CategoriasAsociadas.Count == 1 ? "Categoría" : "Categorías")</dt>
+                    <dd>@(Model.CategoriasAsociadas.Any() ? string.Join(", ", Model.CategoriasAsociadas) : "Sin categorías asignadas")</dd>
+                </div>
+                <div>
+                    <dt>@(Model.MarcasAsociadas.Count == 1 ? "Marca" : "Marcas")</dt>
+                    <dd>@(Model.MarcasAsociadas.Any() ? string.Join(", ", Model.MarcasAsociadas) : "Sin marcas asignadas")</dd>
+                </div>
+            </dl>
             @* La tabla del listado (erp-listado.css), de borde a borde en la sección, como en Clientes. proveedor-module.js dibuja las
                filas con las mismas columnas (data-col) y los rótulos de la tarjeta del teléfono. *@
             <div class="erp-listado__region proveedor-ficha__tabla" role="region" aria-label="Productos del proveedor" tabindex="0">
@@ -285,6 +295,53 @@
                 </table>
             </div>
         </section>
+
+        @* El contacto va en el encabezado; acá, plegado, lo que se consulta de vez en cuando. *@
+        <details class="erp-seccion proveedor-ficha__direccion" data-proveedor-direccion>
+            <summary>
+                Dirección y notas
+                <span class="erp-seccion__resumen">@(string.IsNullOrEmpty(resumenDireccion) ? "Sin dirección cargada" : resumenDireccion)</span>
+            </summary>
+            <div class="erp-seccion__cuerpo">
+                @if (tieneDireccion || !string.IsNullOrWhiteSpace(Model.NombreFantasia))
+                {
+                    <dl class="erp-datos">
+                        @if (!string.IsNullOrWhiteSpace(Model.Direccion))
+                        {
+                            <div><dt>Dirección</dt><dd>@Model.Direccion</dd></div>
+                        }
+                        @if (!string.IsNullOrEmpty(ciudadProvincia))
+                        {
+                            <div><dt>Ciudad y provincia</dt><dd>@ciudadProvincia</dd></div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(Model.CodigoPostal))
+                        {
+                            <div><dt>Código postal</dt><dd>@Model.CodigoPostal</dd></div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(Model.NombreFantasia))
+                        {
+                            <div><dt>Nombre de fantasía</dt><dd>@Model.NombreFantasia</dd></div>
+                        }
+                    </dl>
+                }
+                else
+                {
+                    <p class="proveedor-ficha__vacio">
+                        Sin dirección cargada@(puedeEditar ? ". Usá «Editar datos» para agregarla." : ".")
+                    </p>
+                }
+
+                <h3 class="proveedor-ficha__subtitulo">Aclaraciones</h3>
+                @if (!string.IsNullOrWhiteSpace(Model.Aclaraciones))
+                {
+                    <p class="proveedor-ficha__nota">@Model.Aclaraciones</p>
+                }
+                else
+                {
+                    <p class="proveedor-ficha__vacio">Sin aclaraciones.</p>
+                }
+            </div>
+        </details>
     </div>
 </div>
 

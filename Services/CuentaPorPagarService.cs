@@ -802,8 +802,6 @@ namespace TheBuryProject.Services
                 .Select(c => new { c.Tipo, c.SaldoPendiente, c.FechaVencimiento })
                 .ToListAsync(); // se suma en memoria: SQLite no suma decimales
 
-            var facturas = filas.Where(f => f.Tipo != TipoComprobanteProveedor.NotaCredito && f.SaldoPendiente > 0m).ToList();
-
             var anticipos = _context.AnticiposProveedor.AsNoTracking().Where(a => !a.Anulado);
             if (proveedorId.HasValue)
                 anticipos = anticipos.Where(a => a.ProveedorId == proveedorId.Value);
@@ -812,12 +810,61 @@ namespace TheBuryProject.Services
                 ? new Dictionary<int, decimal>()
                 : await CalcularSaldosAnticiposAsync(vigentes.Select(a => a.Id).ToList());
 
+            return ArmarDeuda(filas.Select(f => (f.Tipo, f.SaldoPendiente, f.FechaVencimiento)),
+                vigentes.Sum(a => a.Monto - aplicado.GetValueOrDefault(a.Id)), inicioHoy, dentroDe7);
+        }
+
+        public async Task<IReadOnlyDictionary<int, DeudaConProveedor>> ObtenerDeudaPorProveedorAsync(IReadOnlyCollection<int>? proveedorIds = null)
+        {
+            if (proveedorIds is { Count: 0 })
+                return new Dictionary<int, DeudaConProveedor>();
+
+            var inicioHoy = _reloj.InicioDiaComercial.Date;
+            var dentroDe7 = inicioHoy.AddDays(7);
+
+            var comprobantes = _context.ComprobantesProveedor.AsNoTracking()
+                .Where(c => c.Estado != EstadoComprobanteProveedor.Anulado);
+            var anticipos = _context.AnticiposProveedor.AsNoTracking().Where(a => !a.Anulado);
+            if (proveedorIds is not null)
+            {
+                comprobantes = comprobantes.Where(c => proveedorIds.Contains(c.ProveedorId));
+                anticipos = anticipos.Where(a => proveedorIds.Contains(a.ProveedorId));
+            }
+
+            var filas = await comprobantes
+                .Select(c => new { c.ProveedorId, c.Tipo, c.SaldoPendiente, c.FechaVencimiento })
+                .ToListAsync(); // se suma en memoria: SQLite no suma decimales
+            var vigentes = await anticipos.Select(a => new { a.Id, a.ProveedorId, a.Monto }).ToListAsync();
+            var aplicado = vigentes.Count == 0
+                ? new Dictionary<int, decimal>()
+                : await CalcularSaldosAnticiposAsync(vigentes.Select(a => a.Id).ToList());
+
+            var anticiposPorProveedor = vigentes
+                .GroupBy(a => a.ProveedorId)
+                .ToDictionary(g => g.Key, g => g.Sum(a => a.Monto - aplicado.GetValueOrDefault(a.Id)));
+            var filasPorProveedor = filas.ToLookup(f => f.ProveedorId);
+
+            // Solo los proveedores con algún comprobante o anticipo vigente: el resto no debe nada ni tiene nada a favor.
+            return filasPorProveedor.Select(g => g.Key).Union(anticiposPorProveedor.Keys)
+                .ToDictionary(
+                    id => id,
+                    id => ArmarDeuda(filasPorProveedor[id].Select(f => (f.Tipo, f.SaldoPendiente, f.FechaVencimiento)),
+                        anticiposPorProveedor.GetValueOrDefault(id), inicioHoy, dentroDe7));
+        }
+
+        /// <summary>«Le debés» desde los comprobantes vigentes y lo que queda de los anticipos: una sola regla para uno o varios proveedores.</summary>
+        private static DeudaConProveedor ArmarDeuda(
+            IEnumerable<(TipoComprobanteProveedor Tipo, decimal SaldoPendiente, DateTime? FechaVencimiento)> comprobantes,
+            decimal anticiposSinUsar, DateTime inicioHoy, DateTime dentroDe7)
+        {
+            var filas = comprobantes.ToList();
+            var facturas = filas.Where(f => f.Tipo != TipoComprobanteProveedor.NotaCredito && f.SaldoPendiente > 0m).ToList();
             return new DeudaConProveedor
             {
                 FacturasSinPagar = facturas.Sum(f => f.SaldoPendiente),
                 FacturasSinPagarCantidad = facturas.Count,
                 NotasCreditoSinUsar = filas.Where(f => f.Tipo == TipoComprobanteProveedor.NotaCredito).Sum(f => f.SaldoPendiente),
-                AnticiposSinUsar = vigentes.Sum(a => a.Monto - aplicado.GetValueOrDefault(a.Id)),
+                AnticiposSinUsar = anticiposSinUsar,
                 Vencido = facturas.Where(f => f.FechaVencimiento.HasValue && f.FechaVencimiento.Value.Date < inicioHoy)
                     .Sum(f => f.SaldoPendiente),
                 VenceEn7Dias = facturas.Where(f => f.FechaVencimiento.HasValue && f.FechaVencimiento.Value.Date >= inicioHoy

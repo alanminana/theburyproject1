@@ -78,7 +78,7 @@ namespace TheBuryProject.Helpers.Ayuda
 
         // Pasos comunes: la ficha y la cuenta corriente de un proveedor se abren desde el listado (necesitan su id).
         private static readonly PasoRecorrido BuscarProveedor =
-            new("#filtro-buscar", "Buscá el proveedor", "Escribí parte del nombre, el CUIT o el email: la lista se achica mientras escribís.",
+            new("#filtro-buscar", "Buscá el proveedor", "Escribí parte del nombre, el CUIT, el contacto o el teléfono: la lista se achica mientras escribís.",
                 AccionPaso.Completar);
 
         private static readonly PasoRecorrido VerProveedor =
@@ -89,14 +89,14 @@ namespace TheBuryProject.Helpers.Ayuda
                 Pantalla: ProveedorDetails);
 
         private static readonly PasoRecorrido VerCuentaCorriente =
-            new(Ancla("proveedores-ver-cuenta"), "Su cuenta corriente", "Tocá «Ver la cuenta corriente», debajo de lo que le debés.",
+            new(Ancla("proveedores-tab-cuenta"), "Su cuenta corriente", "Tocá la pestaña «Cuenta corriente», arriba de la ficha.",
                 AccionPaso.Tocar, Pantalla: ProveedorDetails);
 
         private static readonly PasoRecorrido MasDeLaFila =
             new(Ancla("proveedores-mas"), "Más", "Tocá «Más» en la fila del proveedor.", AccionPaso.Tocar);
 
         private static readonly PasoRecorrido EditarDesdeLaFila =
-            new(Ancla("proveedores-editar"), "Editar", "Tocá «Editar» en la fila del proveedor. Se abre el panel con sus datos.", AccionPaso.Tocar);
+            new(Ancla("proveedores-editar"), "Editar datos", "Tocá «Editar datos». Se abre el panel con sus datos.", AccionPaso.Tocar);
 
         private static readonly PasoRecorrido GuardarProveedor =
             new(Ancla("proveedores-guardar-editar"), "Guardar", "Tocá «Guardar cambios». El recorrido termina acá: guardás vos.");
@@ -133,7 +133,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 [
                     new(Ancla("proveedores-nuevo"), "Nuevo proveedor", "Tocá «Nuevo proveedor». Se abre un panel con sus datos.", AccionPaso.Tocar),
                     new(Ancla("proveedores-datos"), "Los datos principales",
-                        "Escribí la «Razón social» y el «CUIT», que son obligatorios: el CUIT va con sus 11 dígitos, sin guiones. Si los tenés, sumá el teléfono y el email.",
+                        "Escribí la «Razón social» y el «CUIT», que son obligatorios: el CUIT va con sus 11 dígitos, sin guiones. Si los tenés, sumá la persona de contacto, el teléfono y el email.",
                         AccionPaso.Completar),
                     new(Ancla("proveedores-mas-datos"), "Lo demás, si querés",
                         "«Dirección», «Qué le compramos» y «Más datos y notas» se abren tocándolos. Son opcionales y los podés completar después."),
@@ -211,9 +211,9 @@ namespace TheBuryProject.Helpers.Ayuda
                 PermisosTarea: [CuentasPagar],
                 Requisito: new("una factura de proveedor con saldo y un origen de fondos en Tesorería", "proveedores-registrar-comprobante")),
 
-            // Proveedores, armado como el listado de Clientes: la fila tiene «Ver», «Editar» y, en «Más», «Eliminar proveedor» (o «Desactivar
-            // proveedor» si tiene historia y no se puede eliminar); activos
-            // o inactivos se eligen en «Más filtros» (proveedores-estados es ese botón).
+            // Proveedores, armado como el listado de Clientes (S-15, tanda 6): la fila tiene «Ver» y, en «Más», Nueva orden, Registrar pago,
+            // Editar datos, Desactivar (o Reactivar) y, si no tiene historia, Eliminar; activos o inactivos se eligen en «Más filtros»
+            // (proveedores-estados es ese botón).
             new("proveedores-buscar", "Buscar un proveedor y ver su ficha", Introduccion, ProveedorIndex, [ProveedoresVer],
                 [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha],
                 [
@@ -222,7 +222,7 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Al entrar ves los proveedores activos. Para ver los que dejaste de usar, abrí «Más filtros» y elegí «Inactivos» en «Mostrar»."),
                     VerProveedor,
                     new(Ancla("proveedores-ficha-resumen"), "La ficha",
-                        "Arriba, lo que le debés y el «Total en órdenes». Más abajo, sus datos, sus órdenes de compra y los productos que le comprás. El recorrido termina acá.",
+                        "Arriba, lo que le debés, lo vencido y sus órdenes abiertas. Debajo, lo que tenés pendiente con él, cada cosa con su acción, y lo que le comprás. El recorrido termina acá.",
                         Pantalla: ProveedorDetails)
                 ],
                 Requisito: new("al menos un proveedor", "proveedores-cargar")),
@@ -230,6 +230,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 [VistaProveedores, VistaProveedoresFilas, "Views/Proveedor/_ProveedorModales.cshtml", "Views/Proveedor/_ProveedorFormFields.cshtml"],
                 [
                     BuscarProveedor,
+                    MasDeLaFila,
                     EditarDesdeLaFila,
                     new(Ancla("proveedores-datos"), "Los datos",
                         "Cambiá lo que haga falta. La «Razón social» y el «CUIT» siguen siendo obligatorios.", AccionPaso.Completar),
@@ -237,31 +238,28 @@ namespace TheBuryProject.Helpers.Ayuda
                 ],
                 PermisosTarea: [ProveedoresEditar],
                 Requisito: new("al menos un proveedor", "proveedores-cargar")),
-            // P-30: «Desactivar proveedor» (en «Más» de la ficha) y «Reactivar» (la acción principal de un inactivo) cambian solo el
-            // estado (ProveedorController.CambiarActividad). La casilla «Proveedor activo» de Editar sigue existiendo.
+            // P-30: «Desactivar» y «Reactivar» cambian solo el estado (ProveedorController.CambiarActividad). Están en el «Más» de la fila
+            // (tanda 6) y en la ficha; el recorrido usa la fila, que no necesita abrir la ficha. La casilla «Proveedor activo» de Editar sigue.
             new("proveedores-desactivar", "Desactivar un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
-                [VistaProveedores, VistaProveedoresFilas, "Views/Shared/_ProveedorContexto.cshtml"],
+                [VistaProveedores, VistaProveedoresFilas],
                 [
                     BuscarProveedor,
-                    VerProveedor,
-                    MasDelProveedor,
-                    new(Ancla("proveedores-ficha-desactivar"), "Desactivar proveedor",
-                        "Tocá «Desactivar proveedor» y confirmá con «Sí, desactivar». Deja de ofrecerse para órdenes de compra nuevas; las que ya tiene siguen y su historia queda. El recorrido termina acá: lo confirmás vos.",
-                        Pantalla: ProveedorDetails)
+                    MasDeLaFila,
+                    new(Ancla("proveedores-fila-desactivar"), "Desactivar",
+                        "Tocá «Desactivar» y confirmá con «Sí, desactivar». Deja de ofrecerse para órdenes de compra nuevas; las que ya tiene siguen y su historia queda. El recorrido termina acá: lo confirmás vos.")
                 ],
                 PermisosTarea: [ProveedoresEditar],
                 Requisito: new("un proveedor activo", "proveedores-cargar")),
             new("proveedores-reactivar", "Reactivar un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
-                [VistaProveedores, VistaProveedoresFilas, "Views/Shared/_ProveedorContexto.cshtml"],
+                [VistaProveedores, VistaProveedoresFilas],
                 [
                     new(Ancla("proveedores-estados"), "Más filtros", "Tocá «Más filtros».", AccionPaso.Tocar),
                     new("#proveedores-filtros", "Los inactivos",
                         "En «Mostrar» elegí «Inactivos» y tocá «Aplicar filtros»: la lista muestra los proveedores que dejaste de usar. Después tocá «Siguiente».",
                         AccionPaso.Completar),
-                    VerProveedor,
-                    new(Ancla("proveedores-ficha-reactivar"), "Reactivar",
-                        "Tocá «Reactivar»: vuelve a ofrecerse para órdenes de compra. No pide confirmación. El recorrido termina acá: lo tocás vos.",
-                        Pantalla: ProveedorDetails)
+                    MasDeLaFila,
+                    new(Ancla("proveedores-fila-reactivar"), "Reactivar",
+                        "Tocá «Reactivar»: vuelve a ofrecerse para órdenes de compra. No pide confirmación. El recorrido termina acá: lo tocás vos.")
                 ],
                 PermisosTarea: [ProveedoresEditar],
                 Requisito: new("un proveedor inactivo", "proveedores-desactivar")),
@@ -270,8 +268,8 @@ namespace TheBuryProject.Helpers.Ayuda
                 [
                     BuscarProveedor,
                     MasDeLaFila,
-                    new(Ancla("proveedores-eliminar"), "Eliminar proveedor",
-                        "Tocá «Eliminar proveedor» y confirmá. Aparece solo si no tiene órdenes de compra, cheques vigentes, saldo en la cuenta corriente ni reclamos al proveedor sin resolver; si los tiene, en su lugar está «Desactivar proveedor». El recorrido termina acá: lo confirmás vos.")
+                    new(Ancla("proveedores-eliminar"), "Eliminar",
+                        "Tocá «Eliminar» y confirmá. Aparece solo si no tiene órdenes de compra, cheques vigentes, saldo en la cuenta corriente ni reclamos al proveedor sin resolver; si los tiene, no aparece y lo podés desactivar. El recorrido termina acá: lo confirmás vos.")
                 ],
                 PermisosTarea: [ProveedoresEliminar],
                 Requisito: new("un proveedor sin órdenes de compra, cheques vigentes, saldos ni reclamos sin resolver", "proveedores-cargar")),
@@ -356,15 +354,15 @@ namespace TheBuryProject.Helpers.Ayuda
                 PermisosTarea: [ComprasCancelar],
                 Requisito: new("una orden de compra en Borrador", "orden-de-compra")),
 
-            // Cuentas por pagar. Comprobante y anticipo empiezan en la ficha del proveedor: desde «Nuevo comprobante» del listado hay que elegirlo
-            // y tocar «Continuar», que el recorrido no puede enviar.
+            // Cuentas por pagar. Comprobante y anticipo empiezan en la ficha del proveedor («Cargar factura o nota» y «Adelantar dinero» en su
+            // «Más»): desde «Nuevo comprobante» del listado de Cuentas por pagar hay que elegirlo y tocar «Continuar», que el recorrido no envía.
             new("proveedores-registrar-comprobante", "Registrar una factura del proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
                 [VistaProveedores, VistaProveedoresFilas, VistaProveedorContexto, "Views/CuentaPorPagar/Crear_tw.cshtml"],
                 [
                     BuscarProveedor,
                     VerProveedor,
                     MasDelProveedor,
-                    new("#proveedor-contexto-mas", "Nuevo comprobante", "Tocá «Nuevo comprobante».", AccionPaso.Tocar, Pantalla: ProveedorDetails),
+                    new("#proveedor-contexto-mas", "Cargar factura o nota", "Tocá «Cargar factura o nota».", AccionPaso.Tocar, Pantalla: ProveedorDetails),
                     new(Ancla("proveedores-comprobante-datos"), "El comprobante",
                         "Elegí el «Tipo» y escribí el «Número de comprobante» como figura en el papel, con su fecha de emisión y, si tiene, la de vencimiento.",
                         AccionPaso.Completar, Pantalla: CuentasCrear),
@@ -396,7 +394,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 PermisosTarea: [CuentasVer, CuentasPagar],
                 Requisito: new("un proveedor y un origen de fondos en Tesorería", "proveedores-cargar")),
             new("proveedores-aplicar-anticipo", "Usar un adelanto en facturas", Introduccion, ProveedorIndex, [ProveedoresVer],
-                [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaEstadoCuenta, "Views/CuentaPorPagar/Anticipo_tw.cshtml",
+                [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaProveedorContexto, VistaEstadoCuenta, "Views/CuentaPorPagar/Anticipo_tw.cshtml",
                  "Views/CuentaPorPagar/AplicarAnticipo_tw.cshtml", VistaUsarSaldo, VistaImputacion],
                 [
                     BuscarProveedor,
@@ -449,7 +447,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 PermisosTarea: [CuentasAnular],
                 Requisito: new("una factura de proveedor vigente, sin pagos aplicados", "proveedores-registrar-comprobante")),
             new("proveedores-anular-pago", "Anular un pago a un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
-                [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaEstadoCuenta, "Views/CuentaPorPagar/Pago_tw.cshtml", VistaAnular],
+                [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaProveedorContexto, VistaEstadoCuenta, "Views/CuentaPorPagar/Pago_tw.cshtml", VistaAnular],
                 [
                     BuscarProveedor,
                     VerProveedor,
@@ -464,7 +462,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 PermisosTarea: [CuentasVer, CuentasAnular],
                 Requisito: new("un pago registrado a un proveedor", "proveedores-registrar-pago")),
             new("proveedores-anular-anticipo", "Anular un anticipo", Introduccion, ProveedorIndex, [ProveedoresVer],
-                [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaEstadoCuenta, "Views/CuentaPorPagar/Anticipo_tw.cshtml", VistaAnular],
+                [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaProveedorContexto, VistaEstadoCuenta, "Views/CuentaPorPagar/Anticipo_tw.cshtml", VistaAnular],
                 [
                     BuscarProveedor,
                     VerProveedor,
@@ -480,7 +478,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 PermisosTarea: [CuentasVer, CuentasAnular],
                 Requisito: new("un anticipo vigente a un proveedor, sin aplicar a facturas", "proveedores-registrar-anticipo")),
             new("proveedores-anular-aplicacion", "Anular la aplicación de un anticipo", Introduccion, ProveedorIndex, [ProveedoresVer],
-                [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaEstadoCuenta, "Views/CuentaPorPagar/Anticipo_tw.cshtml", VistaAnular],
+                [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaProveedorContexto, VistaEstadoCuenta, "Views/CuentaPorPagar/Anticipo_tw.cshtml", VistaAnular],
                 [
                     BuscarProveedor,
                     VerProveedor,
@@ -523,7 +521,7 @@ namespace TheBuryProject.Helpers.Ayuda
                         AccionPaso.Completar)
                 ]),
             new("proveedores-cuenta-corriente", "Ver la cuenta corriente de un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
-                [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaEstadoCuenta],
+                [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaProveedorContexto, VistaEstadoCuenta],
                 [
                     BuscarProveedor,
                     VerProveedor,

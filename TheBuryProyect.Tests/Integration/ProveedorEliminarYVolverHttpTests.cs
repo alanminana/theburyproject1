@@ -97,7 +97,7 @@ public class ProveedorEliminarYVolverHttpTests(CustomWebApplicationFactory facto
     // ── S-13: qué ofrece el «Más» de la fila ──
 
     [Fact]
-    public async Task LaFila_OfreceEliminarSoloSinHistoria_YDesactivarAlQueLaTiene()
+    public async Task LaFila_OfreceEliminarSoloSinHistoria_YDesactivarOReactivarSegunElEstado()
     {
         var marca = Marca();
         var sinHistoria = await ProveedorAsync($"{marca} Sin historia");
@@ -109,19 +109,19 @@ public class ProveedorEliminarYVolverHttpTests(CustomWebApplicationFactory facto
 
         var html = await PaginaAsync(client, listado);
 
-        // Sin historia: «Eliminar proveedor», con la vuelta a esta misma dirección, y no «Desactivar».
+        // S-15 (tanda 6): el «Más» de la fila ofrece «Desactivar» a todo activo y «Eliminar» solo al que no tiene historia.
+        // Sin historia: «Eliminar», con la vuelta a esta misma dirección, y también «Desactivar».
         var fila = Fila(html, sinHistoria);
         var eliminar = Formulario(fila, "Delete", sinHistoria);
         Assert.NotNull(eliminar);
         Assert.Contains("data-proveedor-delete-form", eliminar);
         Assert.Contains("data-ayuda-ancla=\"proveedores-eliminar\"", eliminar);
         Assert.Equal(listado, Valor(eliminar!, "returnUrl"));
-        Assert.Null(Formulario(fila, "CambiarActividad", sinHistoria));
+        Assert.Equal("false", Valor(Formulario(fila, "CambiarActividad", sinHistoria)!, "activo"));
 
-        // Con una orden: no se puede eliminar; se ofrece «Desactivar proveedor» con su confirmación, la versión y la vuelta.
+        // Con una orden: no se puede eliminar; se ofrece «Desactivar» con su confirmación, la versión y la vuelta.
         fila = Fila(html, conOrden);
         Assert.DoesNotContain("data-proveedor-delete-form", fila);
-        Assert.DoesNotContain("Eliminar proveedor", fila);
         Assert.Contains($"popovertarget=\"proveedor-mas-{conOrden}\"", fila);
         var desactivar = Formulario(fila, "CambiarActividad", conOrden);
         Assert.NotNull(desactivar);
@@ -133,10 +133,14 @@ public class ProveedorEliminarYVolverHttpTests(CustomWebApplicationFactory facto
         Assert.Contains("data-prevent-double-submit", desactivar);
         Assert.Contains("__RequestVerificationToken", desactivar);
 
-        // Inactivo con historia: nada que ofrecer, sin «Más». Inactivo sin historia: se puede eliminar.
+        // Inactivo con historia: «Reactivar» (sin confirmación, porque no borra nada) y no «Eliminar». Inactivo sin historia: se
+        // puede eliminar.
         fila = Fila(html, inactivoConOrden);
-        Assert.DoesNotContain("popovertarget=", fila);
-        Assert.Null(Formulario(fila, "CambiarActividad", inactivoConOrden));
+        var reactivar = Formulario(fila, "CambiarActividad", inactivoConOrden);
+        Assert.NotNull(reactivar);
+        Assert.Equal("true", Valor(reactivar!, "activo"));
+        Assert.DoesNotContain("data-confirm", reactivar);
+        Assert.DoesNotContain("data-proveedor-delete-form", fila);
         Assert.NotNull(Formulario(Fila(html, inactivoSinHistoria), "Delete", inactivoSinHistoria));
     }
 

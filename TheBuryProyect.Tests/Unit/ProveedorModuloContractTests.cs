@@ -100,13 +100,19 @@ public class ProveedorModuloContractTests
         Assert.Contains("var eliminaFila = puedeEliminar && p.SePuedeEliminar;", resultados);
         Assert.True(resultados.IndexOf("@if (eliminaFila)", StringComparison.Ordinal) is var condicion && condicion >= 0
                     && condicion < resultados.IndexOf("data-proveedor-delete-form", StringComparison.Ordinal));
-        // «Desactivar proveedor» de la fila, con el permiso de editar (el mismo de CambiarActividad).
-        Assert.Contains("var desactivaFila = !eliminaFila && puedeEditar && p.Activo", resultados);
+        // «Desactivar» y «Reactivar» de la fila, con el permiso de editar (el mismo de CambiarActividad) y la versión que se ve. Desde la
+        // tanda 6 (S-15) «Desactivar» se ofrece también cuando se puede eliminar: el menú «Más» tiene las dos.
+        Assert.Contains("var cambiaActividad = puedeEditar && p.RowVersion is { Length: > 0 };", resultados);
+        Assert.Contains("var desactivaFila = cambiaActividad && p.Activo;", resultados);
+        Assert.Contains("var reactivaFila = cambiaActividad && !p.Activo;", resultados);
         // El vacío ofrece el alta solo con el permiso.
         Assert.True(resultados.IndexOf("@if (User.TienePermiso(\"proveedores\", \"create\"))", StringComparison.Ordinal)
                     < resultados.IndexOf("data-proveedor-modal=\"create\"", StringComparison.Ordinal));
-        // El botón Editar de la ficha vive en el encabezado común del proveedor, con el mismo permiso.
-        Assert.DoesNotContain("data-proveedor-modal=\"edit\"", details);
+        // El botón Editar de la ficha vive en el encabezado común del proveedor, con el mismo permiso. En la ficha, solo «Agregar
+        // productos» (S-01) abre el panel, en su sección, y también dentro de la condición del permiso.
+        Assert.True(details.IndexOf("@if (puedeEditar)", StringComparison.Ordinal) is var editaFicha && editaFicha >= 0
+                    && editaFicha < details.IndexOf("data-proveedor-modal=\"edit\"", StringComparison.Ordinal));
+        Assert.Contains("data-proveedor-modal-seccion=\"productos\"", details);
         var contexto = Leer("Views", "Shared", "_ProveedorContexto.cshtml");
         Assert.Contains("Model.MostrarEditar && User.TienePermiso(\"proveedores\", \"update\")", contexto);
         Assert.True(contexto.IndexOf("@if (puedeEditar)", StringComparison.Ordinal)
