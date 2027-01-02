@@ -188,14 +188,14 @@ quede en «Pendiente» también la deja abierta, salvo los problemas de uso info
 ### Proveedores y Órdenes de compra
 - [x] Cargar un proveedor: «Nuevo proveedor» → «Guardar proveedor» — `proveedores-cargar`
 - [x] Buscar un proveedor y leer su ficha: «Buscar», Activos / Inactivos / Todos, «Ver» — `proveedores-buscar`
-- [x] Modificar un proveedor: «Más» › «Editar proveedor» → «Guardar cambios» — `proveedores-editar`
-- [ ] Desactivar un proveedor: «Ver» → «Más» de la ficha › «Desactivar proveedor» → «Sí, desactivar» — `proveedores-desactivar`
+- [x] Modificar un proveedor: «Más» de la fila › «Editar datos» → «Guardar cambios» — `proveedores-editar`
+- [ ] Desactivar un proveedor: «Más» de la fila › «Desactivar» → «Sí, desactivar» — `proveedores-desactivar`
     - Falta probada sin datos: No
     - Falta pendiente: Correr el runner sin datos
-- [ ] Reactivar un proveedor: «Inactivos» → «Ver» → «Reactivar» — `proveedores-reactivar`
+- [ ] Reactivar un proveedor: «Inactivos» → «Más» de la fila › «Reactivar» — `proveedores-reactivar`
     - Falta probada sin datos: No
     - Falta pendiente: Correr el runner sin datos
-- [x] Eliminar un proveedor: «Más» › «Eliminar proveedor» (solo sin órdenes, cheques, saldo ni reclamos sin resolver) — `proveedores-eliminar`
+- [x] Eliminar un proveedor: «Más» de la fila › «Eliminar» (solo sin órdenes, cheques, saldo ni reclamos sin resolver) — `proveedores-eliminar`
 - [x] Anular los cheques del sistema anterior: ficha › «Cheques del sistema anterior» › motivo › «Anular los cheques» (B-6) — `proveedores-anular-cheques`
 - [x] Hacer una orden de compra: «Nueva orden» → «Proveedor» (buscador), «Buscar producto», «Agregar producto», cantidad y precio en la fila, «Descuento» y «Observaciones» plegados, «Ya se la mandé al proveedor» → «Guardar orden» — `orden-de-compra`
 - [x] Buscar una orden y ver su estado: «Buscar», Todas / Por enviar / Esperando mercadería / Para facturar / Recibidas / Canceladas, el número; en la ficha, el recorrido Pedida · Mercadería · Factura · Pago — `compras-seguir`
@@ -207,7 +207,7 @@ quede en «Pendiente» también la deja abierta, salvo los problemas de uso info
 - [x] Eliminar una orden en borrador: «Más» › «Eliminar» → «Eliminar la orden» — `compras-eliminar`
 
 ### Cuentas por pagar y Tesorería
-- [x] Registrar un comprobante del proveedor: ficha › «Más» › «Nuevo comprobante» (o «Nuevo comprobante» en Cuentas por pagar, con el buscador de proveedor) → Factura / Nota de débito / Nota de crédito, número, fecha, «Contado», «A 30 días» o «A 60 días», «Neto», «IVA» → «Registrar comprobante» — `proveedores-registrar-comprobante`
+- [x] Registrar un comprobante del proveedor: ficha › «Más» › «Cargar factura o nota» (o «Nuevo comprobante» en Cuentas por pagar, con el buscador de proveedor) → Factura / Nota de débito / Nota de crédito, número, fecha, «Contado», «A 30 días» o «A 60 días», «Neto», «IVA» → «Registrar comprobante» — `proveedores-registrar-comprobante`
 - [x] Pagarle a un proveedor: «Pagar» (fila) → lo a favor con «Usar en facturas», importe, medio, «Origen de los fondos» (o «Crear otra cuenta») → «Registrar pago de $ …» — `proveedores-registrar-pago`
 - [x] Adelantarle dinero: ficha › «Más» › «Adelantar dinero» (o la pestaña de «Registrar pago») → importe, medio y origen → «Registrar adelanto de $ …» — `proveedores-registrar-anticipo`
 - [x] Usar un adelanto en facturas: cuenta corriente › el adelanto → «Usar en facturas» (o desde «Tenés … a favor» del pago) → «Usar $ …» — `proveedores-aplicar-anticipo`
@@ -218,7 +218,7 @@ quede en «Pendiente» también la deja abierta, salvo los problemas de uso info
 - [x] Anular la aplicación de un anticipo: el anticipo → «Anular aplicación» → motivo → «Confirmar anulación» — `proveedores-anular-aplicacion`
 - [x] Anular la aplicación de una nota de crédito: la nota → «Anular aplicación» → motivo → «Confirmar anulación» — `proveedores-anular-aplicacion-nc`
 - [x] Ver lo que se le debe a los proveedores: «Saldo pendiente», Todos / Por pagar / Sin pagar / Pago parcial / Vencidos / Pagados, «Más filtros» — `proveedores-deuda`
-- [x] Ver la cuenta corriente de un proveedor: ficha › «Ver la cuenta corriente» → saldos y movimientos — `proveedores-cuenta-corriente`
+- [x] Ver la cuenta corriente de un proveedor: ficha › pestaña «Cuenta corriente» → saldos y movimientos — `proveedores-cuenta-corriente`
 - [x] Ver la antigüedad de la deuda: «Antigüedad de deuda» → «Proveedor» → «Ver» — `proveedores-antiguedad`
 - [x] Ver cuánto salió de cada origen: «Este mes» / «Mes pasado» / «Otro período» — `tesoreria-consultar`
 - [x] Cargar un origen de fondos: «Nuevo origen de fondos» → «Nombre», «Tipo», «Código» → «Guardar» — `tesoreria-nuevo-origen`

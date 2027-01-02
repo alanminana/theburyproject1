@@ -17,14 +17,15 @@
     var enPanel = EstadoActividadListado.EsPorDefecto(Model.Estado) ? 0 : 1;
 
     // Cada acción exige su permiso propio en ProveedorController (create/update/delete): la vista solo ofrece lo que el servidor
-    // va a aceptar. Editar y eliminar (proveedores.delete) están en la fila (_ProveedoresResultados); con solo lectura la fila
-    // queda con «Ver». Acá, el alta y los drawers.
+    // va a aceptar. Nueva orden, Registrar pago, Editar datos, Desactivar y Eliminar están en «Más» de la fila (_ProveedoresResultados);
+    // con solo lectura la fila queda con «Ver». Acá, el alta y los drawers.
     var puedeCrear = User.TienePermiso("proveedores", "create");
     var puedeEditar = User.TienePermiso("proveedores", "update");
 
     // Solo activos es el estado por defecto (un proveedor inactivo no recibe órdenes de compra ni reclamos nuevos): no cuenta
-    // como filtro aplicado, y los otros dos estados viajan explícitos.
-    var filtroProvActivo = !string.IsNullOrWhiteSpace(Model.SearchTerm) || !EstadoActividadListado.EsPorDefecto(Model.Estado);
+    // como filtro aplicado, y los otros dos estados viajan explícitos. Los filtros rápidos sí cuentan.
+    var filtroProvActivo = !string.IsNullOrWhiteSpace(Model.SearchTerm) || !EstadoActividadListado.EsPorDefecto(Model.Estado)
+                           || Model.ConDeudaVencida || Model.ConOrdenesEsperando;
 
     var modales = new ProveedorModalesViewModel
     {
@@ -71,8 +72,9 @@
 
         <div class="erp-listado__barra erp-listado__barra--busqueda">
             @* Búsqueda en vivo (erp-listado.js): pide solo la región de resultados con ?parcial=true. Activos o inactivos, en «Más
-               filtros»; el orden viaja oculto (lo cambia el encabezado «Proveedor»). Cambiar algo vuelve a la página 1. Las
-               herramientas del listado (Calidad de datos, planillas) van en el encabezado de la última columna (_ProveedoresResultados). *@
+               filtros»; el orden viaja oculto (lo cambia el encabezado «Proveedor») y el filtro rápido elegido también (lo cambian sus
+               botones, en _ProveedoresResultados). Cambiar algo vuelve a la página 1. Las herramientas del listado (Calidad de datos,
+               planillas) van en el encabezado de la última columna (_ProveedoresResultados). *@
             <form asp-action="Index" method="get" id="form-filtros" data-listado="proveedores-resultados" class="erp-listado__buscar" role="search"
                   aria-label="Buscar y filtrar proveedores">
                 @if (!string.IsNullOrWhiteSpace(Model.OrderBy))
@@ -80,11 +82,19 @@
                     <input type="hidden" name="orderBy" value="@Model.OrderBy" />
                     <input type="hidden" name="orderDirection" value="@Model.OrderDirection" />
                 }
+                @if (Model.ConDeudaVencida)
+                {
+                    <input type="hidden" name="conDeudaVencida" value="true" />
+                }
+                @if (Model.ConOrdenesEsperando)
+                {
+                    <input type="hidden" name="conOrdenesEsperando" value="true" />
+                }
                 <div class="erp-listado__campo">
                     <span class="material-symbols-outlined" aria-hidden="true">search</span>
-                    <label class="sr-only" for="filtro-buscar">Buscar por nombre, CUIT o email</label>
+                    <label class="sr-only" for="filtro-buscar">Buscar por nombre, CUIT, contacto, teléfono o email</label>
                     <input type="search" id="filtro-buscar" name="searchTerm" value="@Model.SearchTerm" class="input-erp" autocomplete="off"
-                           placeholder="Nombre, CUIT o email" />
+                           placeholder="Nombre, CUIT, contacto o teléfono" />
                 </div>
                 <button type="button" class="btn-erp-ghost" data-ayuda-ancla="proveedores-estados" popovertarget="proveedores-filtros">
                     <span class="material-symbols-outlined" aria-hidden="true">tune</span>

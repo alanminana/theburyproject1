@@ -712,23 +712,76 @@ namespace TheBuryProject.Services
 
             // Los mismos comprobantes que suma la cuenta corriente: todo lo vigente (un comprobante pagado tiene saldo 0).
             var comprobantes = _context.ComprobantesProveedor.AsNoTracking()
-                .Where(c => c.Tipo != TipoComprobanteProveedor.NotaCredito && c.Estado != EstadoComprobanteProveedor.Anulado);
+                .Where(c => c.Estado != EstadoComprobanteProveedor.Anulado);
             if (proveedorId.HasValue)
                 comprobantes = comprobantes.Where(c => c.ProveedorId == proveedorId.Value);
             var filas = await comprobantes
-                .Select(c => new { c.SaldoPendiente, c.FechaVencimiento })
+                .Select(c => new { c.Tipo, c.SaldoPendiente, c.FechaVencimiento })
                 .ToListAsync(); // se suma en memoria: SQLite no suma decimales
 
-            var facturas = filas.Where(f => f.SaldoPendiente > 0m).ToList();
-            // Tanda 7: lo que está a favor sale de la misma lectura que la columna «A favor sin usar» de «Por proveedor».
-            var aFavor = (await LeerAFavorSinUsarAsync(proveedorId)).Values;
+            var anticipos = _context.AnticiposProveedor.AsNoTracking().Where(a => !a.Anulado);
+            if (proveedorId.HasValue)
+                anticipos = anticipos.Where(a => a.ProveedorId == proveedorId.Value);
+            var vigentes = await anticipos.Select(a => new { a.Id, a.Monto }).ToListAsync();
+            var aplicado = vigentes.Count == 0
+                ? new Dictionary<int, decimal>()
+                : await CalcularSaldosAnticiposAsync(vigentes.Select(a => a.Id).ToList());
 
+            return ArmarDeuda(filas.Select(f => (f.Tipo, f.SaldoPendiente, f.FechaVencimiento)),
+                vigentes.Sum(a => a.Monto - aplicado.GetValueOrDefault(a.Id)), inicioHoy, dentroDe7);
+        }
+
+        public async Task<IReadOnlyDictionary<int, DeudaConProveedor>> ObtenerDeudaPorProveedorAsync(IReadOnlyCollection<int>? proveedorIds = null)
+        {
+            if (proveedorIds is { Count: 0 })
+                return new Dictionary<int, DeudaConProveedor>();
+
+            var inicioHoy = _reloj.InicioDiaComercial.Date;
+            var dentroDe7 = inicioHoy.AddDays(7);
+
+            var comprobantes = _context.ComprobantesProveedor.AsNoTracking()
+                .Where(c => c.Estado != EstadoComprobanteProveedor.Anulado);
+            var anticipos = _context.AnticiposProveedor.AsNoTracking().Where(a => !a.Anulado);
+            if (proveedorIds is not null)
+            {
+                comprobantes = comprobantes.Where(c => proveedorIds.Contains(c.ProveedorId));
+                anticipos = anticipos.Where(a => proveedorIds.Contains(a.ProveedorId));
+            }
+
+            var filas = await comprobantes
+                .Select(c => new { c.ProveedorId, c.Tipo, c.SaldoPendiente, c.FechaVencimiento })
+                .ToListAsync(); // se suma en memoria: SQLite no suma decimales
+            var vigentes = await anticipos.Select(a => new { a.Id, a.ProveedorId, a.Monto }).ToListAsync();
+            var aplicado = vigentes.Count == 0
+                ? new Dictionary<int, decimal>()
+                : await CalcularSaldosAnticiposAsync(vigentes.Select(a => a.Id).ToList());
+
+            var anticiposPorProveedor = vigentes
+                .GroupBy(a => a.ProveedorId)
+                .ToDictionary(g => g.Key, g => g.Sum(a => a.Monto - aplicado.GetValueOrDefault(a.Id)));
+            var filasPorProveedor = filas.ToLookup(f => f.ProveedorId);
+
+            // Solo los proveedores con algún comprobante o anticipo vigente: el resto no debe nada ni tiene nada a favor.
+            return filasPorProveedor.Select(g => g.Key).Union(anticiposPorProveedor.Keys)
+                .ToDictionary(
+                    id => id,
+                    id => ArmarDeuda(filasPorProveedor[id].Select(f => (f.Tipo, f.SaldoPendiente, f.FechaVencimiento)),
+                        anticiposPorProveedor.GetValueOrDefault(id), inicioHoy, dentroDe7));
+        }
+
+        /// <summary>«Le debés» desde los comprobantes vigentes y lo que queda de los anticipos: una sola regla para uno o varios proveedores.</summary>
+        private static DeudaConProveedor ArmarDeuda(
+            IEnumerable<(TipoComprobanteProveedor Tipo, decimal SaldoPendiente, DateTime? FechaVencimiento)> comprobantes,
+            decimal anticiposSinUsar, DateTime inicioHoy, DateTime dentroDe7)
+        {
+            var filas = comprobantes.ToList();
+            var facturas = filas.Where(f => f.Tipo != TipoComprobanteProveedor.NotaCredito && f.SaldoPendiente > 0m).ToList();
             return new DeudaConProveedor
             {
                 FacturasSinPagar = facturas.Sum(f => f.SaldoPendiente),
                 FacturasSinPagarCantidad = facturas.Count,
-                NotasCreditoSinUsar = aFavor.Sum(a => a.NotasCredito),
-                AnticiposSinUsar = aFavor.Sum(a => a.Anticipos),
+                NotasCreditoSinUsar = filas.Where(f => f.Tipo == TipoComprobanteProveedor.NotaCredito).Sum(f => f.SaldoPendiente),
+                AnticiposSinUsar = anticiposSinUsar,
                 Vencido = facturas.Where(f => f.FechaVencimiento.HasValue && f.FechaVencimiento.Value.Date < inicioHoy)
                     .Sum(f => f.SaldoPendiente),
                 VenceEn7Dias = facturas.Where(f => f.FechaVencimiento.HasValue && f.FechaVencimiento.Value.Date >= inicioHoy
@@ -767,7 +820,7 @@ namespace TheBuryProject.Services
             }
 
             // Lo que está a favor sin usar (notas de crédito y anticipos vigentes) va en su propia columna: no se descuenta de los
-            // tramos. Es la misma lectura que resta «Le debés» (ObtenerDeudaAsync), así las dos cifras no se separan. Un proveedor que
+            // tramos. Es la misma regla con que «Le debés» (ArmarDeuda) resta lo que está a favor; CuentaPorPagarServiceTests compara las dos cifras. Un proveedor que
             // solo tiene saldo a favor también figura.
             foreach (var (id, aFavor) in await LeerAFavorSinUsarAsync(proveedorId))
             {
@@ -788,8 +841,8 @@ namespace TheBuryProject.Services
 
         /// <summary>
         /// Lo que está a favor sin usar, por proveedor: las notas de crédito vigentes por su saldo y los anticipos vigentes por lo que no
-        /// se aplicó. Una sola lectura para «Le debés» (<see cref="ObtenerDeudaAsync"/>) y para «Por proveedor»
-        /// (<see cref="ObtenerAntiguedadAsync"/>). <paramref name="proveedorId"/> nulo = todos.
+        /// se aplicó, con el nombre del proveedor (también figura el que solo tiene saldo a favor). La usa «Por proveedor»
+        /// (<see cref="ObtenerAntiguedadAsync"/>), con la misma regla que «Le debés» (<see cref="ArmarDeuda"/>). <paramref name="proveedorId"/> nulo = todos.
         /// </summary>
         private async Task<Dictionary<int, AFavorSinUsar>> LeerAFavorSinUsarAsync(int? proveedorId)
         {

@@ -1,11 +1,17 @@
-/* proveedor-module.css — Proveedores: listado (sobre erp-listado.css), ficha y drawers de alta y edición. Las piezas comunes y la escala
-   de lectura están en erp-legible.css; acá solo el reparto propio de cada pantalla, con sus tokens (sin tamaños propios). */
+/* proveedor-module.css — Proveedores: el listado (sobre erp-listado.css). La ficha va en proveedor-ficha.css y los paneles de alta
+   y edición en proveedor-panel.css. Las piezas comunes y la escala de lectura están en erp-legible.css; acá solo el reparto propio de la pantalla, con sus tokens (sin tamaños propios). */
 
 /* ---------- Listado -------------------------------------------------------- */
 /* Armado como el listado de Clientes (erp-listado.css): las pestañas en la tarjeta, la búsqueda con «Más filtros» y «Nuevo
-   proveedor», el conteo, y las herramientas (Calidad de datos, planillas) en el encabezado de la última columna. */
+   proveedor», los filtros rápidos con su cantidad, el conteo, y las herramientas (Calidad de datos, planillas) en el encabezado de
+   la última columna. Columnas: Proveedor (nombre, CUIT y contacto), Le debés y Órdenes abiertas (cada una con su permiso),
+   Teléfono y las acciones. */
 .proveedores-tabla {
     width: 100%;
+}
+
+.proveedores-tabla :is(th, td) {
+    vertical-align: middle;
 }
 
 .proveedores-tabla [data-col="numero"] {
@@ -29,11 +35,30 @@
     color: var(--erp-fg-2);
 }
 
-.proveedores-tabla [data-col="telefono"] {
-    width: clamp(12rem, 22%, 20rem);
+/* El nombre se lleva lo que sobra; los datos de al lado, solo lo que piden. */
+.proveedores-tabla :is([data-col="deuda"], [data-col="ordenes"]) {
+    width: clamp(9rem, 15%, 13rem);
 }
 
-.proveedores-compra {
+.proveedores-tabla [data-col="telefono"] {
+    width: clamp(10rem, 16%, 16rem);
+}
+
+/* «Le debés»: el importe, o «Tenés a favor» si lo a favor supera a lo que falta pagar, y debajo lo vencido. */
+.proveedores-deuda {
+    display: block;
+    font-weight: 600;
+    color: var(--erp-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.proveedores-importe,
+.proveedores-vencido {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.proveedores-ordenes {
     display: block;
     color: var(--erp-fg-1);
 }
@@ -43,6 +68,7 @@
 }
 
 .proveedores-sin-dato {
+    display: block;
     color: var(--erp-fg-3);
 }
 
@@ -55,681 +81,53 @@
     color: var(--pal-danger-300);
 }
 
-/* Lo que se compra cuenta solo con ancho de escritorio. */
-@media (width < 1280px) {
-    .proveedores-tabla [data-col="compra"] {
-        display: none;
-    }
-}
-
-/* Tableta y ventana chica: el teléfono pasa debajo del nombre (erp-listado__solo-tablet) y deja lugar a las acciones. */
+/* Tableta y ventana chica: el teléfono pasa debajo del nombre (erp-listado__solo-tablet) y deja lugar a la deuda, las órdenes y
+   las acciones. */
 @media (640px <= width < 1280px) {
     .proveedores-tabla:where(:not([data-erp-tarjetas])) [data-col="telefono"] {
         display: none;
     }
+
+    .proveedores-tabla:where(:not([data-erp-tarjetas])) :is([data-col="deuda"], [data-col="ordenes"]) {
+        width: auto;
+    }
 }
 
+/* Teléfono: la lista empieza más arriba (P-13). Los filtros rápidos, más juntos, pegados al conteo. */
 @media (width < 640px) {
     .proveedores :is(.erp-listado__barra, .erp-listado__herramientas-vacio) {
         padding-inline: .75rem;
     }
+
+    .proveedores .proveedores-rapidos {
+        padding-bottom: .5rem;
+    }
+
+    .proveedores-rapidos .erp-filtros-rapidos {
+        gap: .375rem;
+    }
 }
 
-/* Tarjeta (teléfono o lugar angosto, erp-listado.css): el nombre y el CUIT con el estado al lado; debajo, el teléfono. */
-.proveedores-tabla:where([data-erp-tarjetas]) > tbody > tr > td[data-col="telefono"] {
-    grid-row: 2;
+/* Tarjeta (teléfono o lugar angosto, erp-listado.css): el nombre y el CUIT con el estado al lado; debajo, «Le debés $ X · vencido
+   $ Y», las órdenes esperando mercadería y el teléfono; al pie, Ver y Más. El contacto y «sin órdenes» no suman a la tarjeta. */
+.proveedores-tabla:where([data-erp-tarjetas]) > tbody > tr > td:is([data-col="deuda"], [data-col="ordenes"], [data-col="telefono"]) {
     grid-column: 1 / -1;
+    width: auto;
 }
 
 .proveedores-tabla:where([data-erp-tarjetas]) [data-col="numero"] {
     min-width: 0;
 }
 
-/* ---------- Ficha ---------------------------------------------------------- */
-.proveedor-ficha {
-    display: grid;
-    gap: 1rem;
-    min-width: 0;
+.proveedores-tabla:where([data-erp-tarjetas]) [data-col="deuda"] > :is(.proveedores-deuda, .proveedores-sin-dato, .proveedores-vencido) {
+    display: inline;
 }
 
-.proveedor-ficha > * {
-    min-width: 0;
+.proveedores-tabla:where([data-erp-tarjetas]) .proveedores-vencido {
+    font-size: inherit;
 }
 
-/* El encabezado común trae su propio margen inferior: en la ficha lo da el espacio entre secciones. */
-.proveedor-ficha > .proveedor-contexto {
-    margin-bottom: 0;
-}
-
-.proveedor-ficha__resumen {
-    display: grid;
-    gap: 1.25rem 2.5rem;
-}
-
-.proveedor-ficha__principal {
-    display: grid;
-    justify-items: start;
-    gap: .5rem;
-}
-
-.proveedor-ficha__principal .erp-total__otra {
-    max-width: 34rem;
-}
-
-.proveedor-ficha__datos {
-    align-content: center;
-}
-
-/* erp-datos anula el margen que deja el título de la sección: se devuelve. */
-.proveedor-ficha .erp-seccion__titulo + .erp-datos {
-    margin-top: .875rem;
-}
-
-/* Datos del proveedor: columnas que entran un email entero. */
-.proveedor-ficha__info > .erp-datos {
-    grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
-}
-
-.proveedor-ficha__aclaracion {
-    display: block;
-    font-size: var(--erp-fs-apoyo);
-    font-weight: 400;
-    color: var(--erp-fg-2);
-}
-
-.proveedor-ficha__cuerpo {
-    display: grid;
-    gap: 1rem;
-}
-
-.proveedor-ficha__lateral {
-    display: grid;
-    align-content: start;
-    gap: 1rem;
-}
-
-.proveedor-ficha__subtitulo {
-    margin-top: 1.5rem;
-    font-size: var(--erp-fs-lectura);
-    font-weight: 700;
-}
-
-.proveedor-ficha__nota {
-    margin-top: .5rem;
-    padding: .75rem 1rem;
-    color: var(--erp-fg-1);
-    white-space: pre-line;
-    background: var(--pal-neutral-800);
-    border-radius: .75rem;
-}
-
-.proveedor-ficha__subtitulo + .proveedor-ficha__vacio {
-    margin-top: .375rem;
-}
-
-.proveedor-ficha__vacio {
-    color: var(--erp-fg-2);
-}
-
-.proveedor-ficha__etiquetas {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .5rem;
-}
-
-.proveedor-ficha__etiquetas > li {
-    padding: .25rem .75rem;
-    font-size: var(--erp-fs-apoyo);
-    font-weight: 600;
-    color: var(--erp-fg-1);
-    background: var(--pal-neutral-800);
-    border: 1px solid var(--pal-neutral-600);
-    border-radius: 999px;
-}
-
-/* Productos: la tabla del listado, de borde a borde en la sección (.erp-seccion > .erp-listado__region, erp-listado.css). */
-.erp-seccion.proveedor-ficha__productos {
-    overflow: clip;
-}
-
-.proveedor-ficha__productos-encabezado {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: .5rem 1rem;
-    padding-bottom: 1rem;
-}
-
-.proveedor-ficha__productos-encabezado > * {
-    margin-top: 0;
-}
-
-/* Tarjeta (erp-listado.css): el producto arriba a todo el ancho; la marca y el stock debajo, y el costo abajo a la derecha. */
-.proveedor-productos__nombre {
-    display: block;
-}
-
-.proveedor-productos:where([data-erp-tarjetas]) > tbody > tr > td[data-col="numero"] {
-    grid-column: 1 / -1;
-}
-
-.erp-tabla tbody .proveedor-productos__mensaje {
-    padding: 2rem 1rem;
-    text-align: center;
-    color: var(--erp-fg-1);
-}
-
-.erp-tabla tbody .proveedor-productos__mensaje--error {
-    color: var(--pal-danger-300);
-}
-
-/* Tablet: categorías y marcas, una al lado de la otra. */
-@media (640px <= width < 1024px) {
-    .proveedor-ficha__lateral {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-@media (width >= 1024px) {
-    /* El dato principal a la izquierda con ancho propio; los demás datos, en columnas a su derecha. */
-    .proveedor-ficha__resumen {
-        grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
-        align-items: center;
-    }
-
-    /* Sin dato principal (sin permiso de órdenes ni de cuenta corriente), los datos usan todo el ancho. */
-    .proveedor-ficha__resumen > .proveedor-ficha__datos:first-child {
-        grid-column: 1 / -1;
-    }
-
-    .proveedor-ficha__cuerpo {
-        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    }
-
-    .proveedor-ficha__productos {
-        grid-column: 1 / -1;
-    }
-}
-
-@media (width < 640px) {
-    /* Teléfono: los datos del resumen, de a dos; «Qué le compramos» en su renglón. */
-    .proveedor-ficha__datos {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .proveedor-ficha__datos > [data-prov-indicador="compra"] {
-        grid-column: 1 / -1;
-    }
-
-    .erp-seccion.proveedor-ficha__productos {
-        padding-top: 1rem;
-    }
-
-    .proveedor-ficha__productos-encabezado {
-        padding-inline: 1rem;
-    }
-
-    /* Tarjetas: cada producto es una tarjeta dentro de la sección. */
-    .proveedor-ficha__tabla {
-        padding: 0 1rem 1rem;
-    }
-}
-
-/* ---------- Drawers de alta y edición -------------------------------------- */
-.prov-drawer__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    padding: 1rem 1.5rem;
-    border-bottom: 1px solid var(--pal-neutral-800);
-}
-
-.prov-drawer__crumb {
-    margin: 0 0 .125rem;
-    font-size: var(--erp-fs-apoyo);
-    font-weight: 600;
-    color: var(--erp-fg-2);
-}
-
-.prov-drawer__title {
-    margin: 0;
-    font-size: var(--erp-fs-titulo);
-    font-weight: 700;
-    line-height: 1.25;
-    color: var(--erp-text);
-}
-
-/* Cerrar el drawer: objetivo táctil de 44px. */
-.prov-drawer__header .btn-erp-icon {
-    min-width: var(--erp-control-principal);
-    min-height: var(--erp-control-principal);
-}
-
-.prov-drawer__body {
-    padding: 1.5rem;
-}
-
-.prov-drawer__footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: .75rem;
-    padding: .875rem 1.5rem;
-    border-top: 1px solid var(--pal-neutral-800);
-    background: var(--pal-neutral-925);
-}
-
-.prov-loading {
-    position: absolute;
-    inset: 0;
-    z-index: 10;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: .75rem;
-    background: color-mix(in srgb, var(--pal-neutral-900) 70%, transparent);
-}
-
-.prov-loading[hidden] {
+.proveedores-tabla:where([data-erp-tarjetas]) .proveedores-contacto,
+.proveedores-tabla:where([data-erp-tarjetas]) > tbody > tr > td[data-col="ordenes"]:has(.proveedores-sin-ordenes) {
     display: none;
-}
-
-.prov-loading__texto {
-    font-weight: 600;
-    color: var(--erp-fg-1);
-}
-
-@media (width < 640px) {
-    .prov-drawer__header {
-        padding: .875rem 1rem;
-    }
-
-    .prov-drawer__body {
-        padding: 1rem;
-    }
-
-    /* Guardar y Cancelar quedan al alcance del pulgar y con el mismo peso. */
-    .prov-drawer__footer {
-        padding: .75rem 1rem;
-    }
-
-    .prov-drawer__footer > * {
-        flex: 1 1 auto;
-        justify-content: center;
-        white-space: nowrap;
-    }
-}
-
-/* Resumen de errores del servidor (arriba del formulario). */
-.prov-summary {
-    display: flex;
-    align-items: flex-start;
-    gap: .75rem;
-    margin-bottom: 1.25rem;
-    padding: .875rem 1rem;
-    color: var(--pal-danger-300);
-    background: color-mix(in srgb, var(--pal-danger-500) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--pal-danger-400) 30%, transparent);
-    border-radius: .75rem;
-}
-
-.prov-summary[hidden] {
-    display: none;
-}
-
-.prov-summary:focus {
-    outline: 2px solid var(--pal-danger-400);
-    outline-offset: 2px;
-}
-
-.prov-summary__icon {
-    flex: none;
-    color: var(--pal-danger-400);
-}
-
-.prov-summary__title {
-    margin: 0 0 .25rem;
-    font-weight: 700;
-}
-
-.prov-summary__list {
-    margin: 0;
-    padding-left: 1.25rem;
-    list-style: disc;
-}
-
-/* Campos */
-.prov-obligatorios {
-    margin-bottom: 1rem;
-    font-size: var(--erp-fs-apoyo);
-    color: var(--erp-fg-2);
-}
-
-.prov-requerido {
-    color: var(--pal-danger-300);
-}
-
-.prov-field-error[hidden] {
-    display: none;
-}
-
-.input-erp.prov-invalid,
-.select-erp.prov-invalid {
-    border-color: var(--pal-danger-500);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--pal-danger-500) 18%, transparent);
-}
-
-/* Aviso no bloqueante bajo el CUIT (dígito verificador). */
-.prov-hint.prov-hint--warn {
-    font-weight: 600;
-    color: var(--pal-warning-300);
-}
-
-.prov-plegables {
-    margin-top: 1.5rem;
-}
-
-/* Lo que tiene cada plegable, en un renglón: si no entra, se corta. */
-.prov-plegables summary > .erp-seccion__resumen {
-    min-width: 0;
-    max-width: 60%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-/* En el teléfono va debajo del título, entero. */
-@media (width < 640px) {
-    .prov-plegables > details > summary {
-        flex-wrap: wrap;
-        row-gap: .125rem;
-    }
-
-    .prov-plegables summary > .erp-seccion__resumen {
-        flex-basis: 100%;
-        max-width: none;
-        margin-inline-start: 1.25rem;
-        white-space: normal;
-        text-align: start;
-    }
-}
-
-.prov-compra {
-    display: grid;
-    gap: 1rem;
-}
-
-.prov-fieldset {
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-}
-
-.prov-fieldset > legend {
-    margin-bottom: .375rem;
-    padding: 0;
-}
-
-.prov-cuenta {
-    font-weight: 400;
-    color: var(--erp-fg-2);
-}
-
-.prov-cantidad {
-    font-weight: 700;
-    color: var(--erp-fg-1);
-}
-
-.prov-activo {
-    align-items: flex-start;
-    margin-top: 1.25rem;
-    padding: .75rem 1rem;
-    border: 1px solid var(--erp-seccion-borde);
-    border-radius: .75rem;
-}
-
-.prov-activo > input {
-    margin-top: .125rem;
-}
-
-.prov-activo__titulo {
-    display: block;
-    font-weight: 600;
-}
-
-/* Buscador de productos */
-.prov-search-input {
-    padding-left: 2.5rem;
-}
-
-.prov-buscar__icono {
-    position: absolute;
-    top: 50%;
-    left: .75rem;
-    translate: 0 -50%;
-    font-size: 1.25rem;
-    color: var(--erp-fg-2);
-    pointer-events: none;
-}
-
-.picker-chips-container {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .5rem;
-    margin-top: .75rem;
-}
-
-.picker-chips-container:empty {
-    display: none;
-}
-
-.picker-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: .125rem;
-    max-width: 100%;
-    padding-left: .75rem;
-    font-size: var(--erp-fs-apoyo);
-    font-weight: 600;
-    color: var(--erp-fg-1);
-    background: var(--pal-neutral-800);
-    border: 1px solid var(--pal-neutral-600);
-    border-radius: .625rem;
-}
-
-.picker-chip__texto {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-/* Quitar un producto: un botón de 40 px, no una cruz chiquita. */
-.picker-chip-remove {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: var(--erp-control);
-    height: var(--erp-control);
-    color: var(--erp-fg-2);
-    border-radius: .5rem;
-}
-
-.picker-chip-remove:hover {
-    color: var(--erp-text);
-    background: var(--pal-neutral-700);
-}
-
-.picker-chip-remove:focus-visible {
-    outline: 2px solid var(--erp-primary);
-    outline-offset: -2px;
-}
-
-.picker-chip-remove .material-symbols-outlined {
-    font-size: 1.25rem;
-}
-
-.picker-auto-note {
-    margin-top: .5rem;
-    font-size: var(--erp-fs-apoyo);
-    color: var(--erp-fg-1);
-}
-
-.picker-auto-note:empty {
-    display: none;
-}
-
-/* La lista de resultados se dibuja en <body> (fuera de .erp-legible): sus tamaños van acá. */
-.picker-lista {
-    margin: 0;
-    padding: .25rem 0;
-    overflow-y: auto;
-    list-style: none;
-}
-
-.picker-opcion {
-    display: flex;
-    align-items: center;
-    gap: .75rem;
-    min-height: var(--erp-control-principal);
-    padding: .5rem .875rem;
-    cursor: pointer;
-}
-
-.picker-opcion + .picker-opcion {
-    border-top: 1px solid var(--pal-neutral-800);
-}
-
-.picker-opcion:hover,
-.picker-opcion[aria-selected="true"] {
-    background: color-mix(in srgb, var(--pal-accent) 14%, transparent);
-}
-
-.picker-opcion--elegida {
-    cursor: default;
-}
-
-.picker-opcion--elegida:hover {
-    background: transparent;
-}
-
-.picker-opcion__texto {
-    flex: 1;
-    min-width: 0;
-}
-
-.picker-opcion__nombre,
-.picker-opcion__dato {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.picker-opcion__nombre {
-    font-size: var(--erp-fs-lectura);
-    font-weight: 600;
-    color: var(--erp-text);
-}
-
-.picker-opcion--elegida .picker-opcion__nombre {
-    color: var(--erp-fg-3);
-}
-
-.picker-opcion__dato {
-    font-size: var(--erp-fs-apoyo);
-    color: var(--erp-fg-2);
-}
-
-.picker-opcion__icono {
-    flex: none;
-    font-size: 1.25rem;
-    color: var(--erp-fg-2);
-}
-
-.picker-opcion--elegida .picker-opcion__icono {
-    color: var(--erp-primary);
-}
-
-.picker-lista__aviso {
-    padding: .75rem 1rem;
-    font-size: var(--erp-fs-apoyo);
-    text-align: center;
-    color: var(--erp-fg-2);
-}
-
-/* Categorías y marcas: listas de casillas con scroll propio, y su filtro (texto y «Solo marcadas»). */
-.prov-check-filter {
-    display: flex;
-    align-items: center;
-    gap: .5rem;
-    margin-bottom: .5rem;
-}
-
-.prov-check-search {
-    flex: 1 1 auto;
-    min-width: 0;
-}
-
-/* La cruz nativa del type="search" viene azul del navegador y no pertenece a la paleta. */
-.prov-check-search::-webkit-search-cancel-button {
-    display: none;
-    -webkit-appearance: none;
-}
-
-.prov-check-only {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: .5rem;
-    min-height: var(--erp-control-principal);
-    font-size: var(--erp-fs-apoyo);
-    font-weight: 600;
-    color: var(--erp-fg-1);
-    white-space: nowrap;
-    cursor: pointer;
-}
-
-.prov-check-list {
-    display: flex;
-    flex-direction: column;
-    max-height: 12rem;
-    overflow-y: auto;
-    padding: .25rem;
-    background: var(--pal-neutral-875);
-    border: 1px solid var(--pal-neutral-700);
-    border-radius: .625rem;
-}
-
-.prov-check {
-    display: flex;
-    align-items: center;
-    gap: .625rem;
-    min-height: var(--erp-control-principal);
-    padding: .25rem .625rem;
-    color: var(--erp-fg-1);
-    border-radius: .5rem;
-    cursor: pointer;
-}
-
-.prov-check:hover {
-    background: color-mix(in srgb, var(--pal-neutral-50) 6%, transparent);
-}
-
-.prov-check[hidden] {
-    display: none;
-}
-
-@media (width < 480px) {
-    .prov-check-filter {
-        flex-wrap: wrap;
-    }
-
-    .prov-check-search {
-        flex-basis: 100%;
-    }
 }

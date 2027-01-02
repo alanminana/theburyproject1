@@ -476,6 +476,13 @@ Qué se hizo en la ayuda del ERP, en orden de fecha, con su evidencia. Matriz: [
   - U-R4 mejora en el pago: el buscador reemplaza al desplegable, pero elegir el proveedor sigue siendo un paso aparte («Continuar»).
 - **Pruebas.** `AyudaRotulosTests`, `AyudaCatalogoTests` y `AyudaManualHttpTests`.
 
+## 2027-01-01 — Proveedores, tanda 6 (listado, ficha y paneles)
+
+- **Guía** «Cargar y consultar un proveedor», reescrita con el listado («Le debés», órdenes abiertas, filtros rápidos), el panel y la ficha nuevos.
+- **Recorridos:** editar, desactivar, reactivar y eliminar pasan al «Más» de la fila; «Cargar factura o nota» reemplaza a «Nuevo comprobante» en la ficha; los que iban a la cuenta corriente usan la pestaña (ancla `proveedores-tab-cuenta`).
+- **Captura** `proveedores/cargar-un-proveedor/listado`, regenerada a 1366 y 390 con datos inventados.
+- **Runner:** los 14 recorridos de proveedores llegan al final a 1366 y 390. Reactivar y eliminar necesitan la lista ya filtrada (`RECORRIDOS_FILTRO`), porque el runner no elige filtros ni escribe en el buscador.
+
 ## 2027-01-01 — Proveedores: armar, mandar y recibir la orden, y cargar su factura desde la orden
 
 - **Qué cambió en las pantallas** (rediseño integral de Proveedores, tandas 4 y 5):

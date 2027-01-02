@@ -21,6 +21,8 @@ namespace TheBuryProject.Tests.Integration;
 /// como en el Catálogo (D7: <c>GetProductos</c> ni lo manda sin el permiso).
 /// S-02 (D11 A): «Le debés» es la misma cifra que el saldo neto de la cuenta corriente, con su desglose (parcial compartida
 /// <c>CuentaPorPagar/_LeDebes</c>), y sin <c>cuentasporpagar.view</c> no llega nada de la deuda.
+/// S-01 (tanda 6): «Le debés» pasa a las cifras del encabezado común (<c>proveedor-cifra</c>, antes de las pestañas) con el mismo
+/// indicador; sin <c>cuentasporpagar.view</c>, «Total en órdenes» sigue siendo el dato principal de la ficha.
 /// </summary>
 [Collection("HttpIntegration.1")]
 public class ProveedorDetailsIndicadoresPermisoHttpTests(CustomWebApplicationFactory factory)
@@ -147,7 +149,7 @@ public class ProveedorDetailsIndicadoresPermisoHttpTests(CustomWebApplicationFac
     {
         var html = await DetalleAsync("proveedores.view", "ordenescompra.view", "cuentasporpagar.view");
 
-        Assert.Matches("class=\"proveedor-ficha__principal\" data-prov-indicador=\"saldo\"", html);
+        Assert.Matches("class=\"proveedor-cifra\" data-prov-indicador=\"saldo\"", html);
         Assert.Contains("Le debés", html);
         Assert.Contains(SaldoTexto, html);
         Assert.Contains($"href=\"/CuentaPorPagar/EstadoCuenta?proveedorId={_proveedorId}\"", html);
@@ -180,7 +182,8 @@ public class ProveedorDetailsIndicadoresPermisoHttpTests(CustomWebApplicationFac
 
         Assert.DoesNotContain("data-prov-indicador=\"saldo\"", html);
         Assert.DoesNotContain(SaldoTexto, html);
-        Assert.DoesNotContain("Ver la cuenta corriente", html);
+        Assert.DoesNotContain("Ver todo en Cuenta corriente", html);
+        Assert.DoesNotContain("data-prov-indicador=\"vencido\"", html);
         Assert.Matches("class=\"proveedor-ficha__principal\" data-prov-indicador=\"total-ordenes\"", html);
         Assert.Contains(TotalOrdenesTexto, html);
         Assert.Contains("data-puede-ver-costo=\"false\"", html);
@@ -278,7 +281,7 @@ public class ProveedorDetailsIndicadoresPermisoHttpTests(CustomWebApplicationFac
         using var client = await factory.ClienteConPermisosAsync("proveedores.view", "cuentasporpagar.view");
         var html = await LeerAsync(client, $"/Proveedor/Details/{id}");
 
-        var principal = Regex.Match(html, "<div class=\"proveedor-ficha__principal\" data-prov-indicador=\"saldo\">.*?</dl>", RegexOptions.Singleline);
+        var principal = Regex.Match(html, "<div class=\"proveedor-cifra\" data-prov-indicador=\"saldo\">.*?</dl>", RegexOptions.Singleline);
         Assert.True(principal.Success, "falta «Le debés» como dato principal");
         Assert.Matches("<dl class=\"erp-datos\">\\s*<div class=\"erp-total\" data-le-debes>", principal.Value);
         Assert.Contains("<dt class=\"erp-total__etiqueta\">Le debés</dt>", principal.Value);
@@ -329,7 +332,8 @@ public class ProveedorDetailsIndicadoresPermisoHttpTests(CustomWebApplicationFac
         // El texto de «Le debés» también está en la guía de ayuda de la pantalla: se busca el dato, no la palabra.
         Assert.DoesNotContain("data-prov-indicador=\"saldo\"", html);
         Assert.DoesNotContain("data-le-debes", html);
-        Assert.DoesNotContain("Ver la cuenta corriente", html);
+        Assert.DoesNotContain("data-prov-indicador=\"vencido\"", html);
+        Assert.DoesNotContain("Ver todo en Cuenta corriente", html);
         foreach (var importe in new[] { 4_264.22m, 5_013.57m, 749.35m, 431.29m, 318.06m })
             Assert.DoesNotContain(CuentaPorPagarUiHelper.Moneda(importe), html);
     }

@@ -218,8 +218,9 @@ namespace TheBuryProject.Services
                 var alertasActivasPorCredito = (await _context.AlertasCobranza.ConCreditosEnDolares()
                     .Where(a => creditoIds.Contains(a.CreditoId) &&
                                 !a.Resuelta &&
-                                a.Tipo == TipoAlertaCobranza.CuotaVencida &&
+                                (a.Tipo == TipoAlertaCobranza.CuotaVencida || a.Tipo == TipoAlertaCobranza.MoraElevada) &&
                                 !a.IsDeleted)
+                    .OrderBy(a => a.Id)
                     .ToListAsync(ct))
                     .GroupBy(a => a.CreditoId)
                     .ToDictionary(g => g.Key, g => g.First());
@@ -981,7 +982,6 @@ namespace TheBuryProject.Services
                         AlertasActivas = g.Count(),
                         TienePromesaActiva = g.Any(a => a.FechaPromesaPago != null && a.FechaPromesaPago >= hoy),
                         FechaPromesa = g.Where(a => a.FechaPromesaPago >= hoy).Max(a => a.FechaPromesaPago),
-                        TieneAcuerdoActivo = g.Any(a => a.EstadoGestion == EstadoGestionCobranza.AcuerdoActivo),
                         FechaUltimaAlerta = g.Max(a => a.FechaAlerta)
                     })
                     .ToList();
@@ -1002,6 +1002,14 @@ namespace TheBuryProject.Services
 
                 var contactosDict = contactosData.ToDictionary(c => c.ClienteId);
 
+                // El acuerdo es la autoridad (como en la ficha y el tablero): la alerta no guarda que existe uno.
+                var conAcuerdoActivo = (await _context.AcuerdosPago
+                    .Where(a => !a.IsDeleted && a.Estado == EstadoAcuerdo.Activo && clienteIds.Contains(a.ClienteId))
+                    .Select(a => a.ClienteId)
+                    .Distinct()
+                    .ToListAsync())
+                    .ToHashSet();
+
                 // Mapear a ViewModel
                 var clientes = clientesData.Select(c =>
                 {
@@ -1018,13 +1026,13 @@ namespace TheBuryProject.Services
                         DiasMaxAtraso = c.DiasMaxAtraso,
                         MontoVencido = c.MontoVencido,
                         PrioridadMaxima = c.PrioridadMaxima,
-                        EstadoGestion = c.EstadoGestion,
+                        EstadoGestion = conAcuerdoActivo.Contains(c.ClienteId) ? EstadoGestionCobranza.AcuerdoActivo : c.EstadoGestion,
                         AlertasActivas = c.AlertasActivas,
                         UltimoContacto = contacto?.UltimoContacto,
                         ProximoContacto = contacto?.ProximoContacto,
                         TienePromesaActiva = c.TienePromesaActiva,
                         FechaPromesa = c.FechaPromesa,
-                        TieneAcuerdoActivo = c.TieneAcuerdoActivo,
+                        TieneAcuerdoActivo = conAcuerdoActivo.Contains(c.ClienteId),
                         TotalContactos = contacto?.TotalContactos ?? 0,
                         FechaUltimaAlerta = c.FechaUltimaAlerta
                     };

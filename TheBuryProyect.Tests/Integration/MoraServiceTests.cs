@@ -1867,6 +1867,39 @@ public class MoraServiceTests : IDisposable
         return cuota;
     }
 
+    // U-R23: la búsqueda de la alerta existente miraba solo «Cuota vencida» y duplicaba la de «Mora elevada» en cada corrida.
+    [Fact]
+    public async Task ProcesarMora_MoraElevada_NoDuplicaLaAlertaAlReprocesar()
+    {
+        var cliente = await SeedClienteAsync();
+        var credito = await SeedCreditoAsync(cliente.Id);
+        await SeedCuotaVencidaAsync(credito.Id, diasVencido: 120);
+
+        await _service.ProcesarMoraAsync();
+        await _service.ProcesarMoraAsync();
+
+        var alerta = await _context.AlertasCobranza.SingleAsync(a => a.CreditoId == credito.Id);
+        Assert.Equal(TipoAlertaCobranza.MoraElevada, alerta.Tipo);
+    }
+
+    // U-R22: la bandeja leía un estado de la alerta que nadie escribe; la autoridad es el acuerdo, como en la ficha.
+    [Fact]
+    public async Task ClientesEnMora_ConAcuerdoActivo_LoFiltraLoCuentaYLoMuestra()
+    {
+        var (cliente, _, _, _) = await SeedAcuerdoActivoConDeudaAsync();
+        var otro = await SeedClienteAsync();
+        await SeedAlertaAsync(otro.Id, (await SeedCreditoAsync(otro.Id)).Id);
+
+        var todos = await _service.GetClientesEnMoraAsync(new FiltrosBandejaClientes());
+        var filtrados = await _service.GetClientesEnMoraAsync(new FiltrosBandejaClientes { ConAcuerdoActivo = true });
+        var porEstado = await _service.GetClientesEnMoraAsync(
+            new FiltrosBandejaClientes { EstadoGestion = EstadoGestionCobranza.AcuerdoActivo });
+
+        Assert.Equal(1, todos.ClientesConAcuerdo);
+        Assert.Equal(cliente.Id, Assert.Single(filtrados.Clientes).ClienteId);
+        Assert.Equal(cliente.Id, Assert.Single(porEstado.Clientes).ClienteId);
+    }
+
     [Fact]
     public async Task ProcesarMora_SinCuotasVencidas_GeneraLogExitosoSinAlertas()
     {
