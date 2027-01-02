@@ -1,17 +1,32 @@
 @model ProveedorContextoViewModel
 @inject TheBuryProject.Services.Interfaces.IProveedorService Proveedores
-@* Encabezado común de un proveedor: el mismo en Resumen, Órdenes de compra y Cuenta corriente. Todas las acciones llevan el
-   proveedor ya elegido. Una sola acción principal según el permiso (Nueva orden; si no, Registrar pago; si no, Editar
-   proveedor) y las demás en «Más» (STANDARD §4: una primaria por pantalla).
+@inject TheBuryProject.Services.Interfaces.ICuentaPorPagarService Cuentas
+@inject TheBuryProject.Services.Interfaces.IOrdenCompraService OrdenesCompra
+@* Encabezado común de un proveedor: el mismo en Resumen, Órdenes de compra y Cuenta corriente (PRV-15). Todas las acciones llevan el
+   proveedor ya elegido. Debajo del nombre, el renglón de contacto; antes de las pestañas, sus cifras («Le debés», «Vencido» y «Órdenes
+   abiertas», _ProveedorCifras). P-25: una sola acción principal por pestaña (STANDARD §4 y §8 bis): «Nueva orden» en Resumen y en Órdenes
+   de compra, «Registrar pago» en Cuenta corriente; lo demás, en «Más».
    P-30: a un proveedor inactivo no se le ofrece «Nueva orden» (OrdenCompraService la rechaza al guardar); con proveedores.update
-   su acción principal es «Reactivar». Un proveedor activo tiene «Desactivar proveedor» en «Más». Los dos van por
+   su acción principal es «Reactivar». Un proveedor activo tiene «Desactivar» en «Más». Los dos van por
    ProveedorController.CambiarActividad, que cambia solo el estado (EditAjax volvería a crear las asociaciones). *@
 @{
     var veProveedores = User.TienePermiso("proveedores", "view");
     var veOrdenes = User.TienePermiso("ordenescompra", "view");
     var veCuenta = User.TienePermiso("cuentasporpagar", "view");
-    // El estado y su versión salen de la base en las tres pestañas: Órdenes de compra y Cuenta corriente no los traen.
-    var actividad = await Proveedores.GetActividadAsync(Model.ProveedorId);
+    // La ficha manda el contacto, el estado y su versión (ya los leyó). Órdenes de compra y Cuenta corriente no los traen: se leen acá, el
+    // contacto solo con proveedores.view (sin él, solo el estado, como antes).
+    var datos = Model.Encabezado;
+    if (datos is null && veProveedores && await Proveedores.GetByIdAsync(Model.ProveedorId) is { } leido)
+    {
+        datos = ProveedorEncabezadoDatos.De(leido);
+    }
+    var actividad = datos?.RowVersion is { } version
+        ? new TheBuryProject.Services.Interfaces.ProveedorActividad(datos.Activo, version)
+        : await Proveedores.GetActividadAsync(Model.ProveedorId);
+    // Las cifras: la ficha las manda ya leídas; las otras pestañas las leen acá, cada una con el permiso de su módulo.
+    var cifras = Model.Cifras
+                 ?? await ProveedorCifrasViewModel.CargarAsync(User, Model.ProveedorId, Model.Activa, Reloj.HoyComercial(), Cuentas, Proveedores,
+                     OrdenesCompra);
     var vigente = actividad?.Activo ?? Model.Vigente;
     var inactivo = vigente == false;
     var puedeOrdenar = veOrdenes && User.TienePermiso("ordenescompra", "create");
@@ -22,15 +37,36 @@
     // Desactivar y Reactivar: el mismo permiso que editar, en las tres pestañas (es un formulario propio, no el panel de edición).
     var cambiaActividad = actividad is not null && User.TienePermiso("proveedores", "update");
     var desactiva = cambiaActividad && !inactivo;
-    var principal = inactivo && cambiaActividad ? "reactivar" : creaOrdenes ? "orden" : registraPagos ? "pago" : puedeEditar ? "editar" : null;
-    var hayMas = registraComprobantes || registraPagos || veCuenta || (puedeEditar && principal != "editar") || desactiva;
+    // P-25: en la cuenta corriente manda el pago; en Resumen y en Órdenes de compra, la orden nueva.
+    var enCuenta = Model.Activa == PestanaProveedor.Cuenta;
+    var principal = inactivo && cambiaActividad ? "reactivar"
+        : enCuenta && registraPagos ? "pago"
+        : creaOrdenes ? "orden"
+        : registraPagos ? "pago"
+        : puedeEditar ? "editar"
+        : null;
+    var masOperaciones = (creaOrdenes && principal != "orden") || (registraPagos && principal != "pago") || registraComprobantes || registraPagos;
+    var masDatos = (puedeEditar && principal != "editar") || desactiva;
     string? Actual(PestanaProveedor p) => Model.Activa == p ? "page" : null;
     // S-11: las acciones que abren un formulario llevan la dirección de esta pestaña (la ficha, la cuenta corriente o las órdenes, con su
     // búsqueda), así «Cancelar» y «‹ Volver» de ese formulario vuelven acá. Cada formulario la valida (solo una dirección local).
     var vuelta = Context.Request.DireccionActual();
+
+    // El renglón de contacto: cada dato solo si está cargado. El CUIT también sin proveedores.view (la cuenta corriente ya lo mostraba).
+    var cuit = datos is null ? null : ValoresProvisionales.CuitParaMostrar(datos.Cuit);
+    var telefono = veProveedores ? datos?.Telefono?.Trim() : null;
+    var correo = veProveedores ? datos?.Email?.Trim() : null;
+    var contacto = veProveedores ? datos?.Contacto?.Trim() : null;
+    var hayContacto = !string.IsNullOrEmpty(cuit) || !string.IsNullOrEmpty(telefono) || !string.IsNullOrEmpty(correo) || !string.IsNullOrEmpty(contacto);
+    var telefonoHref = string.IsNullOrEmpty(telefono) ? null : "tel:" + new string(telefono.Where(c => char.IsDigit(c) || c == '+').ToArray());
 }
 
 <section class="proveedor-contexto erp-legible card-erp-panel mb-4 p-4 pb-0" aria-labelledby="proveedor-contexto-titulo" data-proveedor-contexto>
+    @if (Model.Activa != PestanaProveedor.Resumen)
+    {
+        @* Las cifras y las pestañas del encabezado tienen su CSS en el de la ficha; la ficha (Resumen) ya lo carga en su <head>. *@
+        <link rel="stylesheet" href="~/css/proveedor-ficha.css" asp-append-version="true" />
+    }
     @if (veProveedores)
     {
         <nav aria-label="Ruta de navegación" class="mb-2 flex flex-wrap items-center gap-2 text-slate-400">
@@ -47,14 +83,37 @@
             {
                 <span class="@(vigente.Value ? "chip-erp chip-erp-success" : "chip-erp")">@(vigente.Value ? "Activo" : "Inactivo")</span>
             }
-            @if (!string.IsNullOrWhiteSpace(Model.Detalle))
+            @if (hayContacto)
+            {
+                var separa = false;
+                <p class="w-full text-slate-400 proveedor-contexto__datos" data-proveedor-datos>
+                    @if (!string.IsNullOrEmpty(cuit))
+                    {
+                        <span>CUIT @cuit</span>
+                        separa = true;
+                    }
+                    @if (!string.IsNullOrEmpty(telefono))
+                    {
+                        if (separa) { <span aria-hidden="true"> · </span> }
+                        <span>Tel. <a class="erp-enlace" href="@telefonoHref">@telefono</a></span>
+                        separa = true;
+                    }
+                    @if (!string.IsNullOrEmpty(correo))
+                    {
+                        if (separa) { <span aria-hidden="true"> · </span> }
+                        <a class="erp-enlace" href="mailto:@correo">@correo</a>
+                        separa = true;
+                    }
+                    @if (!string.IsNullOrEmpty(contacto))
+                    {
+                        if (separa) { <span aria-hidden="true"> · </span> }
+                        <span>Contacto: @contacto</span>
+                    }
+                </p>
+            }
+            else if (!string.IsNullOrWhiteSpace(Model.Detalle))
             {
                 <p class="w-full text-slate-400">@Model.Detalle</p>
-            }
-            @if (inactivo && puedeOrdenar)
-            {
-                @* Dice por qué falta «Nueva orden», también a quien no puede reactivarlo. *@
-                <p class="w-full text-slate-400" data-proveedor-inactivo>Está inactivo: no se le pueden hacer órdenes de compra nuevas.</p>
             }
         </div>
 
@@ -88,21 +147,22 @@
                     <button type="button" data-proveedor-modal-action="open" data-proveedor-modal="edit" data-proveedor-id="@Model.ProveedorId"
                             class="btn-erp-primary whitespace-nowrap">
                         <span class="material-symbols-outlined" aria-hidden="true">edit</span>
-                        Editar proveedor
+                        Editar datos
                     </button>
                 }
             }
-            @if (hayMas)
+            @if (masOperaciones || masDatos)
             {
                 <button type="button" class="btn-erp-secondary whitespace-nowrap" popovertarget="proveedor-contexto-mas">
                     Más <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
                 </button>
+                @* Primero lo que se hace con el proveedor (comprar, pagar), después sus datos. «Antigüedad de deuda» está en la cifra «Vencido». *@
                 <div id="proveedor-contexto-mas" class="erp-menu" popover="auto" role="group" aria-label="Más acciones del proveedor">
-                    @if (registraComprobantes)
+                    @if (creaOrdenes && principal != "orden")
                     {
-                        <a asp-controller="CuentaPorPagar" asp-action="Crear" asp-route-proveedorId="@Model.ProveedorId" asp-route-returnUrl="@vuelta" class="erp-menu__item">
-                            <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
-                            Nuevo comprobante
+                        <a asp-controller="OrdenCompra" asp-action="Create" asp-route-proveedorId="@Model.ProveedorId" asp-route-returnUrl="@vuelta" class="erp-menu__item">
+                            <span class="material-symbols-outlined" aria-hidden="true">add_shopping_cart</span>
+                            Nueva orden
                         </a>
                     }
                     @if (registraPagos && principal != "pago")
@@ -112,6 +172,13 @@
                             Registrar pago
                         </a>
                     }
+                    @if (registraComprobantes)
+                    {
+                        <a asp-controller="CuentaPorPagar" asp-action="Crear" asp-route-proveedorId="@Model.ProveedorId" asp-route-returnUrl="@vuelta" class="erp-menu__item">
+                            <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
+                            Cargar factura o nota
+                        </a>
+                    }
                     @if (registraPagos)
                     {
                         <a asp-controller="CuentaPorPagar" asp-action="Anticipar" asp-route-proveedorId="@Model.ProveedorId" asp-route-returnUrl="@vuelta" class="erp-menu__item">
@@ -119,36 +186,38 @@
                             Adelantar dinero
                         </a>
                     }
-                    @if (veCuenta)
+                    @if (masOperaciones && masDatos)
                     {
-                        <a asp-controller="CuentaPorPagar" asp-action="Antiguedad" asp-route-proveedorId="@Model.ProveedorId" asp-route-returnUrl="@vuelta" class="erp-menu__item">
-                            <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
-                            Antigüedad de deuda
-                        </a>
+                        <hr aria-hidden="true" />
                     }
                     @if (puedeEditar && principal != "editar")
                     {
                         <button type="button" data-proveedor-modal-action="open" data-proveedor-modal="edit" data-proveedor-id="@Model.ProveedorId"
                                 class="erp-menu__item">
                             <span class="material-symbols-outlined" aria-hidden="true">edit</span>
-                            Editar proveedor
+                            Editar datos
                         </button>
                     }
                     @if (desactiva)
                     {
-                        if (registraComprobantes || registraPagos || veCuenta || (puedeEditar && principal != "editar"))
-                        {
-                            <hr aria-hidden="true" />
-                        }
                         <button type="submit" form="proveedor-actividad" class="erp-menu__item" data-ayuda-ancla="proveedores-ficha-desactivar">
                             <span class="material-symbols-outlined" aria-hidden="true">toggle_off</span>
-                            Desactivar proveedor
+                            Desactivar
                         </button>
                     }
                 </div>
             }
         </div>
     </div>
+
+    @if (inactivo)
+    {
+        @* Dice por qué falta «Nueva orden», también a quien no puede reactivarlo, y que lo abierto sigue (Q-26). *@
+        <p class="alert-erp alert-erp-warning mt-3" data-proveedor-inactivo>
+            <span class="material-symbols-outlined" aria-hidden="true">block</span>
+            <span>Está inactivo: no se le pueden hacer órdenes de compra nuevas. Lo pendiente se sigue recibiendo y pagando.</span>
+        </p>
+    }
 
     @* Reactivar (botón principal) y Desactivar (en «Más») mandan este formulario: solo el estado nuevo y la versión que vio la
        persona. Desactivar confirma con la consecuencia (Q-26: lo abierto sigue); Reactivar no, porque no borra nada. *@
@@ -171,6 +240,8 @@
             <input type="hidden" name="rowVersion" value="@Convert.ToBase64String(actividad!.RowVersion)" />
         </form>
     }
+
+    <partial name="~/Views/Proveedor/_ProveedorCifras.cshtml" model="cifras" />
 
     <nav class="modulo-tabs mt-3" aria-label="Secciones del proveedor" data-modulo-tabs>
         @if (veProveedores)
