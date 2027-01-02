@@ -6105,3 +6105,62 @@ Se integraron en una sola PR porque la 5 une la orden con la factura. Decisiones
 - `cobertura.md` tiene una fila nueva y `lista-de-tareas.md` tacha 271 de 305.
 
 **Regla reusable:** ninguna nueva para STANDARD. **Pendientes:** un lector de pantalla real, la aceptación del propietario y las dos medidas sin repetir.
+
+## Proveedores / Rediseño integral — tanda 7 (2027-01-02)
+
+Tanda 7 del plan (`docs/ux-ui/modulos/proveedores/plan.md` §9): Facturas y pagos, y la cuenta corriente (S-09, S-12, P-22, P-28, CXP-01 a 05, 14, 20 y 21, TES-01 a 07). Rama `task/ux-proveedores-t7`, sobre las tandas 4 y 5 (#493) y la 6 (#494). Primero lo común, del coordinador (C0), y después tres ejecutores en paralelo, cada uno en su worktree: Pagos hechos, Facturas con Por proveedor, y la cuenta corriente con la orden de pago. Ningún cálculo ni regla cambia: la deuda, los saldos y lo que está a favor salen de las mismas lecturas.
+
+**Lo común (C0).**
+
+- La pestaña «Cuentas por pagar» se llama «Facturas y pagos» y la de «Tesorería» se va. Sus vistas son Facturas (`CuentaPorPagar/Index`, `cuentasporpagar.view`), Pagos hechos (`Tesoreria/Index`, `tesoreria.view`) y Por proveedor (`CuentaPorPagar/Antiguedad`). La pestaña se ve con cualquiera de los dos permisos y cada vista pide el suyo (`NavegacionModulos`, `_FacturasYPagosPestanas`).
+- Pagos y adelantos se nombran con su número en todo el módulo: «Pago n.º 12» y «Adelanto n.º 4» (`CuentaPorPagarUiHelper.NumeroPago` y `NumeroAdelanto`).
+- La cuenta corriente, el pago y el adelanto pasan a archivos propios (`*.CuentaCorriente.cs` del controller, el servicio, su interfaz y los ViewModels), sin reescribir el código.
+- «Volver a Facturas», «Volver a Por proveedor» y «Volver a Pagos hechos» (`VueltaAlLugar`).
+
+**Facturas y Por proveedor (E2).**
+
+- Facturas busca por número o proveedor. «Por pagar» y «Vencidas» dicen cuántas hay; «Pagadas» y «Todas», no. Ordena por vencimiento, con «Notas de crédito sin usar» en «Más filtros». El proveedor abre su ficha y cada fila tiene «Más»; «Adelantar dinero» está en el «Más» de la barra.
+- Por proveedor es una vista de la pestaña, ya no un botón: tramos por vencimiento y «A favor sin usar» en su columna, de la misma lectura que «Le debés» (`LeerAFavorSinUsarAsync`, con la regla de `ArmarDeuda` de la tanda 6).
+
+**Pagos hechos (E1).**
+
+- El período a la vista («Este mes», «Mes pasado», Desde y Hasta), lo que salió en total y por cuenta (un botón por cuenta que filtra la lista) y la lista de pagos y adelantos con búsqueda en vivo (`_PagosHechosResultados`, `ListarPagosHechosAsync`). Los anulados se ven marcados y no suman.
+- Las cuentas de pago viven en la ventana «Cuentas de pago» del «Más» (`_NuevoOrigenDialogo` con `EnLaLista`, `Nueva()` y `Editar()`). `Tesoreria/Crear` y `Editar/{id}` redirigen a `?cuentas=nueva|editar&id=`, que abre la ventana; `Form_tw` se borra. Un rechazo reabre la ventana con lo escrito y el error junto al campo.
+
+**La cuenta corriente y la orden de pago (E3).**
+
+- La cuenta corriente entra en los «Últimos 3 meses», con «Este año», «Todo» y Desde y Hasta. La primera fila es el saldo anterior. Con más de 50 movimientos va por páginas y entra en la última; «Ver todo el período en una página» la junta para imprimir. «A favor sin usar» muestra siempre los adelantos y notas con saldo, elija el período que elija.
+- «Imprimir estado de cuenta» y, en cada pago, «Imprimir orden de pago» (`data-action="print"`, `cuentaporpagar-cuenta.css`): el proveedor con su CUIT y su dirección y, en la orden, lugar para las firmas.
+- Recorridos nuevos: `proveedores-imprimir-estado-cuenta` y `proveedores-imprimir-orden-pago`.
+
+**Lo del coordinador al integrar.**
+
+- «Cuenta de pago» y «adelanto» en todo lo que ve la persona: el aviso sin cuentas de Pagar y Adelantar dinero («No hay cuentas de pago activas.», «Ir a las cuentas de pago»), los mensajes del servicio («Elegí la cuenta de donde sale el pago», «El adelanto no existe», «un adelanto solo se usa en facturas…»), el aviso de anular y la pantalla de usar el saldo. Los registros de auditoría no cambian.
+- El adelanto se nombra con su número también donde la tanda 6 lo nombraba por la fecha: «Pendiente con este proveedor» de la ficha, «Tenés … a favor» del pago y «Usar el adelanto n.º X del …».
+- En la cifra «Vencido» del encabezado, «Antigüedad de deuda» pasa a «Ver por antigüedad» (abre Por proveedor con el proveedor elegido).
+- Se quitan los ViewModels que quedaron sin uso (`TesoreriaIndexViewModel`, `OrigenFondosFormViewModel`, `EstadoCuentaViewModel.Pagos` y `Anticipos`).
+- El merge de main (#493 y #494) deja `ObtenerDeudaAsync` como en la tanda 6 (`ArmarDeuda`); la lectura de lo que está a favor de E2 queda para Por proveedor, con la misma regla.
+- Recorrido `proveedores-deuda`: a 390 sin datos el globo quedaba debajo del panel «Más filtros», que es un `popover` en la capa superior. Driver.js solo sube el globo a la capa superior dentro de un `<dialog>`. «Más filtros» pasa a ser un paso para mirar, como en Clientes.
+- No se agregó «Imprimir estado de cuenta» al «Más» del encabezado: está junto al período, que decide qué se imprime, y repetirlo en dos lugares no suma.
+
+**Validación.**
+
+- **Build y pruebas .NET** de lo tocado, filtradas por clase: Ayuda, CuentaPorPagar, Tesoreria, ProveedorFicha, ProveedorCifras, ProveedorDetails, Cheque, CreditosDolarizados y Navegacion (686 pasan, ninguna falla). Tras el merge de main, un filtro más amplio: 1752 pasan. El inventario de acciones mutantes no cambia.
+- **Harness `e2e-js`** completo: 732 de 732 (`tesoreria-nueva-cuenta.spec.js` pasa de 10 a 14 en `expected-tests.json`).
+- **E2E** de Cuentas por pagar (`cuentas-por-pagar-flujo` y `cuentas-por-pagar-atras-reenviar`) contra una instancia con datos: 9 de 9.
+- **QA visual**, en dos instancias propias (con datos: una copia de la base de la QA de las tandas 4 y 5; y una base nueva sin datos):
+  - 15 pantallas a 390, 768, 1366 y 1920, y con zoom de 200 % (683×384): 75 capturas, sin errores de consola, sin desborde horizontal y sin respuestas que no sean 200;
+  - la impresión del estado de cuenta y de la orden de pago, en PDF y en la vista previa;
+  - los estados sin datos: sin cuentas de pago (Pagar y Adelantar dinero), sin pagos en el período y un proveedor sin movimientos.
+- **axe** (WCAG 2.2 AA), 11 pantallas y la ventana «Cuentas de pago», a 390 y a 1366: sin violaciones.
+- **Recorridos**: los 34 de Proveedores, a 1366 y a 390.
+  - Con datos, 33 llegan al final. `proveedores-anular-cheques` avisa qué falta: la base no tenía cheques del sistema anterior; llegó al final en la tanda técnica.
+  - Sin datos, 6 llegan al final y 28 avisan qué falta, con su requisito.
+- Capturas en `D:\tmp\ux-proveedores-2\capturas\t7\` (no versionadas).
+
+**Quedan.**
+
+- La aceptación del propietario y un lector de pantalla real.
+- Con muchas facturas con saldo (el proveedor de prueba tiene 96), «Comprobantes con saldo» deja los movimientos muy abajo en la cuenta corriente. No es de esta tanda; queda para la aceptación.
+- En «Adelantar dinero», el título sigue diciendo «Pagar a …» (de la tanda 3).
+- La purga (P-47, P-49) viene después, en su propia tanda.

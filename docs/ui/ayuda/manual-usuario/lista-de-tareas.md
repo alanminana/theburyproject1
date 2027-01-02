@@ -5,7 +5,7 @@ una tarea, y se tacha cuando tiene **guía escrita**, **recorrido** «Mostrame c
 paso a 1366 y a 390) y **probada sin datos** (en un ERP recién instalado llega al final o avisa qué falta y ofrece cómo crearlo). Lo que
 quede en «Pendiente» también la deja abierta, salvo los problemas de uso informados aparte en [`usabilidad.md`](usabilidad.md).
 
-**Avance:** 271 de 305 tareas tachadas.
+**Avance:** 275 de 307 tareas tachadas.
 
 ## Para empezar (inicio)
 - [x] Moverse con el menú lateral y las pestañas de cada módulo (plegar el menú; botón de menú en el teléfono) — `menu-y-encabezado`
@@ -189,12 +189,8 @@ quede en «Pendiente» también la deja abierta, salvo los problemas de uso info
 - [x] Cargar un proveedor: «Nuevo proveedor» → «Guardar proveedor» — `proveedores-cargar`
 - [x] Buscar un proveedor y leer su ficha: «Buscar», Activos / Inactivos / Todos, «Ver» — `proveedores-buscar`
 - [x] Modificar un proveedor: «Más» de la fila › «Editar datos» → «Guardar cambios» — `proveedores-editar`
-- [ ] Desactivar un proveedor: «Más» de la fila › «Desactivar» → «Sí, desactivar» — `proveedores-desactivar`
-    - Falta probada sin datos: No
-    - Falta pendiente: Correr el runner sin datos
-- [ ] Reactivar un proveedor: «Inactivos» → «Más» de la fila › «Reactivar» — `proveedores-reactivar`
-    - Falta probada sin datos: No
-    - Falta pendiente: Correr el runner sin datos
+- [x] Desactivar un proveedor: «Más» de la fila › «Desactivar» → «Sí, desactivar» — `proveedores-desactivar`
+- [x] Reactivar un proveedor: «Inactivos» → «Más» de la fila › «Reactivar» — `proveedores-reactivar`
 - [x] Eliminar un proveedor: «Más» de la fila › «Eliminar» (solo sin órdenes, cheques, saldo ni reclamos sin resolver) — `proveedores-eliminar`
 - [x] Anular los cheques del sistema anterior: ficha › «Cheques del sistema anterior» › motivo › «Anular los cheques» (B-6) — `proveedores-anular-cheques`
 - [x] Hacer una orden de compra: «Nueva orden» → «Proveedor» (buscador), «Buscar producto», «Agregar producto», cantidad y precio en la fila, «Descuento» y «Observaciones» plegados, «Ya se la mandé al proveedor» → «Guardar orden» — `orden-de-compra`
@@ -206,25 +202,27 @@ quede en «Pendiente» también la deja abierta, salvo los problemas de uso info
 - [x] Cancelar una orden: «Más» › «Cancelar la orden» en la fila; en la ficha, «Cancelar la orden» a la vista — `compras-cancelar`
 - [x] Eliminar una orden en borrador: «Más» › «Eliminar» → «Eliminar la orden» — `compras-eliminar`
 
-### Cuentas por pagar y Tesorería
-- [x] Registrar un comprobante del proveedor: ficha › «Más» › «Cargar factura o nota» (o «Nuevo comprobante» en Cuentas por pagar, con el buscador de proveedor) → Factura / Nota de débito / Nota de crédito, número, fecha, «Contado», «A 30 días» o «A 60 días», «Neto», «IVA» → «Registrar comprobante» — `proveedores-registrar-comprobante`
-- [x] Pagarle a un proveedor: «Pagar» (fila) → lo a favor con «Usar en facturas», importe, medio, «Origen de los fondos» (o «Crear otra cuenta») → «Registrar pago de $ …» — `proveedores-registrar-pago`
-- [x] Adelantarle dinero: ficha › «Más» › «Adelantar dinero» (o la pestaña de «Registrar pago») → importe, medio y origen → «Registrar adelanto de $ …» — `proveedores-registrar-anticipo`
-- [x] Usar un adelanto en facturas: cuenta corriente › el adelanto → «Usar en facturas» (o desde «Tenés … a favor» del pago) → «Usar $ …» — `proveedores-aplicar-anticipo`
+### Facturas y pagos (Cuentas por pagar y Tesorería)
+- [x] Registrar un comprobante del proveedor: ficha › «Más» › «Cargar factura o nota» (o «Nuevo comprobante» en Facturas, con el buscador de proveedor) → Factura / Nota de débito / Nota de crédito, número, fecha, «Contado», «A 30 días» o «A 60 días», «Neto», «IVA» → «Registrar comprobante» — `proveedores-registrar-comprobante`
+- [x] Pagarle a un proveedor: «Pagar» (fila de Facturas) → lo a favor con «Usar en facturas», importe, medio, «Cuenta de donde sale» (o «Crear otra cuenta»; sin cuentas, «Crear una cuenta» o «Ir a las cuentas de pago») → «Registrar pago de $ …» — `proveedores-registrar-pago`
+- [x] Adelantarle dinero: ficha › «Más» › «Adelantar dinero» (o «Más» de Facturas) → importe, medio y cuenta de pago → «Registrar adelanto de $ …» — `proveedores-registrar-anticipo`
+- [x] Usar un adelanto en facturas: cuenta corriente › «A favor sin usar» › «Usar en facturas» (o desde «Tenés … a favor» del pago) → «Usar $ …» — `proveedores-aplicar-anticipo`
 - [x] Usar una nota de crédito en facturas: el número de la nota → «Usar en facturas» (o desde «Tenés … a favor» del pago) → «Usar $ …» — `proveedores-aplicar-nota-credito`
 - [x] Anular un comprobante: el número → «Anular comprobante» → «Motivo de la anulación» → «Confirmar anulación» — `proveedores-anular-comprobante`
-- [x] Anular un pago: cuenta corriente › el pago → «Anular pago» → motivo → «Confirmar anulación» — `proveedores-anular-pago`
-- [x] Anular un anticipo: cuenta corriente › el anticipo → «Anular anticipo» → motivo → «Confirmar anulación» — `proveedores-anular-anticipo`
-- [x] Anular la aplicación de un anticipo: el anticipo → «Anular aplicación» → motivo → «Confirmar anulación» — `proveedores-anular-aplicacion`
+- [x] Anular un pago: cuenta corriente › «Movimientos» › el pago («Pago n.º …») → «Anular pago» → motivo → «Confirmar anulación» — `proveedores-anular-pago`
+- [x] Anular un adelanto: cuenta corriente › «Movimientos» › el adelanto («Adelanto n.º …») → «Anular adelanto» → motivo → «Confirmar anulación» — `proveedores-anular-anticipo`
+- [x] Anular la aplicación de un adelanto: el adelanto → «Facturas a las que se aplicó» › «Anular aplicación» → motivo → «Confirmar anulación» — `proveedores-anular-aplicacion`
 - [x] Anular la aplicación de una nota de crédito: la nota → «Anular aplicación» → motivo → «Confirmar anulación» — `proveedores-anular-aplicacion-nc`
-- [x] Ver lo que se le debe a los proveedores: «Saldo pendiente», Todos / Por pagar / Sin pagar / Pago parcial / Vencidos / Pagados, «Más filtros» — `proveedores-deuda`
-- [x] Ver la cuenta corriente de un proveedor: ficha › pestaña «Cuenta corriente» → saldos y movimientos — `proveedores-cuenta-corriente`
-- [x] Ver la antigüedad de la deuda: «Antigüedad de deuda» → «Proveedor» → «Ver» — `proveedores-antiguedad`
-- [x] Ver cuánto salió de cada origen: «Este mes» / «Mes pasado» / «Otro período» — `tesoreria-consultar`
-- [x] Cargar un origen de fondos: «Nuevo origen de fondos» → «Nombre», «Tipo», «Código» → «Guardar» — `tesoreria-nuevo-origen`
-- [x] Cambiar un origen de fondos: «Editar» → datos → «Guardar» — `tesoreria-editar-origen`
-- [x] Desactivar un origen de fondos: «Editar» → desmarcar «Activo» → «Guardar» — `tesoreria-desactivar-origen`
-- [x] Eliminar un origen de fondos: «Eliminar» (solo sin movimientos) — `tesoreria-eliminar-origen`
+- [x] Ver lo que se le debe a los proveedores: «Les debés», «Vencido» y «Vence en 7 días»; «Número o proveedor»; Por pagar / Vencidas / Pagadas / Todas; «Más filtros» (se explica sin abrirlo) — `proveedores-deuda`
+- [x] Ver la cuenta corriente de un proveedor: ficha › pestaña «Cuenta corriente» → «Le debés», el período («Últimos 3 meses», «Este año», «Todo», «Desde» y «Hasta»), «Movimientos» con el saldo anterior — `proveedores-cuenta-corriente`
+- [x] Imprimir el estado de cuenta: cuenta corriente › el período → «Imprimir estado de cuenta» (para más de una página, antes «Ver todo el período en una página») — `proveedores-imprimir-estado-cuenta`
+- [x] Imprimir la orden de pago: cuenta corriente › el pago → «Imprimir orden de pago» — `proveedores-imprimir-orden-pago`
+- [x] Ver la antigüedad de la deuda: «Por proveedor» → «Proveedor» → «Ver»; tramos por vencimiento y «A favor sin usar» — `proveedores-antiguedad`
+- [x] Ver lo que salió de cada cuenta: «Este mes» / «Mes pasado» / «Desde» y «Hasta»; lo que salió por cuenta; la lista de pagos y adelantos — `tesoreria-consultar`
+- [x] Crear una cuenta de pago: «Más» › «Cuentas de pago» › «Nueva cuenta» → «Nombre», «Tipo», «Código» → «Guardar» — `tesoreria-nuevo-origen`
+- [x] Cambiar una cuenta de pago: «Más» › «Cuentas de pago» › «Editar» → datos → «Guardar» — `tesoreria-editar-origen`
+- [x] Desactivar una cuenta de pago: «Más» › «Cuentas de pago» › «Editar» → desmarcar «Activa» → «Guardar» — `tesoreria-desactivar-origen`
+- [x] Eliminar una cuenta de pago: «Más» › «Cuentas de pago» › «Eliminar» (solo sin movimientos) — `tesoreria-eliminar-origen`
 
 ## Reportes
 - [x] Sacar el reporte de ventas: Hoy / Este mes / Mes anterior / Este año, filtros → «Generar reporte» — `reportes-ventas`
