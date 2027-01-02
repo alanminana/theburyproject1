@@ -168,6 +168,14 @@
 
 <partial name="~/Views/CuentaPorPagar/_AyudaCuentasPorPagar.cshtml" />
 
+@section Scripts {
+    @* Tanda 5 de Proveedores: el resumen de errores común en «Anular» (_CxpAnular, data-erp-errores). *@
+    @if (puedeAnular)
+    {
+        <script src="~/js/erp-errores.js" asp-append-version="true"></script>
+    }
+}
+
 @section Styles {
     <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/cuentaporpagar.css" asp-append-version="true" />

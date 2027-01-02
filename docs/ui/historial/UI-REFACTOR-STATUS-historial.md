@@ -6027,7 +6027,13 @@ Se integraron en una sola PR porque la 5 une la orden con la factura. Decisiones
   - Las acciones van arriba: «Pagar» o «Usar en facturas», y «Más».
   - Las secciones vacías no se muestran.
   - Cada pago se nombra «Pago n.º 12 del 31/12/2026», con su enlace, y el proveedor lleva a su ficha.
-- Los avisos ya no repiten el punto después de «S.A.» o «S.R.L.».
+- Los avisos ya no repiten el punto después de «S.A.» o «S.R.L.». Los dos controladores usan `CuentaPorPagarUiHelper.Frase`, de la tanda 3.
+- **«Anular», la vuelta y el resumen de errores** (lo que la tanda 2 dejó para la 3 y la 5, hecho acá después de la 3, porque comparte la pieza). Aplica al comprobante, al pago, al anticipo y a las aplicaciones:
+  - `_CxpAnular` manda oculta la vuelta de la ficha, ya validada como local;
+  - después de anular, la persona se queda en la ficha y la ficha conserva su «‹ Volver a …»;
+  - una vuelta externa se descarta;
+  - sin motivo aparece el resumen común (`data-erp-errores`), y sin JavaScript el navegador frena el envío igual;
+  - prueba `CuentaPorPagarHttpTests.Anular_ElComprobanteYElPago_ConservanLaVueltaAlLugar_YUnaVueltaExternaSeDescarta`.
 
 **Encontrado en la integración y corregido.**
 

@@ -149,7 +149,7 @@ namespace TheBuryProject.Controllers
                 ? CuentaPorPagarUiHelper.NombreComprobante(nuevo)
                 : "el comprobante";
             // «… de Distribuidora S.A.» ya termina en punto: no se agrega otro.
-            var registraste = "Registraste " + registrado + (registrado.EndsWith('.') ? "" : ".");
+            var registraste = CuentaPorPagarUiHelper.Frase("Registraste " + registrado);
             var vuelta = Url.GetSafeReturnUrl(returnUrl);
 
             // Tanda 5: una nota de crédito nueva se usa enseguida si el proveedor tiene facturas con saldo; la vuelta es la del alta
@@ -202,13 +202,14 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "cancel")]
-        public async Task<IActionResult> Anular(int id, string? motivo)
+        public async Task<IActionResult> Anular(int id, string? motivo, string? returnUrl)
         {
             var resultado = await _service.AnularComprobanteAsync(id, motivo, _currentUser.GetUsername());
             Avisar(resultado, await ComprobanteAsync(id) is { } anulado
                 ? $"Anulaste {CuentaPorPagarUiHelper.NombreComprobante(anulado)}."
                 : "Anulaste el comprobante.");
-            return RedirectToAction(nameof(Detalle), new { id });
+            // S-11 (tanda 5): se queda en el comprobante, que conserva su vuelta al lugar de origen.
+            return IrConLaVuelta(nameof(Detalle), id, returnUrl);
         }
 
         // ---------- pagos ----------
@@ -276,13 +277,13 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "cancel")]
-        public async Task<IActionResult> AnularPago(int id, string? motivo)
+        public async Task<IActionResult> AnularPago(int id, string? motivo, string? returnUrl)
         {
             var resultado = await _service.AnularPagoAsync(id, motivo, _currentUser.GetUsername());
             Avisar(resultado, await PagoAsync(id) is { } pago
                 ? $"Anulaste el pago de {CuentaPorPagarUiHelper.Moneda(pago.Monto)} a {pago.ProveedorNombre}: los saldos fueron restituidos."
                 : "Anulaste el pago: los saldos fueron restituidos.");
-            return RedirectToAction(nameof(Pago), new { id });
+            return IrConLaVuelta(nameof(Pago), id, returnUrl);
         }
 
         // ---------- anticipos (Tesorería administrativa) ----------
@@ -335,13 +336,13 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "cancel")]
-        public async Task<IActionResult> AnularAnticipo(int id, string? motivo)
+        public async Task<IActionResult> AnularAnticipo(int id, string? motivo, string? returnUrl)
         {
             var resultado = await _service.AnularAnticipoAsync(id, motivo, _currentUser.GetUsername());
             Avisar(resultado, await AnticipoAsync(id) is { } anticipo
                 ? $"Anulaste el anticipo de {CuentaPorPagarUiHelper.Moneda(anticipo.Monto)} a {anticipo.ProveedorNombre}."
                 : "Anulaste el anticipo.");
-            return RedirectToAction(nameof(Anticipo), new { id });
+            return IrConLaVuelta(nameof(Anticipo), id, returnUrl);
         }
 
         [HttpGet]
@@ -390,7 +391,7 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "cancel")]
-        public async Task<IActionResult> AnularAplicacionAnticipo(int id, int anticipoId, string? motivo)
+        public async Task<IActionResult> AnularAplicacionAnticipo(int id, int anticipoId, string? motivo, string? returnUrl)
         {
             var resultado = await _service.AnularAplicacionAnticipoAsync(id, motivo, _currentUser.GetUsername());
             // El destino es siempre el anticipo al que realmente pertenece la aplicación, nunca un id arbitrario del POST.
@@ -400,7 +401,7 @@ namespace TheBuryProject.Controllers
                 ? $"Anulaste la aplicación del anticipo a la factura {aplicacion.ComprobanteNumero} de {anticipo!.ProveedorNombre}: los saldos fueron restituidos."
                 : "Anulaste la aplicación: los saldos fueron restituidos.");
             return aplicacion is not null
-                ? RedirectToAction(nameof(Anticipo), new { id = anticipoId })
+                ? IrConLaVuelta(nameof(Anticipo), anticipoId, returnUrl)
                 : RedirectToAction(nameof(Index));
         }
 
@@ -452,7 +453,7 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "cancel")]
-        public async Task<IActionResult> AnularImputacionNotaCredito(int id, int comprobanteId, string? motivo)
+        public async Task<IActionResult> AnularImputacionNotaCredito(int id, int comprobanteId, string? motivo, string? returnUrl)
         {
             var resultado = await _service.AnularImputacionNotaCreditoAsync(id, motivo, _currentUser.GetUsername());
 
@@ -468,7 +469,7 @@ namespace TheBuryProject.Controllers
             else if (partes is null)
                 return RedirectToAction(nameof(Index));
 
-            return RedirectToAction(nameof(Detalle), new { id = destino });
+            return IrConLaVuelta(nameof(Detalle), destino, returnUrl);
         }
 
         // ---------- armado de pantallas ----------

@@ -299,4 +299,39 @@ public partial class CuentaPorPagarHttpTests
         Assert.DoesNotContain("<dt>Vencimiento</dt>", nota);
         Assert.DoesNotContain("/CuentaPorPagar/Pagar?", nota);
     }
+
+    // S-11 en Anular (tanda 5): la ficha manda su vuelta oculta; después de anular se queda en la ficha, con la misma vuelta. Una
+    // vuelta que no es local se descarta. Sin motivo, el resumen de errores común (data-erp-errores y erp-errores.js).
+    [Fact]
+    public async Task Anular_ElComprobanteYElPago_ConservanLaVueltaAlLugar_YUnaVueltaExternaSeDescarta()
+    {
+        var (prov, _) = await SembrarProveedorConOrdenAsync("Proveedor Vuelta anular");
+        var factura = await SembrarComprobanteAsync(prov, "VA-" + prov + "-1", 300m);
+        var otra = await SembrarComprobanteAsync(prov, "VA-" + prov + "-2", 200m);
+        var pagada = await SembrarComprobanteAsync(prov, "VA-" + prov + "-3", 100m);
+        using var operador = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CxpOperadorUserId);
+        using var anulador = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CxpAnuladorUserId);
+        var origen = $"/CuentaPorPagar/EstadoCuenta?proveedorId={prov}";
+        var vuelta = Uri.EscapeDataString(origen);
+
+        var detalle = await HtmlAsync(anulador, $"/CuentaPorPagar/Detalle/{factura}?returnUrl={vuelta}");
+        Assert.Contains($"<input type=\"hidden\" name=\"returnUrl\" value=\"{origen}\" />", detalle);
+        var formAnular = Regex.Match(detalle, $"<form[^>]*\"/CuentaPorPagar/Anular/{factura}\"[^>]*>");
+        Assert.True(formAnular.Success, "Falta el formulario de anular.");
+        Assert.Contains("data-erp-errores", formAnular.Value);
+        Assert.Contains("/js/erp-errores.js", detalle);
+
+        var anulada = await PostFormAsync(anulador, $"/CuentaPorPagar/Anular/{factura}", ("motivo", "carga errónea"), ("returnUrl", origen));
+        Assert.Equal($"/CuentaPorPagar/Detalle/{factura}?returnUrl={vuelta}", DestinoRedireccion(anulada));
+        Assert.Equal(EstadoComprobanteProveedor.Anulado, (await LeerComprobanteAsync(factura)).Estado);
+
+        var externa = await PostFormAsync(anulador, $"/CuentaPorPagar/Anular/{otra}", ("motivo", "carga errónea"), ("returnUrl", "https://otro.example/"));
+        Assert.Equal($"/CuentaPorPagar/Detalle/{otra}", DestinoRedireccion(externa));
+
+        var pagoId = await PagarAsync(operador, prov, pagada, 100m);
+        var pago = await HtmlAsync(anulador, $"/CuentaPorPagar/Pago/{pagoId}?returnUrl={vuelta}");
+        Assert.Contains($"<input type=\"hidden\" name=\"returnUrl\" value=\"{origen}\" />", pago);
+        var pagoAnulado = await PostFormAsync(anulador, $"/CuentaPorPagar/AnularPago/{pagoId}", ("motivo", "error de carga"), ("returnUrl", origen));
+        Assert.Equal($"/CuentaPorPagar/Pago/{pagoId}?returnUrl={vuelta}", DestinoRedireccion(pagoAnulado));
+    }
 }
