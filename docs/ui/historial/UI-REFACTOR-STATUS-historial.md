@@ -5701,7 +5701,7 @@ Reevaluación integral del menú Proveedores (Proveedores, Órdenes de compra, C
 - Del resumen común quedan `.prov-summary` y `.prod-form__resumen` para la purga.
 - La barra en Venta Create, Confirmación y Devolución: la caja del administrador estaba cerrada.
 - El panel de Cliente con cambios y la confirmación de cerrar caja.
-- Un lector de pantalla real y la aceptación del propietario.
+- Un lector de pantalla real. El propietario aceptó las tandas 0 y 1 el 2027-01-01 (ver «Proveedores / Tablas con el formato de Clientes»).
 
 ## Proveedores / Tablas con el formato de Clientes (2026-12-31)
 
@@ -5978,7 +5978,7 @@ Bloque B del plan (`docs/ux-ui/modulos/proveedores/plan.md` §2.3 y §9): B-2, B
 
 **Ayuda.** La guía «Cargar y consultar un proveedor» suma los reclamos a lo que impide eliminar y cómo anular los cheques del sistema anterior, con el recorrido nuevo `proveedores-anular-cheques`, que termina en el botón sin tocarlo. Runner a 1366 y a 390: con un proveedor con cheques vigentes llega al final (y `proveedores-eliminar` también); con uno sin cheques avisa qué falta. Su requisito no ofrece otro recorrido: los cheques del sistema anterior no se cargan en ninguna pantalla.
 
-**Regla reusable:** ninguna nueva para STANDARD. **Pendientes:** un lector de pantalla real y la aceptación del propietario.
+**Regla reusable:** ninguna nueva para STANDARD. **Aceptación:** el propietario la aceptó el 2027-01-02. **Pendiente:** un lector de pantalla real.
 
 ## Proveedores / Rediseño integral — tanda 6 (2027-01-01)
 
@@ -6104,7 +6104,7 @@ Se integraron en una sola PR porque la 5 une la orden con la factura. Decisiones
 - Se regeneró la captura `proveedores/orden-de-compra/listado`.
 - `cobertura.md` tiene una fila nueva y `lista-de-tareas.md` tacha 271 de 305.
 
-**Regla reusable:** ninguna nueva para STANDARD. **Pendientes:** un lector de pantalla real, la aceptación del propietario y las dos medidas sin repetir.
+**Regla reusable:** ninguna nueva para STANDARD. **Aceptación:** el propietario las aceptó el 2027-01-02. **Pendientes:** un lector de pantalla real y las dos medidas sin repetir.
 
 ## Proveedores / Rediseño integral — tanda 7 (2027-01-02)
 
