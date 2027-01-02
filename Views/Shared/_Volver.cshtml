@@ -1,0 +1,10 @@
+@using TheBuryProject.Helpers
+@* «‹ Volver a …» de toda pantalla (STANDARD §4, 2027-01-02). Va como primer elemento dentro del contenedor de la pantalla, antes del
+   título, para que quede arriba a la izquierda y alineado con el contenido. El destino lo decide VueltaAlLugar.Resolver:
+   ViewData["Volver"] si la pantalla lo armó, la dirección de origen (returnUrl) si es local, nada en una pantalla principal abierta
+   desde el menú y, en el resto, la pantalla principal de la que depende. ViewData["SinVolver"] = true lo quita.
+   VolverEnTodasLasPantallasTests controla que toda pantalla lo tenga. *@
+@if (Url.Resolver(ViewContext) is { } volver)
+{
+    <partial name="_VolverAlLugar" model="volver" />
+}

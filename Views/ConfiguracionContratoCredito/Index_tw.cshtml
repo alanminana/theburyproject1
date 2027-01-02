@@ -8,14 +8,11 @@
     ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Credito;
     var returnUrl = ViewData["ReturnUrl"] as string;
     var creditoPersonalHref = Url.Action("CreditoPersonal", "ConfiguracionPago") ?? "/ConfiguracionPago/CreditoPersonal";
-    // La miga «Crédito personal» vuelve allá; si se llegó desde otra pantalla (p. ej. «Configurar…» de un rechazo, B-9),
-    // esa vuelta va en «Volver» del encabezado.
+    // La miga «Crédito personal» vuelve allá. «‹ Volver a …» (encabezado común) lleva a la pantalla de la que se llegó (p. ej.
+    // «Configurar…» de un rechazo, B-9) o, si no vino ninguna, a Crédito personal.
     var vieneDeCreditoPersonal = returnUrl?.StartsWith(creditoPersonalHref, StringComparison.OrdinalIgnoreCase) == true;
     var volverHref = vieneDeCreditoPersonal ? returnUrl! : creditoPersonalHref;
-    if (!string.IsNullOrWhiteSpace(returnUrl) && !vieneDeCreditoPersonal)
-    {
-        ViewData["CfgAcciones"] = "~/Views/ConfiguracionCliente/_VolverConfiguracion.cshtml";
-    }
+    ViewData["Volver"] = Url.Vuelta(returnUrl) ?? new VolverAlLugar(creditoPersonalHref, "Volver a Crédito personal");
     var puedeEditar = User.TienePermiso("configuracion", "update");
     ViewData["CfgSoloLectura"] = !puedeEditar;
     var rechazado = !ViewData.ModelState.IsValid;

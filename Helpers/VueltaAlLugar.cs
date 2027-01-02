@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace TheBuryProject.Helpers
 {
@@ -10,13 +12,24 @@ namespace TheBuryProject.Helpers
     /// dirección de origen en <c>returnUrl</c>, con su búsqueda, sus filtros y su página (<see cref="UrlHelperExtensions.DireccionActual"/>).
     /// «Cancelar», «‹ Volver a …» y el destino después de guardar la usan solo si es local
     /// (<see cref="UrlHelperExtensions.GetSafeReturnUrl"/>); si no, van adonde iban antes.
+    /// Desde el 2027-01-02 toda pantalla dibuja «‹ Volver a …» con <c>Shared/_Volver</c>, en el mismo lugar (arriba a la izquierda,
+    /// antes del título), y <see cref="Resolver"/> decide adónde lleva (STANDARD §4).
     /// </summary>
     public static class VueltaAlLugar
     {
         /// <summary>El nombre del parámetro con la dirección de origen.</summary>
         public const string Parametro = "returnUrl";
 
-        // El texto de «‹ Volver a …» según la pantalla de destino (controlador/acción).
+        /// <summary><c>ViewData["Volver"]</c>: un <see cref="VolverAlLugar"/> que la pantalla arma porque sabe más (el número de la
+        /// orden, el origen de Abrir caja). Gana sobre todo lo demás.</summary>
+        public const string ClaveVista = "Volver";
+
+        /// <summary><c>ViewData["SinVolver"] = true</c>: la pantalla no lleva «Volver» (un paso que ya tiene su propio «Cancelar»
+        /// con la misma dirección). Usarlo solo con una razón escrita en la vista.</summary>
+        public const string ClaveSin = "SinVolver";
+
+        // El texto de «‹ Volver a …» según la pantalla de destino (controlador/acción). Lo que no está acá se nombra con la pestaña
+        // del módulo o la sección de Configuración que la abre («Volver a Créditos», «Volver a Medios de pago»).
         private static readonly Dictionary<string, string> Textos = new(StringComparer.OrdinalIgnoreCase)
         {
             ["proveedor/index"] = "Volver a Proveedores",
@@ -30,6 +43,27 @@ namespace TheBuryProject.Helpers
             ["cuentaporpagar/anticipo"] = "Volver al anticipo",
             ["cuentaporpagar/antiguedad"] = "Volver a Por proveedor",
             ["tesoreria/index"] = "Volver a Pagos hechos",
+            ["cliente/details"] = "Volver al cliente",
+            ["venta/details"] = "Volver a la venta",
+            ["credito/details"] = "Volver al crédito",
+            ["cotizacion/detalles"] = "Volver a la cotización",
+            ["devolucion/detalles"] = "Volver a la devolución",
+            ["ticket/details"] = "Volver al ticket",
+            ["mora/index"] = "Volver a Cobranza y mora",
+            ["mora/clientesmora"] = "Volver a Clientes en mora",
+            ["mora/alertas"] = "Volver a las alertas de mora",
+            ["mora/logs"] = "Volver al registro de procesos",
+            ["catalogo/index"] = "Volver a Inventario",
+            ["alertastock/index"] = "Volver a las alertas de stock",
+            ["movimientostock/index"] = "Volver a Movimientos",
+            ["listaprecio/index"] = "Volver a Listas de precios",
+            ["cambiosprecios/index"] = "Volver a Cambios por lotes",
+            ["configuracion/index"] = "Volver a Configuración",
+            ["seguridad/index"] = "Volver a Seguridad",
+            ["ticket/index"] = "Volver a Tickets",
+            ["ayuda/index"] = "Volver al centro de ayuda",
+            ["home/index"] = "Volver al inicio",
+            ["dashboard/index"] = "Volver al inicio",
         };
 
         /// <summary>
@@ -51,7 +85,75 @@ namespace TheBuryProject.Helpers
             if (segmentos.Length == 0)
                 return "Volver";
             var accion = segmentos.Length > 1 ? segmentos[1] : "Index";
-            return Textos.TryGetValue($"{segmentos[0]}/{accion}", out var texto) ? texto : "Volver";
+            if (Textos.TryGetValue($"{segmentos[0]}/{accion}", out var texto))
+                return texto;
+            var titulo = NavegacionModulos.TituloDe(segmentos[0], accion) ?? NavegacionConfiguracion.TituloDe(segmentos[0], accion);
+            return titulo is null ? "Volver" : $"Volver a {titulo}";
         }
+
+        /// <summary>
+        /// Adónde lleva «‹ Volver a …» en la pantalla que se está dibujando (parcial <c>Shared/_Volver</c>), en este orden:
+        /// <list type="number">
+        /// <item><c>ViewData["Volver"]</c>, si la pantalla lo armó; <c>ViewData["SinVolver"]</c> lo quita;</item>
+        /// <item>la dirección de origen (<c>returnUrl</c> de ViewData, de la dirección o del formulario enviado), solo si es local y no
+        /// es la pantalla misma;</item>
+        /// <item>en una pantalla principal (menú, pestaña o sección de Configuración), nada: se llegó desde el menú;</item>
+        /// <item>en el resto, la pantalla principal de la que depende (<see cref="Madre"/>).</item>
+        /// </list>
+        /// </summary>
+        public static VolverAlLugar? Resolver(this IUrlHelper url, ViewContext contexto)
+        {
+            var datos = contexto.ViewData;
+            if (datos[ClaveSin] is true)
+                return null;
+            if (datos[ClaveVista] is VolverAlLugar explicita)
+                return explicita;
+
+            var request = contexto.HttpContext.Request;
+            var origen = datos[Parametro] as string;
+            if (string.IsNullOrEmpty(origen))
+                origen = request.Query[Parametro].FirstOrDefault();
+            if (string.IsNullOrEmpty(origen) && request.HasFormContentType)
+                origen = request.Form[Parametro].FirstOrDefault();
+            if (url.GetSafeReturnUrl(origen) is { } segura && !EsLaMisma(segura, request.DireccionActual()))
+                return new VolverAlLugar(segura, Texto(segura));
+
+            var controlador = contexto.RouteData.Values["controller"] as string;
+            var accion = contexto.RouteData.Values["action"] as string;
+            if (NavegacionModulos.EsPantallaPrincipal(controlador, accion) || NavegacionConfiguracion.EsSeccion(controlador, accion))
+                return null;
+
+            return Madre(url, contexto.HttpContext.User, controlador);
+        }
+
+        /// <summary>
+        /// La pantalla principal de la que depende una pantalla del controlador indicado: la pestaña de su módulo, la sección de
+        /// Configuración o, fuera de ellos, la pantalla propia (Cajas para los dólares de caja, Seguridad para los usuarios). Solo la
+        /// que el usuario puede ver; null si no hay ninguna.
+        /// </summary>
+        public static VolverAlLugar? Madre(IUrlHelper url, ClaimsPrincipal user, string? controlador)
+        {
+            var madre = NavegacionModulos.Madre(user, controlador) ?? NavegacionConfiguracion.Madre(user, controlador);
+            if (madre is { } m)
+            {
+                var destino = url.Action(m.Destino.Accion, m.Destino.Controlador, m.Destino.Tab is null ? null : new { tab = m.Destino.Tab });
+                return destino is null ? null : new VolverAlLugar(destino, $"Volver a {m.Titulo}");
+            }
+
+            (string Controlador, string Texto, bool Permitida)? propia = controlador?.ToLowerInvariant() switch
+            {
+                "cajadolares" => ("Caja", "Volver a Cajas", user.TienePermiso("caja", "view")),
+                "seguridad" or "usuarios" => ("Seguridad", "Volver a Seguridad", true),
+                "ticket" => ("Ticket", "Volver a Tickets", true),
+                "ayuda" => ("Ayuda", "Volver al centro de ayuda", true),
+                _ => null
+            };
+            if (propia is not { Permitida: true } p)
+                return null;
+            return url.Action("Index", p.Controlador) is { } direccion ? new VolverAlLugar(direccion, p.Texto) : null;
+        }
+
+        private static bool EsLaMisma(string a, string b) =>
+            string.Equals(a.TrimEnd('/'), b.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
     }
 }

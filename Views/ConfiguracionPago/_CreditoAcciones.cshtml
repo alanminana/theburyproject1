@@ -1,5 +1,5 @@
-@* Acciones del encabezado de Crédito personal. «Volver» solo si se llegó desde otra pantalla (returnUrl, ya validado por el servidor). *@
-<partial name="~/Views/ConfiguracionCliente/_VolverConfiguracion.cshtml" />
+@* Acciones del encabezado de Crédito personal. «Volver» (si se llegó desde otra pantalla) lo dibuja el encabezado común
+   arriba, con Shared/_Volver. *@
 <a asp-controller="ConfiguracionContratoCredito" asp-action="Index" asp-route-returnUrl="@($"{Context.Request.Path}{Context.Request.QueryString}")" class="btn-erp-secondary">
     <span class="material-symbols-outlined" aria-hidden="true">contract</span> Plantilla del contrato
 </a>

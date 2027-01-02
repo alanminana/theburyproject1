@@ -112,6 +112,10 @@
         }
     </div>
 
+    @* «‹ Volver a …» de todas las pantallas del canal, en el mismo lugar (STANDARD §4): debajo de las pestañas, antes del contenido.
+       Una pantalla que sabe adónde volver (la publicación, la orden) lo arma en ViewData["Volver"]. *@
+    <partial name="_Volver" />
+
     @if (TempData["Success"] != null)
     {
         <div class="tray" role="status" style="margin-bottom:18px">
