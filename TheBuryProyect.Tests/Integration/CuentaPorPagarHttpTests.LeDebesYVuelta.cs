@@ -200,9 +200,8 @@ public partial class CuentaPorPagarHttpTests
     {
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.TesoreriaConfiguradorUserId);
 
-        var form = await HtmlAsync(client, $"/Tesoreria/Crear?returnUrl={Uri.EscapeDataString(externa)}");
-        Assert.DoesNotContain("otro.sitio", form);
-        Assert.Contains("<a href=\"/Tesoreria\" class=\"btn-erp-ghost\">Cancelar</a>", form);
+        // Desde la tanda 7, «Crear» es la ventana «Nueva cuenta de pago» de Pagos hechos: una vuelta de otro sitio no se usa.
+        Assert.Equal("/Tesoreria?cuentas=nueva", DestinoRedireccion(await client.GetAsync($"/Tesoreria/Crear?returnUrl={Uri.EscapeDataString(externa)}")));
 
         var codigo = "RX" + Interlocked.Increment(ref _codigoVuelta);
         var resp = await PostFormAsync(client, "/Tesoreria/Guardar", ("Codigo", codigo), ("Nombre", "Vuelta externa"), ("Tipo", "2"),
@@ -216,13 +215,11 @@ public partial class CuentaPorPagarHttpTests
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.TesoreriaConfiguradorUserId);
         var origen = "/Tesoreria?desde=2026-10-01&hasta=2026-10-31";
 
-        // «Nuevo origen de fondos» lleva la vuelta con el período.
+        // Tanda 7: las cuentas se cargan en la ventana de Pagos hechos; su formulario vuelve a la lista de cuentas con el período.
         var listado = await HtmlAsync(client, origen);
-        Assert.Contains("/Tesoreria/Crear?returnUrl=" + Uri.EscapeDataString(origen), listado);
-
-        var form = await HtmlAsync(client, "/Tesoreria/Crear?returnUrl=" + Uri.EscapeDataString(origen));
-        Assert.Contains($"<a href=\"{origen}\" class=\"btn-erp-ghost\">Cancelar</a>", form);
-        Assert.Contains($"<input type=\"hidden\" name=\"returnUrl\" value=\"{origen}\" />", form);
+        Assert.Contains($"name=\"returnUrl\" value=\"{WebUtility.HtmlEncode(origen + "&cuentas=lista")}\"", listado);
+        // Las direcciones de antes abren esa ventana y conservan el período.
+        Assert.Equal(origen + "&cuentas=nueva", DestinoRedireccion(await client.GetAsync("/Tesoreria/Crear?returnUrl=" + Uri.EscapeDataString(origen))));
 
         var codigo = "RL" + Interlocked.Increment(ref _codigoVuelta);
         var guardar = await PostFormAsync(client, "/Tesoreria/Guardar", ("Codigo", codigo), ("Nombre", "Vuelta con período"), ("Tipo", "2"),
@@ -232,8 +229,9 @@ public partial class CuentaPorPagarHttpTests
         int id;
         await using (var ctx = await NuevoContextoAsync())
             id = (await ctx.OrigenesFondos.AsNoTracking().SingleAsync(o => o.Codigo == codigo)).Id;
-        // «Editar» también la lleva, y «Eliminar» vuelve al mismo período.
-        Assert.Contains($"/Tesoreria/Editar/{id}?returnUrl=" + Uri.EscapeDataString(origen), await HtmlAsync(client, origen));
+        // «Editar» abre la ventana de esa cuenta en el mismo período, y «Eliminar» vuelve a ese período.
+        Assert.Equal($"{origen}&cuentas=editar&id={id}",
+            DestinoRedireccion(await client.GetAsync($"/Tesoreria/Editar/{id}?returnUrl=" + Uri.EscapeDataString(origen))));
         var eliminar = await PostFormAsync(client, $"/Tesoreria/Eliminar/{id}", ("returnUrl", origen));
         Assert.Equal(origen, DestinoRedireccion(eliminar));
         await using (var ctx = await NuevoContextoAsync())

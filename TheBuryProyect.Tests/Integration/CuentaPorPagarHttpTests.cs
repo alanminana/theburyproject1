@@ -149,7 +149,7 @@ public partial class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicatio
         using var soloVer = _factory.CreateClientWithUserId(CustomWebApplicationFactory.TesoreriaSoloVerUserId);
         Assert.Equal(HttpStatusCode.OK, (await soloVer.GetAsync("/Tesoreria")).StatusCode);
         var html = await (await soloVer.GetAsync("/Tesoreria")).Content.ReadAsStringAsync();
-        Assert.DoesNotContain("Nuevo origen de fondos", html);
+        Assert.DoesNotContain("data-tes-nueva-cuenta", html);
         Assert.Contains("independiente de la Caja de ventas", html);
 
         AssertDenegado(await soloVer.GetAsync("/Tesoreria/Crear"));
@@ -171,7 +171,7 @@ public partial class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicatio
     public async Task Tesoreria_Configurador_CreaEditaYEliminaUnOrigen_ConAntiforgery()
     {
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.TesoreriaConfiguradorUserId);
-        Assert.Contains("Nuevo origen de fondos", await (await client.GetAsync("/Tesoreria")).Content.ReadAsStringAsync());
+        Assert.Contains("data-tes-nueva-cuenta", await (await client.GetAsync("/Tesoreria")).Content.ReadAsStringAsync());
 
         var sinToken = await client.PostAsync("/Tesoreria/Guardar", new FormUrlEncodedContent(new Dictionary<string, string>
         { ["Codigo"] = "SINTOKEN", ["Nombre"] = "x", ["Tipo"] = "1", ["Activo"] = "true" }));
@@ -181,7 +181,7 @@ public partial class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicatio
         Assert.Equal(HttpStatusCode.Redirect, crear.StatusCode);
         var duplicado = await PostFormAsync(client, "/Tesoreria/Guardar", ("Codigo", "TES-HTTP"), ("Nombre", "Repetido"), ("Tipo", "1"), ("Activo", "true"));
         Assert.Equal(HttpStatusCode.OK, duplicado.StatusCode);
-        Assert.Contains("Ya existe un origen de fondos con el código TES-HTTP", WebUtility.HtmlDecode(await duplicado.Content.ReadAsStringAsync()));
+        Assert.Contains("Ya existe una cuenta de pago con el código TES-HTTP", WebUtility.HtmlDecode(await duplicado.Content.ReadAsStringAsync()));
 
         int id;
         byte[] rowVersion;
@@ -214,7 +214,7 @@ public partial class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicatio
         using var operador = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CxpOperadorUserId);
 
         var form = await (await operador.GetAsync($"/CuentaPorPagar/Anticipar?proveedorId={prov}")).Content.ReadAsStringAsync();
-        Assert.Contains("Origen de los fondos", form);
+        Assert.Contains("Cuenta de donde sale", form);
         Assert.Contains("Origen HTTP", form);
         Assert.Contains("no de la Caja de ventas", form);
 
