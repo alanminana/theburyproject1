@@ -62,6 +62,8 @@ namespace TheBuryProject.ViewModels
         /// <summary>Enviada, Confirmada o En tránsito: falta recibir la mercadería.</summary>
         Esperando,
         Recibidas,
-        Canceladas
+        Canceladas,
+        /// <summary>Llegó mercadería (toda o una parte) y no tiene comprobante vigente en Cuentas por pagar. Solo con cuentasporpagar.view.</summary>
+        ParaFacturar
     }
 }

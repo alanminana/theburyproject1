@@ -1,3 +1,4 @@
+using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Models;
 
 namespace TheBuryProject.Services.Interfaces
@@ -111,5 +112,15 @@ namespace TheBuryProject.Services.Interfaces
 
         /// <summary>La última aplicación no anulada de la nota de crédito en los últimos 15 minutos, con todas las facturas de ese envío.</summary>
         Task<OperacionRecienteCxp?> ObtenerAplicacionRecienteDeNotaCreditoAsync(int notaCreditoId);
+
+        // ---------- formulario del comprobante (tanda 5: lecturas, no validan ni bloquean) ----------
+        /// <summary>El proveedor con su CUIT y si está activo, para el título del comprobante; null si no existe.</summary>
+        Task<ProveedorDelComprobante?> ObtenerProveedorDelComprobanteAsync(int proveedorId);
+
+        /// <summary>B-3: comprobantes vigentes del proveedor y tipo con los mismos dígitos significativos en el número (solo avisa).</summary>
+        Task<List<ComprobanteParecido>> BuscarComprobantesParecidosAsync(int proveedorId, TipoComprobanteProveedor tipo, string? numero);
+
+        /// <summary>S-05: la orden pedida (primera) y las otras del proveedor sin factura vigente, con sus importes y lo recibido.</summary>
+        Task<List<OrdenParaFacturar>> ObtenerOrdenesParaFacturarAsync(int ordenCompraId);
     }
 }

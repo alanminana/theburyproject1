@@ -161,5 +161,16 @@ namespace TheBuryProject.Services.Interfaces
         /// Obtiene los productos activos y no eliminados de un proveedor, proyectados como DTOs.
         /// </summary>
         Task<List<ProductoProveedorDto>> GetProductosActivosProveedorAsync(int proveedorId);
+
+        /// <summary>
+        /// S-07: suma un producto a los del proveedor («Agregarlo a sus productos» en el formulario de la orden de compra), sin tocar sus
+        /// demás productos, marcas ni categorías (no pasa por <see cref="UpdateAsync"/>). Idempotente: si ya estaba, no cambia nada
+        /// (<see cref="ProveedorProductoAsociado.Cambio"/> en false). null si el proveedor o el producto no existen; un producto
+        /// inactivo se rechaza con <see cref="InvalidOperationException"/>.
+        /// </summary>
+        Task<ProveedorProductoAsociado?> AsociarProductoAsync(int proveedorId, int productoId);
     }
+
+    /// <summary>Resultado de asociar un producto a un proveedor: los nombres para el aviso y si cambió algo (false: ya estaba).</summary>
+    public sealed record ProveedorProductoAsociado(string Proveedor, string Producto, bool Cambio);
 }

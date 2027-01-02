@@ -707,5 +707,60 @@ namespace TheBuryProject.Services
         }
 
         #endregion
+
+        #region Productos del proveedor
+
+        /// <summary>
+        /// S-07: «Agregarlo a sus productos» desde el formulario de la orden de compra. Solo agrega (o recupera) la fila de
+        /// <see cref="ProveedorProducto"/>; las demás asociaciones no se cargan ni se tocan. El índice único (ProveedorId, ProductoId) no
+        /// distingue las filas dadas de baja: una baja lógica se recupera en lugar de insertar otra, y si dos pedidos llegan a la vez, el
+        /// segundo encuentra la fila del primero y responde «ya estaba».
+        /// </summary>
+        public async Task<ProveedorProductoAsociado?> AsociarProductoAsync(int proveedorId, int productoId)
+        {
+            var proveedor = await _context.Proveedores.AsNoTracking()
+                .Where(p => p.Id == proveedorId && !p.IsDeleted)
+                .Select(p => new { p.RazonSocial })
+                .FirstOrDefaultAsync();
+            var producto = await _context.Productos.AsNoTracking()
+                .Where(p => p.Id == productoId && !p.IsDeleted)
+                .Select(p => new { p.Nombre, p.Activo })
+                .FirstOrDefaultAsync();
+            if (proveedor is null || producto is null)
+                return null;
+            if (!producto.Activo)
+                throw new InvalidOperationException($"«{producto.Nombre}» está inactivo: no se puede agregar a los productos de {(proveedor.RazonSocial.EndsWith('.') ? proveedor.RazonSocial : proveedor.RazonSocial + ".")}");
+
+            var existente = await _context.ProveedorProductos.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(pp => pp.ProveedorId == proveedorId && pp.ProductoId == productoId);
+            if (existente is { IsDeleted: false })
+                return new ProveedorProductoAsociado(proveedor.RazonSocial, producto.Nombre, Cambio: false);
+
+            var nueva = existente is null ? new ProveedorProducto { ProveedorId = proveedorId, ProductoId = productoId } : null;
+            if (nueva is not null)
+                _context.ProveedorProductos.Add(nueva);
+            else
+                existente!.IsDeleted = false;
+
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateException) when (nueva is not null)
+            {
+                // Otro pedido la agregó entre la consulta y el guardado (el índice único lo frenó): ya está asociada. La fila
+                // rechazada no queda pendiente en el contexto.
+                _context.Entry(nueva).State = EntityState.Detached;
+                if (await _context.ProveedorProductos.AsNoTracking()
+                        .AnyAsync(pp => pp.ProveedorId == proveedorId && pp.ProductoId == productoId && !pp.IsDeleted))
+                    return new ProveedorProductoAsociado(proveedor.RazonSocial, producto.Nombre, Cambio: false);
+                throw;
+            }
+
+            _logger.LogInformation("Producto {ProductoId} asociado al proveedor {ProveedorId}", productoId, proveedorId);
+            return new ProveedorProductoAsociado(proveedor.RazonSocial, producto.Nombre, Cambio: true);
+        }
+
+        #endregion
     }
 }

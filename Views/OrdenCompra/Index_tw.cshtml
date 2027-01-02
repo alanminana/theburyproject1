@@ -104,14 +104,12 @@
                             <label for="oc-filtro-hasta">Emitida hasta</label>
                             <input id="oc-filtro-hasta" class="input-erp" type="date" name="FechaHasta" value="@filtro.FechaHasta?.ToString("yyyy-MM-dd")" />
                         </div>
+                        @* OC-04: el proveedor se busca por nombre, CUIT o contacto (Shared/_BuscadorProveedor), en lugar de un desplegable con
+                           todos. Como los demás campos de «Más filtros», se aplica con «Aplicar filtros» y no al elegir (Q-42). Vacío: todos. *@
                         @if (!enContexto)
                         {
-                            <div class="erp-campo">
-                                <label for="oc-filtro-proveedor">Proveedor</label>
-                                <select id="oc-filtro-proveedor" class="select-erp" name="ProveedorId" asp-items="Model.Proveedores">
-                                    <option value="">Todos</option>
-                                </select>
-                            </div>
+                            <partial name="_BuscadorProveedor"
+                                     model='new BuscadorProveedorVista("oc-filtro-proveedor", "ProveedorId", filtro.ProveedorId, Model.ProveedorFiltroNombre, Requerido: false)' />
                         }
                         <div class="erp-campo">
                             <label for="oc-filtro-marca">Marca</label>

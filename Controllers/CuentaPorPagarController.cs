@@ -102,6 +102,9 @@ namespace TheBuryProject.Controllers
 
         // ---------- comprobantes ----------
 
+        // A-1 (tanda 5): sin el paso «¿De qué proveedor?». Sin proveedor (también la dirección vieja de ese paso) se abre el
+        // formulario con el buscador; con una orden, el proveedor es el de la orden y «Volver» lleva a la orden aunque no venga
+        // returnUrl.
         [HttpGet]
         [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "createinvoice")]
         public async Task<IActionResult> Crear(int? proveedorId, int? ordenCompraId, TipoComprobanteProveedor tipo = TipoComprobanteProveedor.Factura,
@@ -117,7 +120,10 @@ namespace TheBuryProject.Controllers
                 OrdenCompraId = ordenCompraId,
                 Tipo = tipo
             };
-            return View("Crear_tw", await ArmarFormularioComprobanteAsync(datos));
+            var vm = await ArmarFormularioComprobanteAsync(datos);
+            if (vm.Orden is { } orden && ViewData[VueltaAlLugar.Parametro] is null && User.TienePermiso("ordenescompra", "view"))
+                RecordarVuelta(Url.Action("Details", "OrdenCompra", new { id = orden.Id }));
+            return View("Crear_tw", vm);
         }
 
         [HttpPost]
@@ -139,22 +145,71 @@ namespace TheBuryProject.Controllers
                 return View("Crear_tw", await ArmarFormularioComprobanteAsync(datos));
             }
 
-            TempData["Success"] = await ComprobanteAsync(resultado.Id) is { } nuevo
-                ? $"Registraste {CuentaPorPagarUiHelper.NombreComprobante(nuevo)}."
-                : "Registraste el comprobante.";
+            var registrado = await ComprobanteAsync(resultado.Id) is { } nuevo
+                ? CuentaPorPagarUiHelper.NombreComprobante(nuevo)
+                : "el comprobante";
+            // «… de Distribuidora S.A.» ya termina en punto: no se agrega otro.
+            var registraste = CuentaPorPagarUiHelper.Frase("Registraste " + registrado);
+            var vuelta = Url.GetSafeReturnUrl(returnUrl);
+
+            // Tanda 5: una nota de crédito nueva se usa enseguida si el proveedor tiene facturas con saldo; la vuelta es la del alta
+            // (la orden o el returnUrl recibido) y, sin vuelta, no se manda ninguna.
+            if (datos.Tipo == TipoComprobanteProveedor.NotaCredito && User.TienePermiso("cuentasporpagar", "pay")
+                && (await _service.ObtenerPendientesAsync(datos.ProveedorId)).Count > 0)
+            {
+                TempData["Success"] = registraste + " Ahora podés usarla en sus facturas.";
+                return RedirectToAction(nameof(ImputarNotaCredito), new { id = resultado.Id, returnUrl = vuelta });
+            }
+
+            TempData["Success"] = registraste;
+
+            // La factura de una orden vuelve a la orden: tal como estaba si de ahí se vino, o a su ficha.
+            if (datos.OrdenCompraId is { } ordenId && User.TienePermiso("ordenescompra", "view"))
+            {
+                var fichaDeLaOrden = Url.Action("Details", "OrdenCompra", new { id = ordenId });
+                return vuelta is not null && string.Equals(vuelta.Split('?', '#')[0], fichaDeLaOrden, StringComparison.OrdinalIgnoreCase)
+                    ? LocalRedirect(vuelta)
+                    : RedirectToAction("Details", "OrdenCompra", new { id = ordenId });
+            }
             return IrConLaVuelta(nameof(Detalle), resultado.Id, returnUrl);
+        }
+
+        // B-3: los comprobantes ya cargados con los mismos dígitos significativos (mismo proveedor y tipo). Solo avisa; el alta no cambia.
+        [HttpGet]
+        [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "createinvoice")]
+        public async Task<IActionResult> ComprobantesParecidos(int proveedorId, TipoComprobanteProveedor tipo, string? numero)
+        {
+            var parecidos = await _service.BuscarComprobantesParecidosAsync(proveedorId, tipo, numero);
+            Response.Headers.CacheControl = "no-store";
+            return Json(parecidos.Select(p => new
+            {
+                id = p.Id,
+                texto = ComprobanteParecidoUi.Aviso(p),
+                url = Url.Action(nameof(Detalle), new { id = p.Id })
+            }));
+        }
+
+        // Sin orden, el campo «Orden de compra (opcional)» muestra las del proveedor elegido en el buscador.
+        [HttpGet]
+        [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "createinvoice")]
+        public async Task<IActionResult> OrdenesDelProveedor(int proveedorId)
+        {
+            var ordenes = proveedorId > 0 ? await _service.ObtenerOrdenesCompraAsync(proveedorId) : new List<OrdenCompraOpcion>();
+            Response.Headers.CacheControl = "no-store";
+            return Json(ordenes.Select(o => new { id = o.Id, numero = o.Numero }));
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "cancel")]
-        public async Task<IActionResult> Anular(int id, string? motivo)
+        public async Task<IActionResult> Anular(int id, string? motivo, string? returnUrl)
         {
             var resultado = await _service.AnularComprobanteAsync(id, motivo, _currentUser.GetUsername());
             Avisar(resultado, await ComprobanteAsync(id) is { } anulado
-                ? $"Anulaste {CuentaPorPagarUiHelper.NombreComprobante(anulado)}."
+                ? CuentaPorPagarUiHelper.Frase($"Anulaste {CuentaPorPagarUiHelper.NombreComprobante(anulado)}")
                 : "Anulaste el comprobante.");
-            return RedirectToAction(nameof(Detalle), new { id });
+            // S-11 (tanda 5): se queda en el comprobante, que conserva su vuelta al lugar de origen.
+            return IrConLaVuelta(nameof(Detalle), id, returnUrl);
         }
 
         // ---------- pagos ----------
@@ -222,13 +277,13 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "cancel")]
-        public async Task<IActionResult> AnularPago(int id, string? motivo)
+        public async Task<IActionResult> AnularPago(int id, string? motivo, string? returnUrl)
         {
             var resultado = await _service.AnularPagoAsync(id, motivo, _currentUser.GetUsername());
             Avisar(resultado, await PagoAsync(id) is { } pago
                 ? $"Anulaste el pago de {CuentaPorPagarUiHelper.Moneda(pago.Monto)} a {pago.ProveedorNombre}: los saldos fueron restituidos."
                 : "Anulaste el pago: los saldos fueron restituidos.");
-            return RedirectToAction(nameof(Pago), new { id });
+            return IrConLaVuelta(nameof(Pago), id, returnUrl);
         }
 
         // ---------- anticipos (Tesorería administrativa) ----------
@@ -281,13 +336,13 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "cancel")]
-        public async Task<IActionResult> AnularAnticipo(int id, string? motivo)
+        public async Task<IActionResult> AnularAnticipo(int id, string? motivo, string? returnUrl)
         {
             var resultado = await _service.AnularAnticipoAsync(id, motivo, _currentUser.GetUsername());
             Avisar(resultado, await AnticipoAsync(id) is { } anticipo
-                ? $"Anulaste el anticipo de {CuentaPorPagarUiHelper.Moneda(anticipo.Monto)} a {anticipo.ProveedorNombre}."
+                ? CuentaPorPagarUiHelper.Frase($"Anulaste el anticipo de {CuentaPorPagarUiHelper.Moneda(anticipo.Monto)} a {anticipo.ProveedorNombre}")
                 : "Anulaste el anticipo.");
-            return RedirectToAction(nameof(Anticipo), new { id });
+            return IrConLaVuelta(nameof(Anticipo), id, returnUrl);
         }
 
         [HttpGet]
@@ -336,7 +391,7 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "cancel")]
-        public async Task<IActionResult> AnularAplicacionAnticipo(int id, int anticipoId, string? motivo)
+        public async Task<IActionResult> AnularAplicacionAnticipo(int id, int anticipoId, string? motivo, string? returnUrl)
         {
             var resultado = await _service.AnularAplicacionAnticipoAsync(id, motivo, _currentUser.GetUsername());
             // El destino es siempre el anticipo al que realmente pertenece la aplicación, nunca un id arbitrario del POST.
@@ -346,7 +401,7 @@ namespace TheBuryProject.Controllers
                 ? $"Anulaste la aplicación del anticipo a la factura {aplicacion.ComprobanteNumero} de {anticipo!.ProveedorNombre}: los saldos fueron restituidos."
                 : "Anulaste la aplicación: los saldos fueron restituidos.");
             return aplicacion is not null
-                ? RedirectToAction(nameof(Anticipo), new { id = anticipoId })
+                ? IrConLaVuelta(nameof(Anticipo), anticipoId, returnUrl)
                 : RedirectToAction(nameof(Index));
         }
 
@@ -398,7 +453,7 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "cancel")]
-        public async Task<IActionResult> AnularImputacionNotaCredito(int id, int comprobanteId, string? motivo)
+        public async Task<IActionResult> AnularImputacionNotaCredito(int id, int comprobanteId, string? motivo, string? returnUrl)
         {
             var resultado = await _service.AnularImputacionNotaCreditoAsync(id, motivo, _currentUser.GetUsername());
 
@@ -414,7 +469,7 @@ namespace TheBuryProject.Controllers
             else if (partes is null)
                 return RedirectToAction(nameof(Index));
 
-            return RedirectToAction(nameof(Detalle), new { id = destino });
+            return IrConLaVuelta(nameof(Detalle), destino, returnUrl);
         }
 
         // ---------- armado de pantallas ----------
@@ -424,12 +479,14 @@ namespace TheBuryProject.Controllers
             var vm = new ComprobanteProveedorFormViewModel { Datos = datos };
             if (datos.ProveedorId > 0)
             {
-                vm.Proveedor = await _service.ObtenerProveedorAsync(datos.ProveedorId);
+                vm.Proveedor = await _service.ObtenerProveedorDelComprobanteAsync(datos.ProveedorId);
                 if (vm.Proveedor is not null)
+                {
                     vm.OrdenesCompra = await _service.ObtenerOrdenesCompraAsync(datos.ProveedorId);
+                    if (datos.OrdenCompraId is { } ordenId)
+                        vm.Ordenes = await _service.ObtenerOrdenesParaFacturarAsync(ordenId);
+                }
             }
-            if (vm.Proveedor is null)
-                vm.Proveedores = await _service.ObtenerProveedoresAsync();
             return vm;
         }
 

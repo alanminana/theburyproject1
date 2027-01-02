@@ -1,8 +1,11 @@
 @model TheBuryProject.Services.Models.ComprobanteProveedorDetalle
 @using TheBuryProject.Models.Enums
-@* C02 Comprobante de proveedor: cuánto queda, los datos tal como los informó el proveedor y qué se le aplicó. Una sola acción
-   principal (pagar o, si es nota de crédito, aplicarla); anular va al final y pide motivo. Si se llegó con una vuelta (returnUrl
-   local, S-11), «‹ Volver a …» lleva ahí; pagar y aplicar llevan la vuelta a este comprobante. *@
+@* C02 Comprobante de proveedor (tanda 5, S-10 c, CXP-08 y CXP-09): cuánto queda, los datos tal como los informó el proveedor y qué
+   se le aplicó. Las acciones van arriba: una principal (Pagar o, si es nota de crédito, Usar en facturas) y «Más» (la orden, la
+   ficha del proveedor, la cuenta corriente y Anular, que lleva al plegable del final: _CxpAnular pide el motivo). Las secciones sin
+   nada no se dibujan; los pagos y anticipos se nombran por número («Pago n.º 12 del 31/12/2026») y abren su detalle. El catálogo no
+   tiene erp-detalle: se usan .erp-encabezado, .erp-datos, .erp-seccion y .erp-menu. Si se llegó con una vuelta (returnUrl local,
+   S-11), «‹ Volver a …» lleva ahí; pagar, usar y abrir un pago llevan la vuelta a este comprobante. *@
 @{
     var c = Model.Cabecera;
     ViewData["Title"] = CuentaPorPagarUiHelper.NombreTipo(c.Tipo) + " " + c.NumeroComprobante;
@@ -11,9 +14,12 @@
     var vigente = !anulado;
     var puedePagar = User.TienePermiso("cuentasporpagar", "pay");
     var puedeAnular = User.TienePermiso("cuentasporpagar", "cancel");
+    var veProveedor = User.TienePermiso("proveedores", "view");
+    var veOrden = User.TienePermiso("ordenescompra", "view");
     var tieneImputacionesVigentes = Model.Pagos.Any(p => !p.PagoAnulado) || Model.Anticipos.Any(a => !a.Anulada)
         || Model.NotasCredito.Any(n => !n.Anulada);
     var conSaldo = c.Estado is EstadoComprobanteProveedor.Pendiente or EstadoComprobanteProveedor.ParcialmentePagado;
+    var anulable = puedeAnular && vigente;
     var vuelta = Url.Vuelta(ViewData[VueltaAlLugar.Parametro] as string);
     var aca = Context.Request.DireccionActual();
 }
@@ -41,24 +47,50 @@
                 {
                     <partial name="_VolverAlLugar" model="vuelta" />
                 }
-                <a asp-action="EstadoCuenta" asp-route-proveedorId="@c.ProveedorId" class="btn-erp-secondary">
-                    <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
-                    Cuenta corriente
-                </a>
                 @if (puedePagar && vigente && conSaldo && !esNc)
                 {
                     <a asp-action="Pagar" asp-route-proveedorId="@c.ProveedorId" asp-route-comprobanteId="@c.Id" asp-route-returnUrl="@aca" class="btn-erp-primary">
                         <span class="material-symbols-outlined" aria-hidden="true">payments</span>
-                        Registrar pago
+                        Pagar
                     </a>
                 }
                 @if (puedePagar && vigente && conSaldo && esNc)
                 {
                     <a asp-action="ImputarNotaCredito" asp-route-id="@c.Id" asp-route-returnUrl="@aca" class="btn-erp-primary" data-ayuda-ancla="proveedores-nc-aplicar">
                         <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>
-                        Aplicar a facturas
+                        Usar en facturas
                     </a>
                 }
+                <button type="button" class="btn-erp-secondary" popovertarget="cxp-detalle-mas">
+                    Más <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+                </button>
+                <div id="cxp-detalle-mas" class="erp-menu" popover="auto" role="group" aria-label="Más acciones del comprobante">
+                    @if (Model.OrdenCompraId.HasValue && veOrden)
+                    {
+                        <a asp-controller="OrdenCompra" asp-action="Details" asp-route-id="@Model.OrdenCompraId" asp-route-returnUrl="@aca" class="erp-menu__item">
+                            <span class="material-symbols-outlined" aria-hidden="true">shopping_cart</span>
+                            Ver la orden @Model.OrdenCompraNumero
+                        </a>
+                    }
+                    @if (veProveedor)
+                    {
+                        <a asp-controller="Proveedor" asp-action="Details" asp-route-id="@c.ProveedorId" asp-route-returnUrl="@aca" class="erp-menu__item">
+                            <span class="material-symbols-outlined" aria-hidden="true">storefront</span>
+                            Ficha del proveedor
+                        </a>
+                    }
+                    <a asp-action="EstadoCuenta" asp-route-proveedorId="@c.ProveedorId" class="erp-menu__item">
+                        <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
+                        Cuenta corriente
+                    </a>
+                    @if (anulable)
+                    {
+                        <a href="#cxp-anular" class="erp-menu__item">
+                            <span class="material-symbols-outlined" aria-hidden="true">block</span>
+                            Anular
+                        </a>
+                    }
+                </div>
             </div>
         </div>
 
@@ -77,21 +109,42 @@
                 </div>
                 <div>
                     <dt>Proveedor</dt>
-                    <dd>@c.ProveedorNombre</dd>
+                    <dd>
+                        @if (veProveedor)
+                        {
+                            <a asp-controller="Proveedor" asp-action="Details" asp-route-id="@c.ProveedorId" asp-route-returnUrl="@aca" class="erp-enlace">@c.ProveedorNombre</a>
+                        }
+                        else
+                        {
+                            @c.ProveedorNombre
+                        }
+                    </dd>
                 </div>
                 <div>
                     <dt>Emisión</dt>
                     <dd>@CuentaPorPagarUiHelper.Fecha(c.FechaEmision)</dd>
                 </div>
-                <div>
-                    <dt>Vencimiento</dt>
-                    <dd>@(c.FechaVencimiento.HasValue ? CuentaPorPagarUiHelper.Fecha(c.FechaVencimiento) : "Sin vencimiento")</dd>
-                </div>
+                @if (!esNc || c.FechaVencimiento.HasValue)
+                {
+                    <div>
+                        <dt>Vencimiento</dt>
+                        <dd>@(c.FechaVencimiento.HasValue ? CuentaPorPagarUiHelper.Fecha(c.FechaVencimiento) : "Sin vencimiento")</dd>
+                    </div>
+                }
                 @if (Model.OrdenCompraId.HasValue)
                 {
                     <div>
                         <dt>Orden de compra</dt>
-                        <dd><a asp-controller="OrdenCompra" asp-action="Details" asp-route-id="@Model.OrdenCompraId" class="erp-enlace">@Model.OrdenCompraNumero</a></dd>
+                        <dd>
+                            @if (veOrden)
+                            {
+                                <a asp-controller="OrdenCompra" asp-action="Details" asp-route-id="@Model.OrdenCompraId" asp-route-returnUrl="@aca" class="erp-enlace">@Model.OrdenCompraNumero</a>
+                            }
+                            else
+                            {
+                                @Model.OrdenCompraNumero
+                            }
+                        </dd>
                     </div>
                 }
             </dl>
@@ -114,83 +167,72 @@
         }
     </header>
 
-    @if (!esNc)
+    @if (!esNc && Model.Pagos.Any())
     {
         <section class="erp-seccion" aria-labelledby="cxp-pagos-titulo">
-            <h2 id="cxp-pagos-titulo" class="erp-seccion__titulo">Pagos imputados</h2>
-            @if (Model.Pagos.Any())
-            {
-                <div class="erp-listado__region" role="region" aria-label="Pagos imputados al comprobante" tabindex="0">
-                    <table class="erp-tabla erp-listado__tabla cxp-tabla" data-erp-cards>
-                        <caption class="sr-only">Pagos imputados al comprobante</caption>
-                        <thead>
+            <h2 id="cxp-pagos-titulo" class="erp-seccion__titulo">Pagos</h2>
+            <div class="erp-listado__region" role="region" aria-label="Pagos imputados al comprobante" tabindex="0">
+                <table class="erp-tabla erp-listado__tabla cxp-tabla" data-erp-cards>
+                    <caption class="sr-only">Pagos imputados al comprobante</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col" data-col="numero">Pago</th>
+                            <th scope="col" data-col="medio">Medio</th>
+                            <th scope="col" data-col="total" class="erp-tabla__num">Importe</th>
+                            <th scope="col" data-col="estado">Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in Model.Pagos)
+                        {
                             <tr>
-                                <th scope="col" data-col="numero">Fecha</th>
-                                <th scope="col" data-col="medio">Medio</th>
-                                <th scope="col" data-col="total" class="erp-tabla__num">Importe</th>
-                                <th scope="col" data-col="estado">Estado</th>
+                                <td data-col="numero"><a asp-action="Pago" asp-route-id="@p.PagoId" asp-route-returnUrl="@aca" class="erp-listado__numero">Pago n.º @p.PagoId del @CuentaPorPagarUiHelper.Fecha(p.FechaPago)</a></td>
+                                <td data-col="medio">@CuentaPorPagarUiHelper.NombreMedio(p.Medio)</td>
+                                <td data-col="total" class="erp-tabla__num"><span class="erp-listado__total">@CuentaPorPagarUiHelper.Moneda(p.Monto)</span></td>
+                                <td data-col="estado"><span class="@(p.PagoAnulado ? "badge-erp badge-erp-neutral" : "badge-erp badge-erp-success")">@(p.PagoAnulado ? "Pago anulado" : "Vigente")</span></td>
                             </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var p in Model.Pagos)
-                            {
-                                <tr>
-                                    <td data-col="numero"><a asp-action="Pago" asp-route-id="@p.PagoId" class="erp-listado__numero" aria-label="Pago del @CuentaPorPagarUiHelper.Fecha(p.FechaPago)"><span class="erp-listado__solo-tarjeta">Pago del </span>@CuentaPorPagarUiHelper.Fecha(p.FechaPago)</a></td>
-                                    <td data-col="medio">@CuentaPorPagarUiHelper.NombreMedio(p.Medio)</td>
-                                    <td data-col="total" class="erp-tabla__num"><span class="erp-listado__total">@CuentaPorPagarUiHelper.Moneda(p.Monto)</span></td>
-                                    <td data-col="estado"><span class="@(p.PagoAnulado ? "badge-erp badge-erp-neutral" : "badge-erp badge-erp-success")">@(p.PagoAnulado ? "Pago anulado" : "Vigente")</span></td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            }
-            else
-            {
-                <p>Sin pagos imputados.</p>
-            }
-        </section>
-
-        <section class="erp-seccion" aria-labelledby="cxp-anticipos-titulo">
-            <h2 id="cxp-anticipos-titulo" class="erp-seccion__titulo">Anticipos aplicados</h2>
-            @if (Model.Anticipos.Any())
-            {
-                <div class="erp-listado__region" role="region" aria-label="Anticipos aplicados al comprobante" tabindex="0">
-                    <table class="erp-tabla erp-listado__tabla cxp-tabla" data-erp-cards>
-                        <caption class="sr-only">Anticipos aplicados al comprobante</caption>
-                        <thead>
-                            <tr>
-                                <th scope="col" data-col="numero">Fecha</th>
-                                <th scope="col" data-col="medio">Medio</th>
-                                <th scope="col" data-col="total" class="erp-tabla__num">Importe</th>
-                                <th scope="col" data-col="estado">Estado</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var a in Model.Anticipos)
-                            {
-                                <tr>
-                                    <td data-col="numero"><a asp-action="Anticipo" asp-route-id="@a.AnticipoId" class="erp-listado__numero" aria-label="Anticipo del @CuentaPorPagarUiHelper.Fecha(a.FechaAnticipo)"><span class="erp-listado__solo-tarjeta">Anticipo del </span>@CuentaPorPagarUiHelper.Fecha(a.FechaAnticipo)</a></td>
-                                    <td data-col="medio">@CuentaPorPagarUiHelper.NombreMedio(a.Medio)</td>
-                                    <td data-col="total" class="erp-tabla__num"><span class="erp-listado__total">@CuentaPorPagarUiHelper.Moneda(a.Monto)</span></td>
-                                    <td data-col="estado"><span class="@(a.Anulada ? "badge-erp badge-erp-neutral" : "badge-erp badge-erp-success")">@(a.Anulada ? "Anulado" : "Vigente")</span></td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            }
-            else
-            {
-                <p>Sin anticipos aplicados.</p>
-            }
+                        }
+                    </tbody>
+                </table>
+            </div>
         </section>
     }
 
-    <section class="erp-seccion" aria-labelledby="cxp-nc-titulo">
-        <h2 id="cxp-nc-titulo" class="erp-seccion__titulo">@(esNc ? "Facturas a las que se aplicó" : "Notas de crédito aplicadas")</h2>
-        @if (Model.NotasCredito.Any())
-        {
+    @if (!esNc && Model.Anticipos.Any())
+    {
+        <section class="erp-seccion" aria-labelledby="cxp-anticipos-titulo">
+            <h2 id="cxp-anticipos-titulo" class="erp-seccion__titulo">Anticipos aplicados</h2>
+            <div class="erp-listado__region" role="region" aria-label="Anticipos aplicados al comprobante" tabindex="0">
+                <table class="erp-tabla erp-listado__tabla cxp-tabla" data-erp-cards>
+                    <caption class="sr-only">Anticipos aplicados al comprobante</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col" data-col="numero">Anticipo</th>
+                            <th scope="col" data-col="medio">Medio</th>
+                            <th scope="col" data-col="total" class="erp-tabla__num">Importe</th>
+                            <th scope="col" data-col="estado">Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var a in Model.Anticipos)
+                        {
+                            <tr>
+                                <td data-col="numero"><a asp-action="Anticipo" asp-route-id="@a.AnticipoId" asp-route-returnUrl="@aca" class="erp-listado__numero">Anticipo n.º @a.AnticipoId del @CuentaPorPagarUiHelper.Fecha(a.FechaAnticipo)</a></td>
+                                <td data-col="medio">@CuentaPorPagarUiHelper.NombreMedio(a.Medio)</td>
+                                <td data-col="total" class="erp-tabla__num"><span class="erp-listado__total">@CuentaPorPagarUiHelper.Moneda(a.Monto)</span></td>
+                                <td data-col="estado"><span class="@(a.Anulada ? "badge-erp badge-erp-neutral" : "badge-erp badge-erp-success")">@(a.Anulada ? "Anulado" : "Vigente")</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+
+    @if (Model.NotasCredito.Any())
+    {
+        <section class="erp-seccion" aria-labelledby="cxp-nc-titulo">
+            <h2 id="cxp-nc-titulo" class="erp-seccion__titulo">@(esNc ? "Facturas a las que se aplicó" : "Notas de crédito aplicadas")</h2>
             <div class="erp-listado__region" role="region" aria-label="Aplicaciones de notas de crédito" tabindex="0">
                 <table class="erp-tabla erp-listado__tabla cxp-tabla" data-erp-cards>
                     <caption class="sr-only">@(esNc ? "Facturas a las que se aplicó la nota de crédito" : "Notas de crédito aplicadas al comprobante")</caption>
@@ -232,16 +274,12 @@
                     </tbody>
                 </table>
             </div>
-        }
-        else
-        {
-            <p>@(esNc ? "Esta nota de crédito todavía no se aplicó a ninguna factura." : "Sin notas de crédito aplicadas.")</p>
-        }
-    </section>
+        </section>
+    }
 
-    @if (puedeAnular && vigente)
+    @if (anulable)
     {
-        <section class="erp-seccion" data-ayuda-ancla="proveedores-comprobante-anular" aria-labelledby="cxp-anular-titulo">
+        <section id="cxp-anular" class="erp-seccion" data-ayuda-ancla="proveedores-comprobante-anular" aria-labelledby="cxp-anular-titulo">
             <h2 id="cxp-anular-titulo" class="erp-seccion__titulo">Anular el comprobante</h2>
             @if (tieneImputacionesVigentes)
             {
@@ -258,6 +296,14 @@
 </div>
 
 <partial name="~/Views/CuentaPorPagar/_AyudaCuentasPorPagar.cshtml" />
+
+@section Scripts {
+    @* Tanda 5 de Proveedores: el resumen de errores común en «Anular» (_CxpAnular, data-erp-errores). *@
+    @if (puedeAnular)
+    {
+        <script src="~/js/erp-errores.js" asp-append-version="true"></script>
+    }
+}
 
 @section Styles {
     <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />

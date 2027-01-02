@@ -3,8 +3,11 @@ using TheBuryProject.Models.Entities;
 
 namespace TheBuryProject.ViewModels
 {
-    /// <summary>Cuántas órdenes hay en cada filtro rápido, con los demás filtros aplicados.</summary>
-    public sealed record ConteosOrdenesCompra(int Todas, int PorEnviar, int Esperando, int Recibidas, int Canceladas)
+    /// <summary>
+    /// Cuántas órdenes hay en cada filtro rápido, con los demás filtros aplicados. «Para facturar» no es un estado: se cuenta aparte
+    /// (OrdenCompraService.SearchAsync).
+    /// </summary>
+    public sealed record ConteosOrdenesCompra(int Todas, int PorEnviar, int Esperando, int Recibidas, int Canceladas, int ParaFacturar = 0)
     {
         public int De(VistaOrdenesCompra vista) => vista switch
         {
@@ -12,6 +15,7 @@ namespace TheBuryProject.ViewModels
             VistaOrdenesCompra.Esperando => Esperando,
             VistaOrdenesCompra.Recibidas => Recibidas,
             VistaOrdenesCompra.Canceladas => Canceladas,
+            VistaOrdenesCompra.ParaFacturar => ParaFacturar,
             _ => Todas
         };
     }
@@ -39,7 +43,15 @@ namespace TheBuryProject.ViewModels
         /// <summary>Razón social del proveedor cuando el listado es la pestaña «Órdenes» de su ficha.</summary>
         public string? ProveedorEnContexto { get; init; }
 
-        public IEnumerable<SelectListItem> Proveedores { get; init; } = [];
+        /// <summary>Razón social del proveedor elegido en el filtro «Proveedor» (su buscador y su «×»); null si no hay.</summary>
+        public string? ProveedorFiltroNombre { get; init; }
+
         public IEnumerable<SelectListItem> Marcas { get; init; } = [];
+
+        /// <summary>
+        /// Lo que cada orden de la página tiene en Cuentas por pagar, por id de orden. Null para quien no ve Cuentas por pagar: la fila
+        /// no ofrece «Cargar factura» ni «Pagar», y el filtro «Para facturar» no se muestra.
+        /// </summary>
+        public IReadOnlyDictionary<int, FacturacionOrdenCompra>? Facturacion { get; init; }
     }
 }

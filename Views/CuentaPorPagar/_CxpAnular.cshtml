@@ -1,15 +1,23 @@
-@* D-03: anulación con motivo obligatorio, sin JavaScript (el motivo es required). La usan el comprobante, el pago, el anticipo y
-   las aplicaciones de anticipos y notas de crédito (H-22: una sola pieza). El form tag helper agrega el antiforgery. *@
+@* D-03: anulación con motivo obligatorio (required). La usan el comprobante, el pago, el anticipo y las aplicaciones de anticipos y
+   notas de crédito (H-22: una sola pieza). El form tag helper agrega el antiforgery.
+   Tanda 5 de Proveedores: sin motivo, el resumen de errores común (data-erp-errores; la pantalla carga erp-errores.js; sin
+   JavaScript, el navegador lo frena igual), y la vuelta de la pantalla (S-11, ViewData[VueltaAlLugar.Parametro], ya validada como
+   local) viaja oculta: después de anular, la ficha conserva su «‹ Volver a …». *@
 @model AnulacionCxpViewModel
 @{
     var campo = "motivo-" + Model.Accion + "-" + Model.Id;
+    var vuelta = ViewData[VueltaAlLugar.Parametro] as string;
 }
 <details class="max-w-2xl rounded-lg border border-rose-500/30 bg-slate-900">
     <summary class="flex cursor-pointer items-center gap-2 px-3 py-2 font-semibold text-rose-300">
         <span class="material-symbols-outlined" aria-hidden="true">block</span>
         @Model.Etiqueta
     </summary>
-    <form asp-controller="CuentaPorPagar" asp-action="@Model.Accion" asp-route-id="@Model.Id" method="post" data-prevent-double-submit class="grid gap-3 px-3 pb-3 pt-1">
+    <form asp-controller="CuentaPorPagar" asp-action="@Model.Accion" asp-route-id="@Model.Id" method="post" data-prevent-double-submit data-erp-errores class="grid gap-3 px-3 pb-3 pt-1">
+        @if (vuelta is not null)
+        {
+            <input type="hidden" name="returnUrl" value="@vuelta" />
+        }
         @if (Model.ComprobanteId.HasValue)
         {
             <input type="hidden" name="comprobanteId" value="@Model.ComprobanteId" />

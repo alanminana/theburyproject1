@@ -125,6 +125,146 @@
     color: var(--erp-fg-2);
 }
 
+/* ---------- El comprobante (CuentaPorPagar/Crear_tw, _CxpComprobanteOrden y Detalle_tw; tanda 5 de Proveedores) ---------- */
+/* Los campos en el orden del papel. Desde una orden, su panel va primero (en el teléfono, plegado arriba de los campos) y, con
+   lugar, a la derecha: 64rem es el ancho en que cuenta-por-pagar-comprobante.js lo abre. */
+.cxp-comprobante,
+.cxp-comprobante__datos {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+}
+
+.cxp-comprobante > .erp-barra-accion {
+    grid-column: 1 / -1;
+}
+
+@media (width >= 64rem) {
+    .cxp-comprobante--con-orden {
+        grid-template-columns: minmax(0, 1fr) minmax(18rem, 26rem);
+        align-items: start;
+    }
+
+    .cxp-comprobante--con-orden > .cxp-comprobante__datos {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .cxp-comprobante--con-orden > .cxp-orden {
+        grid-column: 2;
+        grid-row: 1;
+    }
+}
+
+/* Lo que la nota de crédito no pide (el vencimiento y la orden) y los avisos que se prenden y apagan: oculto de verdad, aunque la
+   pieza tenga su propio display (.erp-campo es flex). */
+.cxp-comprobante [hidden] {
+    display: none !important;
+}
+
+.cxp-comprobante__cuit {
+    font-size: var(--erp-fs-lectura);
+    color: var(--erp-fg-2);
+}
+
+/* El tipo: botones de opción nativos con aspecto de segmentos; toda la pastilla se puede pulsar y la elegida se marca con el
+   borde y el fondo, además del círculo del propio botón. */
+.cxp-tipo {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.cxp-tipo__opcion {
+    display: inline-flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    min-height: var(--erp-control-principal);
+    padding: .5rem 1rem;
+    font-weight: 600;
+    border: 1px solid var(--pal-neutral-700);
+    border-radius: .75rem;
+    cursor: pointer;
+}
+
+.cxp-tipo__opcion input {
+    accent-color: var(--pal-accent);
+}
+
+.cxp-tipo__opcion:has(:checked) {
+    border-color: var(--pal-accent);
+    background: color-mix(in srgb, var(--pal-accent) 16%, transparent);
+}
+
+.cxp-tipo__opcion:has(:focus-visible) {
+    outline: var(--erp-foco-ancho, 3px) solid var(--erp-foco, var(--pal-accent));
+    outline-offset: 2px;
+}
+
+@media (width >= 40rem) {
+    .cxp-tipo__opcion {
+        flex: 0 1 auto;
+    }
+}
+
+/* «Contado», «A 30 días» y «A 60 días», debajo del vencimiento y de su mismo ancho: el que coincide con la fecha queda marcado. */
+.cxp-plazos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .375rem;
+}
+
+/* Más específico que el relleno de .btn-erp-sm en erp-legible: con el de siempre, en la columna de la factura de una orden el
+   tercero bajaba de renglón. */
+.erp-legible .cxp-plazos > button.btn-erp-sm {
+    flex: 1 1 auto;
+    padding-inline: .5rem;
+}
+
+.cxp-plazos [aria-pressed="true"] {
+    border-color: var(--pal-accent);
+    background: color-mix(in srgb, var(--pal-accent) 16%, transparent);
+}
+
+/* B-3: «Ya cargaste A-1-1234 el 12/12/2026 por $ 9.000,00 (Ver).» junto al número. Avisa, no es un error. */
+.cxp-parecidos {
+    display: grid;
+    gap: .25rem;
+}
+
+.cxp-parecidos__aviso,
+.cxp-orden__facturada {
+    display: flex;
+    align-items: flex-start;
+    gap: .5rem;
+    font-size: var(--erp-fs-apoyo);
+    font-weight: 600;
+    color: var(--pal-warning-300);
+}
+
+.cxp-parecidos__aviso .material-symbols-outlined,
+.cxp-orden__facturada .material-symbols-outlined {
+    font-size: 1.25rem;
+}
+
+/* El panel de la orden: lo recibido lleva las unidades al lado, en chico; la comparación es lo que se lee al terminar. */
+.cxp-orden__unidades {
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-2);
+    white-space: nowrap;
+}
+
+.cxp-orden__comparacion {
+    font-weight: 600;
+}
+
+/* Abierto, el panel ya muestra la orden y su total: el resumen del título sobra. */
+.cxp-orden[open] > summary .erp-seccion__resumen {
+    display: none;
+}
+
 /* ---------- Tanda 3: el pago --------------------------------------------- */
 /* «Registrar pago» en dos modos («Pagar facturas» y «Adelantar dinero», _PagoEncabezado): las sub-pestañas del ERP (.modulo-subtabs,
    modulo-tabs.css, con la elegida marcada también sin color), debajo del título y sin el separador de arriba. */

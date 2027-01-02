@@ -54,36 +54,47 @@ namespace TheBuryProject.Controllers
         [PermisoRequerido(Modulo = ModuloCompras, Accion = AccionVer)]
         public async Task<IActionResult> Index(OrdenCompraFilterViewModel filter, bool parcial = false)
         {
-            var proveedores = await _proveedorService.GetAllAsync();
-            // Solo la pestaña de la ficha (FichaProveedor) pone al proveedor como contexto: el filtro «Proveedor» del listado general
-            // conserva la barra del módulo, el selector y su «×» (descubrimiento, parte 1, §8.1).
-            var proveedorEnContexto = filter.FichaProveedor && filter.ProveedorId is { } proveedorId
-                ? proveedores.FirstOrDefault(p => p.Id == proveedorId)?.RazonSocial
+            // El proveedor del filtro se elige con su buscador (Shared/_BuscadorProveedor, OC-04): solo hace falta su nombre, para el
+            // buscador y para el «×» del conteo. Solo la pestaña de la ficha (FichaProveedor) lo pone como contexto: el filtro
+            // «Proveedor» del listado general conserva la barra del módulo, el buscador y su «×» (descubrimiento, parte 1, §8.1).
+            var proveedorNombre = filter.ProveedorId is { } proveedorId
+                ? (await _proveedorService.GetByIdAsync(proveedorId))?.RazonSocial
                 : null;
+            var proveedorEnContexto = filter.FichaProveedor ? proveedorNombre : null;
             var marcas = (await _marcaService.GetAllAsync()).OrderBy(m => m.Nombre)
                 .Select(m => new { m.Id, Nombre = m.Activo ? m.Nombre : m.Nombre + " (inactiva)" });
 
-            OrdenCompraListadoViewModel Modelo(OrdenesCompraPagina? resultado) => new()
+            // «Para facturar» y lo que cada orden tiene en Cuentas por pagar, solo para quien lo ve (S-05).
+            var permisos = PermisosOrdenCompraUi.De(User);
+            if (filter.Vista == VistaOrdenesCompra.ParaFacturar && !permisos.VerFacturas)
+                filter.Vista = VistaOrdenesCompra.Todas;
+
+            async Task<OrdenCompraListadoViewModel> ModeloAsync(OrdenesCompraPagina? resultado)
             {
-                Filtro = filter,
-                Pagina = new PaginatedResult<OrdenCompraViewModel>
+                var items = resultado is null ? [] : _mapper.Map<List<OrdenCompraViewModel>>(resultado.Items);
+                return new()
                 {
-                    Items = resultado is null ? [] : _mapper.Map<List<OrdenCompraViewModel>>(resultado.Items),
-                    TotalRecords = resultado?.Total ?? 0,
-                    PageNumber = resultado?.Pagina ?? 1,
-                    PageSize = resultado?.TamanoPagina ?? OrdenCompraService.TamanoPaginaListado
-                },
-                Conteos = resultado?.Conteos ?? new ConteosOrdenesCompra(0, 0, 0, 0, 0),
-                TotalSinCanceladas = resultado?.TotalSinCanceladas ?? 0m,
-                ProveedorEnContexto = proveedorEnContexto,
-                Proveedores = new SelectList(proveedores.OrderBy(p => p.RazonSocial), "Id", "RazonSocial", filter.ProveedorId),
-                Marcas = new SelectList(marcas, "Id", "Nombre", filter.MarcaId)
-            };
+                    Filtro = filter,
+                    Pagina = new PaginatedResult<OrdenCompraViewModel>
+                    {
+                        Items = items,
+                        TotalRecords = resultado?.Total ?? 0,
+                        PageNumber = resultado?.Pagina ?? 1,
+                        PageSize = resultado?.TamanoPagina ?? OrdenCompraService.TamanoPaginaListado
+                    },
+                    Conteos = resultado?.Conteos ?? new ConteosOrdenesCompra(0, 0, 0, 0, 0),
+                    TotalSinCanceladas = resultado?.TotalSinCanceladas ?? 0m,
+                    ProveedorEnContexto = proveedorEnContexto,
+                    ProveedorFiltroNombre = proveedorNombre,
+                    Marcas = new SelectList(marcas, "Id", "Nombre", filter.MarcaId),
+                    Facturacion = permisos.VerFacturas ? await FacturacionDeAsync(items.Select(o => o.Id).ToList()) : null
+                };
+            }
 
             OrdenCompraListadoViewModel modelo;
             try
             {
-                modelo = Modelo(await _ordenCompraService.SearchAsync(filter));
+                modelo = await ModeloAsync(await _ordenCompraService.SearchAsync(filter));
             }
             catch (Exception ex)
             {
@@ -91,7 +102,7 @@ namespace TheBuryProject.Controllers
                 // La búsqueda en vivo, ante un error, recarga la pantalla entera: ahí se muestra el aviso.
                 if (parcial) return StatusCode(StatusCodes.Status500InternalServerError);
                 TempData["Error"] = "No se pudieron cargar las órdenes de compra. Probá de nuevo en un momento.";
-                modelo = Modelo(null);
+                modelo = await ModeloAsync(null);
             }
 
             return parcial ? PartialView("_OrdenesResultados", modelo) : View("Index_tw", modelo);
@@ -113,6 +124,12 @@ namespace TheBuryProject.Controllers
 
                 var viewModel = _mapper.Map<OrdenCompraViewModel>(orden);
                 PrepararVuelta(returnUrl, id, viewModel.ProveedorNombre);
+                // S-05: el recorrido muestra la factura y lo que se debe solo a quien ve Cuentas por pagar.
+                if (PermisosOrdenCompraUi.De(User).VerFacturas)
+                    ViewData["Facturacion"] = (await FacturacionDeAsync([id])).GetValueOrDefault(id, FacturacionOrdenCompra.Vacia);
+                // OC-19: la orden impresa lleva el CUIT y la dirección del proveedor.
+                if (orden.Proveedor is { } proveedor)
+                    ViewData["ProveedorImpresion"] = DatosDelProveedorParaImprimir(proveedor);
                 return View("Details_tw", viewModel);
             }
             catch (Exception ex)
@@ -131,7 +148,8 @@ namespace TheBuryProject.Controllers
             PrepararVuelta(returnUrl);
             try
             {
-                await CargarDatosSelectListsAsync(proveedorId);
+                var permisos = OrdenCompraFormularioPermisos.Para(User, esEdicion: false);
+                var proveedores = await CargarDatosSelectListsAsync(proveedorId, esEdicion: false);
 
                 // B-5 (P-43): el número se asigna al guardar (OrdenCompraService.CreateAsync); reservarlo al abrir el formulario
                 // trababa a la segunda persona que cargaba una orden a la vez y le hacía perder lo cargado.
@@ -159,15 +177,33 @@ namespace TheBuryProject.Controllers
                         var sugerida = (int)Math.Ceiling((producto.StockMinimo * 3) - producto.StockActual);
                         if (sugerida < 1) sugerida = 1;
 
+                        // A-4: sin permiso para ver el costo, la línea llega sin precio y se escribe a mano.
+                        var precio = permisos.VerCosto ? producto.PrecioCompra : 0m;
                         viewModel.Detalles.Add(new OrdenCompraDetalleViewModel
                         {
                             ProductoId = producto.Id,
                             ProductoNombre = producto.Nombre,
                             ProductoCodigo = producto.Codigo,
                             Cantidad = sugerida,
-                            PrecioUnitario = producto.PrecioCompra,
-                            Subtotal = sugerida * producto.PrecioCompra
+                            PrecioUnitario = precio,
+                            Subtotal = sugerida * precio
                         });
+
+                        // S-07 (OC-11): si un solo proveedor activo tiene el producto asociado, ya viene elegido (se puede cambiar;
+                        // no queda fijo). Con varios, el buscador los pone primero con «Tiene este producto».
+                        if (!proveedorId.HasValue)
+                        {
+                            var conElProducto = proveedores
+                                .Where(p => p.Activo && (p.ProveedorProductos ?? new List<ProveedorProducto>())
+                                    .Any(pp => !pp.IsDeleted && pp.ProductoId == producto.Id))
+                                .Take(2)
+                                .ToList();
+                            if (conElProducto.Count == 1)
+                            {
+                                viewModel.ProveedorId = conElProducto[0].Id;
+                                ViewData["ProveedorNombre"] = conElProducto[0].RazonSocial;
+                            }
+                        }
                     }
                 }
 
@@ -193,17 +229,12 @@ namespace TheBuryProject.Controllers
             PrepararVuelta(returnUrl);
             try
             {
+                // OC-14: sin productos se avisa junto con los demás datos para revisar, no recién en el envío siguiente.
+                if (viewModel.Detalles == null || !viewModel.Detalles.Any())
+                    ModelState.AddModelError(nameof(OrdenCompraViewModel.Detalles), SinProductos);
                 if (!ModelState.IsValid)
                 {
-                    await CargarDatosSelectListsAsync(viewModel.ProveedorId);
-                    return View("Create_tw", viewModel);
-                }
-
-                // Validar que tenga al menos un detalle
-                if (viewModel.Detalles == null || !viewModel.Detalles.Any())
-                {
-                    ModelState.AddModelError("", SinProductos);
-                    await CargarDatosSelectListsAsync(viewModel.ProveedorId);
+                    await CargarDatosSelectListsAsync(viewModel.ProveedorId, esEdicion: false);
                     return View("Create_tw", viewModel);
                 }
 
@@ -216,14 +247,14 @@ namespace TheBuryProject.Controllers
             catch (InvalidOperationException ex)
             {
                 ModelState.AddModelError("", ex.Message);
-                await CargarDatosSelectListsAsync(viewModel.ProveedorId);
+                await CargarDatosSelectListsAsync(viewModel.ProveedorId, esEdicion: false);
                 return View("Create_tw", viewModel);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al crear la orden de compra");
                 ModelState.AddModelError("", "No se pudo guardar la orden. Probá de nuevo en un momento.");
-                await CargarDatosSelectListsAsync(viewModel.ProveedorId);
+                await CargarDatosSelectListsAsync(viewModel.ProveedorId, esEdicion: false);
                 return View("Create_tw", viewModel);
             }
         }
@@ -249,7 +280,7 @@ namespace TheBuryProject.Controllers
 
                 var viewModel = _mapper.Map<OrdenCompraViewModel>(orden);
                 PrepararVuelta(returnUrl, proveedorNombre: viewModel.ProveedorNombre);
-                await CargarDatosSelectListsAsync(viewModel.ProveedorId);
+                await CargarDatosSelectListsAsync(viewModel.ProveedorId, esEdicion: true);
                 return View("Create_tw", viewModel);
             }
             catch (Exception ex)
@@ -276,16 +307,12 @@ namespace TheBuryProject.Controllers
             PrepararVuelta(returnUrl);
             try
             {
+                // OC-14: sin productos se avisa junto con los demás datos para revisar, no recién en el envío siguiente.
+                if (viewModel.Detalles == null || !viewModel.Detalles.Any())
+                    ModelState.AddModelError(nameof(OrdenCompraViewModel.Detalles), SinProductos);
                 if (!ModelState.IsValid)
                 {
-                    await CargarDatosSelectListsAsync(viewModel.ProveedorId);
-                    return View("Create_tw", viewModel);
-                }
-
-                if (viewModel.Detalles == null || !viewModel.Detalles.Any())
-                {
-                    ModelState.AddModelError("", SinProductos);
-                    await CargarDatosSelectListsAsync(viewModel.ProveedorId);
+                    await CargarDatosSelectListsAsync(viewModel.ProveedorId, esEdicion: true);
                     return View("Create_tw", viewModel);
                 }
 
@@ -298,15 +325,55 @@ namespace TheBuryProject.Controllers
             catch (InvalidOperationException ex)
             {
                 ModelState.AddModelError("", ex.Message);
-                await CargarDatosSelectListsAsync(viewModel.ProveedorId);
+                await CargarDatosSelectListsAsync(viewModel.ProveedorId, esEdicion: true);
                 return View("Create_tw", viewModel);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al actualizar la orden de compra {Id}", id);
                 ModelState.AddModelError("", "No se pudieron guardar los cambios de la orden. Probá de nuevo en un momento.");
-                await CargarDatosSelectListsAsync(viewModel.ProveedorId);
+                await CargarDatosSelectListsAsync(viewModel.ProveedorId, esEdicion: true);
                 return View("Create_tw", viewModel);
+            }
+        }
+
+        // POST: OrdenCompra/AsociarProducto — S-07 (rediseño de Proveedores, tanda 4): «Agregarlo a sus productos» en el formulario de la
+        // orden, sin dejarla ni perder lo cargado. Solo suma el producto a los del proveedor (ProveedorService.AsociarProductoAsync:
+        // idempotente y sin tocar las demás asociaciones) y responde JSON; la orden no se guarda acá. Pide editar proveedores, el mismo
+        // permiso que la ficha del proveedor para sus productos (además de ver órdenes, por el controlador).
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = "proveedores", Accion = "update")]
+        public async Task<IActionResult> AsociarProducto(int proveedorId, int productoId)
+        {
+            try
+            {
+                var resultado = await _proveedorService.AsociarProductoAsync(proveedorId, productoId);
+                if (resultado is null)
+                    return NotFound(new { success = false, error = "No se encontró el proveedor o el producto. Recargá la página y probá de nuevo." });
+
+                // El nombre va al final: con «S.R.L.» o «S.A.» no lleva otro punto.
+                var proveedor = CuentaPorPagarUiHelper.Frase(resultado.Proveedor);
+                return Json(new
+                {
+                    success = true,
+                    proveedorId,
+                    productoId,
+                    yaEstaba = !resultado.Cambio,
+                    mensaje = resultado.Cambio
+                        ? $"«{resultado.Producto}» ya está entre los productos de {proveedor}"
+                        : $"«{resultado.Producto}» ya estaba entre los productos de {proveedor}"
+                });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { success = false, error = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al asociar el producto {ProductoId} al proveedor {ProveedorId}", productoId, proveedorId);
+                return StatusCode(StatusCodes.Status500InternalServerError,
+                    new { success = false, error = "No se pudo agregar el producto a los del proveedor. Probá de nuevo en un momento." });
             }
         }
 
@@ -497,11 +564,10 @@ namespace TheBuryProject.Controllers
                     return RedirectToAction(nameof(Index));
                 }
 
-                // Solo se puede recepcionar si está confirmada o en tránsito
-                if (orden.Estado != EstadoOrdenCompra.Confirmada &&
-                    orden.Estado != EstadoOrdenCompra.EnTransito)
+                // A-2: se recibe desde Enviada, Confirmada o En tránsito (el mismo circuito que RecepcionarAsync).
+                if (!OrdenCompraTransiciones.EsValida(orden.Estado, EstadoOrdenCompra.Recibida))
                 {
-                    TempData["Error"] = "Solo se pueden recepcionar órdenes confirmadas o en tránsito";
+                    TempData["Error"] = OrdenCompraService.NoSeRecibe;
                     return RedirectToAction(nameof(Details), new { id });
                 }
 
@@ -549,12 +615,18 @@ namespace TheBuryProject.Controllers
 
                 var orden = await _ordenCompraService.RecepcionarAsync(id, rowVersion, detalles);
 
+                // El aviso dice qué entró al stock: las unidades que se recibieron ahora (las que aceptó el servicio, que rechaza todo si
+                // una línea no se puede recibir).
+                var unidades = detalles.Where(d => d.CantidadARecepcionar > 0).Sum(d => d.CantidadARecepcionar);
+                var entraron = unidades == 1 ? "entró 1 unidad al stock" : $"entraron {unidades} unidades al stock";
                 TempData["Success"] = orden switch
                 {
-                    null => "Recibiste la mercadería.",
-                    { Estado: EstadoOrdenCompra.Recibida } => $"Recibiste la mercadería de la orden {orden.Numero}: ya llegó todo.",
-                    _ => $"Recibiste mercadería de la orden {orden.Numero}. Falta recibir el resto."
+                    null => $"Recibiste la mercadería: {entraron}.",
+                    { Estado: EstadoOrdenCompra.Recibida } => $"Recibiste la mercadería de la orden {orden.Numero}: {entraron} y ya llegó todo.",
+                    _ => $"Recibiste mercadería de la orden {orden.Numero}: {entraron}. Falta recibir el resto."
                 };
+                // La ficha ofrece «¿Ya tenés la factura? Cargala» si la orden todavía no tiene y el usuario la puede cargar.
+                TempData["OfrecerFactura"] = true;
                 return Volver();
             }
             catch (InvalidOperationException ex)
@@ -589,6 +661,28 @@ namespace TheBuryProject.Controllers
             ViewData["Vuelta"] = Url.Vuelta(segura, OrdenCompraUiHelper.TextoVuelta(segura, proveedorNombre));
         }
 
+        /// <summary>Lo que cada orden tiene en Cuentas por pagar (sus comprobantes vigentes), por id; las que no tienen, vacías.</summary>
+        private async Task<IReadOnlyDictionary<int, FacturacionOrdenCompra>> FacturacionDeAsync(IReadOnlyCollection<int> ordenIds)
+        {
+            var comprobantes = await _ordenCompraService.ObtenerComprobantesAsync(ordenIds);
+            var porOrden = comprobantes.GroupBy(c => c.OrdenCompraId).ToDictionary(g => g.Key, g => g.ToList());
+            return ordenIds.Distinct().ToDictionary(
+                id => id,
+                id => porOrden.TryGetValue(id, out var propios) ? new FacturacionOrdenCompra(propios) : FacturacionOrdenCompra.Vacia);
+        }
+
+        /// <summary>El CUIT y la dirección del proveedor, como los muestra su ficha (OC-19: van en la orden impresa).</summary>
+        private static ProveedorImpresionOrden DatosDelProveedorParaImprimir(Proveedor proveedor)
+        {
+            // Con el CUIT provisional de la importación, «pendiente» (como en la ficha del proveedor).
+            var cuit = string.IsNullOrWhiteSpace(proveedor.Cuit) ? null : ValoresProvisionales.CuitParaMostrar(proveedor.Cuit);
+            var partes = new[] { proveedor.Direccion, proveedor.Ciudad, proveedor.Provincia, proveedor.CodigoPostal }
+                .Where(p => !string.IsNullOrWhiteSpace(p))
+                .Select(p => p!.Trim());
+            var direccion = string.Join(", ", partes);
+            return new ProveedorImpresionOrden(cuit, string.IsNullOrEmpty(direccion) ? null : direccion);
+        }
+
         /// <summary>
         /// Después de guardar una orden, su ficha con la vuelta de la que se partió: si se editó desde la misma ficha, la vuelta de esa
         /// ficha; si se editó desde otro lugar (el listado), ese lugar.
@@ -601,40 +695,58 @@ namespace TheBuryProject.Controllers
             return RedirectToAction(nameof(Details), new { id, returnUrl = segura });
         }
 
-        // Helper: Cargar datos para los SelectLists
-        private async Task CargarDatosSelectListsAsync(int? proveedorIdSeleccionado = null)
+        // Helper: los datos del formulario de la orden (Create_tw). Devuelve los proveedores que conoce el formulario.
+        private async Task<List<Proveedor>> CargarDatosSelectListsAsync(int? proveedorIdSeleccionado = null, bool esEdicion = false)
         {
+            var permisos = OrdenCompraFormularioPermisos.Para(User, esEdicion);
+            ViewData["PermisosFormulario"] = permisos;
+
             var proveedores = (await _proveedorService.SearchAsync(soloActivos: true)).ToList();
-            // Una orden ya hecha conserva su proveedor aunque esté inactivo: sin él en la lista, el formulario quedaba en
-            // «Seleccione un proveedor» y no se podía guardar sin pasarla a otro. Una orden nueva o el cambio a un proveedor
-            // inactivo los rechaza el servicio.
+            // Una orden ya hecha conserva su proveedor aunque esté inactivo: sin él, el formulario quedaba sin proveedor y no se podía
+            // guardar sin pasarla a otro. Una orden nueva o el cambio a un proveedor inactivo los rechaza el servicio.
             if (proveedorIdSeleccionado is int seleccionadoId && proveedores.All(p => p.Id != seleccionadoId)
                 && await _proveedorService.GetByIdAsync(seleccionadoId) is { } seleccionado)
                 proveedores.Add(seleccionado);
-            ViewBag.Proveedores = new SelectList(
-                proveedores.Select(p => new { p.Id, RazonSocial = p.Activo ? p.RazonSocial : $"{p.RazonSocial} (inactivo)" }),
-                "Id", "RazonSocial", proveedorIdSeleccionado);
+            // S-07: el proveedor se elige con el buscador (Shared/_BuscadorProveedor), que arranca con su nombre.
+            if (proveedorIdSeleccionado is int elegidoId && proveedores.FirstOrDefault(p => p.Id == elegidoId) is { } elegido)
+            {
+                ViewData["ProveedorNombre"] = elegido.RazonSocial;
+                // El desplegable lo decía con «(inactivo)»; el buscador lo dice en la ayuda del campo.
+                ViewData["ProveedorInactivo"] = !elegido.Activo;
+            }
 
             var productos = (await _productoService.SearchAsync(soloActivos: true)).ToList();
             ViewBag.Productos = new SelectList(productos, "Id", "Nombre");
             // PorcentajeIva alimenta la vista previa del desglose de IVA incluido en el
             // formulario; el cálculo autoritativo lo hace el servicio al guardar.
+            // D7 con la excepción A-4 (OrdenCompraFormularioPermisos.Para): el costo de compra sale solo para quien puede verlo; sin el
+            // permiso, el buscador de productos no lo trae y el precio se escribe a mano.
             ViewBag.ProductosJson = productos
-                .Select(p => new
-                {
-                    p.Id,
-                    p.Nombre,
-                    p.Codigo,
-                    p.PrecioCompra,
-                    PorcentajeIva = Services.ProductoIvaResolver.ResolverPorcentajeIVAProducto(p)
-                })
+                .Select(p => permisos.VerCosto
+                    ? (object)new
+                    {
+                        p.Id,
+                        p.Nombre,
+                        p.Codigo,
+                        p.PrecioCompra,
+                        PorcentajeIva = Services.ProductoIvaResolver.ResolverPorcentajeIVAProducto(p)
+                    }
+                    : new
+                    {
+                        p.Id,
+                        p.Nombre,
+                        p.Codigo,
+                        PorcentajeIva = Services.ProductoIvaResolver.ResolverPorcentajeIVAProducto(p)
+                    })
                 .ToList();
             var productoIdsActivos = productos.Select(p => p.Id).ToHashSet();
+            // Los productos de cada proveedor: con ellos el formulario marca las líneas que no son del proveedor elegido (OC-11).
             ViewBag.ProveedoresJson = proveedores
                 .Select(p => new
                 {
                     p.Id,
                     Nombre = p.RazonSocial,
+                    p.Activo,
                     ProductoIds = (p.ProveedorProductos ?? new List<ProveedorProducto>())
                         .Where(pp => !pp.IsDeleted && productoIdsActivos.Contains(pp.ProductoId))
                         .Select(pp => pp.ProductoId)
@@ -644,6 +756,7 @@ namespace TheBuryProject.Controllers
                 .ToList();
 
             ViewBag.Estados = new SelectList(Enum.GetValues(typeof(EstadoOrdenCompra)));
+            return proveedores;
         }
 
         #endregion

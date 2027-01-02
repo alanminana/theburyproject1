@@ -782,6 +782,8 @@ public partial class PlanillasHttpTests : IClassFixture<CustomWebApplicationFact
             public Task<List<ProductoProveedorDto>> GetProductosActivosProveedorAsync(int proveedorId) => real.GetProductosActivosProveedorAsync(proveedorId);
             public Task<IReadOnlyList<ProveedorSugerido>> BuscarParaElegirAsync(string? texto, bool soloActivos, int? productoId, int cantidad,
                 CancellationToken cancellationToken = default) => real.BuscarParaElegirAsync(texto, soloActivos, productoId, cantidad, cancellationToken);
+            public Task<ProveedorProductoAsociado?> AsociarProductoAsync(int proveedorId, int productoId) =>
+                real.AsociarProductoAsync(proveedorId, productoId);
         }
     }
 

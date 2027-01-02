@@ -21,12 +21,22 @@ namespace TheBuryProject.ViewModels
         public DeudaConProveedor? Deuda { get; set; }
     }
 
+    /// <summary>
+    /// El comprobante del proveedor (tanda 5). Sin paso previo (A-1): sin orden, el proveedor se elige en el buscador del formulario y
+    /// <see cref="OrdenesCompra"/> son las del proveedor ya elegido (al cambiarlo, el script las pide de nuevo). Desde una orden (S-05),
+    /// el proveedor queda fijo y <see cref="Ordenes"/> trae la orden (primera) y las otras del proveedor sin factura, para el panel.
+    /// </summary>
     public class ComprobanteProveedorFormViewModel
     {
         public ComprobanteProveedorRequest Datos { get; set; } = new();
-        public List<ProveedorOpcion> Proveedores { get; set; } = new();
-        public ProveedorOpcion? Proveedor { get; set; }
+        public ProveedorDelComprobante? Proveedor { get; set; }
         public List<OrdenCompraOpcion> OrdenesCompra { get; set; } = new();
+        public List<OrdenParaFacturar> Ordenes { get; set; } = new();
+
+        /// <summary>La orden del panel: la elegida, si es del proveedor del comprobante; null sin orden.</summary>
+        public OrdenParaFacturar? Orden => Ordenes.FirstOrDefault(o => o.Id == Datos.OrdenCompraId && o.ProveedorId == Datos.ProveedorId);
+
+        public bool DesdeOrden => Orden is not null;
     }
 
     /// <summary>
@@ -274,6 +284,16 @@ namespace TheBuryProject.ViewModels
     public static class CuentaPorPagarImportesUi
     {
         public static string Maximo { get; } = CuentaPorPagarService.ImporteMaximo.ToString(CultureInfo.InvariantCulture);
+
+        /// <summary>Un importe como lo lee un campo numérico y el script (punto decimal, dos decimales): «7438.02».</summary>
+        public static string ParaCampo(decimal valor) => valor.ToString("0.00", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>B-3: el aviso de un comprobante ya cargado parecido al que se escribe («Ya cargaste A-1-1234 el 12/12/2026 por $ 9.000,00»).</summary>
+    public static class ComprobanteParecidoUi
+    {
+        public static string Aviso(ComprobanteParecido p) =>
+            $"Ya cargaste {p.NumeroComprobante} el {CuentaPorPagarUiHelper.Fecha(p.FechaEmision)} por {CuentaPorPagarUiHelper.Moneda(p.ImporteTotal)}";
     }
 
     /// <summary>

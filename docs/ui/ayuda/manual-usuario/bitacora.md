@@ -482,3 +482,23 @@ Qué se hizo en la ayuda del ERP, en orden de fecha, con su evidencia. Matriz: [
 - **Recorridos:** editar, desactivar, reactivar y eliminar pasan al «Más» de la fila; «Cargar factura o nota» reemplaza a «Nuevo comprobante» en la ficha; los que iban a la cuenta corriente usan la pestaña (ancla `proveedores-tab-cuenta`).
 - **Captura** `proveedores/cargar-un-proveedor/listado`, regenerada a 1366 y 390 con datos inventados.
 - **Runner:** los 14 recorridos de proveedores llegan al final a 1366 y 390. Reactivar y eliminar necesitan la lista ya filtrada (`RECORRIDOS_FILTRO`), porque el runner no elige filtros ni escribe en el buscador.
+
+## 2027-01-01 — Proveedores: armar, mandar y recibir la orden, y cargar su factura desde la orden
+
+- **Qué cambió en las pantallas** (rediseño integral de Proveedores, tandas 4 y 5):
+  - la orden nueva elige el proveedor con un buscador y corrige la cantidad y el precio en cada línea;
+  - cambiar de proveedor ofrece «Agregarlo a sus productos»;
+  - la ficha muestra el recorrido Pedida · Mercadería · Factura · Pago, con «Mandar al proveedor», «Recibir mercadería» (también desde Enviada), «Cargar la factura» y «Pagar»;
+  - el listado suma «Para facturar» y «Cargar factura» en la fila;
+  - «Cargar un comprobante» ya no pide el proveedor en un paso aparte: tiene los plazos «Contado», «A 30 días» y «A 60 días», avisa si el número ya se cargó y, desde una orden, ofrece «Usar los importes de la orden»;
+  - la nota de crédito sigue en «Usar en facturas»;
+  - el detalle del comprobante tiene «Pagar» o «Usar en facturas» arriba.
+- **Guías:** «Hacer una orden», «Recibir la mercadería», «Registrar la factura del proveedor», «Anticipos y notas de crédito» y la de pagos.
+- **Recorridos:**
+  - nuevo: `compras-cargar-factura`, que termina en el botón;
+  - al día: `orden-de-compra` (ancla `compras-descuento`), `compras-avanzar-estado`, `compras-cancelar`, `compras-seguir`, `recibir-mercaderia`, `proveedores-registrar-comprobante` y `proveedores-aplicar-nota-credito` (el paso «Usar en facturas»).
+- **Resultado del runner.** A 1366 y a 390, contra :5384:
+  - con datos, los 10 recorridos de la orden y del comprobante llegan al final;
+  - con la lista vacía, 9 avisan qué falta, con su requisito, y `orden-de-compra` llega al final.
+- **Captura regenerada:** `proveedores/orden-de-compra/listado`. La de `proveedores/cargar-un-proveedor/listado` sigue desactualizada desde la tanda 2 y se regenera en la 6, que rehace ese listado.
+- **Pruebas.** `AyudaRotulosTests` y `AyudaCatalogoTests` (64), y el harness `e2e-js` completo.

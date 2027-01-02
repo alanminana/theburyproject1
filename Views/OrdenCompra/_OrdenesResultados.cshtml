@@ -9,7 +9,8 @@
     // «parcial»: la búsqueda en vivo también dibuja las filas, y la vuelta es la pantalla entera).
     var filaDatos = new ViewDataDictionary(ViewData)
     {
-        ["Permisos"] = PermisosOrdenCompraUi.De(User), ["Hoy"] = Reloj.HoyComercial(), ["Aqui"] = Context.Request.DireccionActual()
+        ["Permisos"] = PermisosOrdenCompraUi.De(User), ["Hoy"] = Reloj.HoyComercial(), ["Aqui"] = Context.Request.DireccionActual(),
+        ["Facturacion"] = Model.Facturacion
     };
     var ar = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
 
@@ -28,6 +29,8 @@
     }
 
     string? Nombre(IEnumerable<SelectListItem> lista, int? id) => id is null ? null : lista.FirstOrDefault(i => i.Value == id.ToString())?.Text;
+    // «Para facturar» (OC-01, OC-05): solo para quien ve Cuentas por pagar (el controlador lee sus comprobantes).
+    var veFacturas = Model.Facturacion is not null;
 
     // Todo lo que OrdenCompraService filtra, tenga o no control en la pantalla (Estado llega por enlace). Cada uno se ve en el
     // conteo con su «×», que lleva a la misma dirección sin ese filtro.
@@ -49,6 +52,7 @@
         (VistaOrdenesCompra.PorEnviar, "Por enviar"),
         (VistaOrdenesCompra.Esperando, "Esperando mercadería"),
         (VistaOrdenesCompra.Recibidas, "Recibidas"),
+        (VistaOrdenesCompra.ParaFacturar, "Para facturar"),
         (VistaOrdenesCompra.Canceladas, "Canceladas")
     };
 
@@ -83,7 +87,17 @@
         <nav class="erp-filtros-rapidos" aria-label="Filtros rápidos">
             @foreach (var r in rapidos)
             {
-                if (r.Vista == VistaOrdenesCompra.PorEnviar)
+                if (r.Vista == VistaOrdenesCompra.ParaFacturar)
+                {
+                    if (veFacturas)
+                    {
+                        <a href="@Enlace(("Vista", r.Vista.ToString()), ("Estado", null))" data-ayuda-ancla="compras-para-facturar"
+                           aria-current="@(r.Vista == filtro.Vista ? "true" : null)">
+                            @r.Texto <span class="erp-filtros-rapidos__cantidad">@Model.Conteos.De(r.Vista)</span>
+                        </a>
+                    }
+                }
+                else if (r.Vista == VistaOrdenesCompra.PorEnviar)
                 {
                     <a href="@Enlace(("Vista", r.Vista == VistaOrdenesCompra.Todas ? null : r.Vista.ToString()), ("Estado", null))" data-ayuda-ancla="compras-por-enviar"
                        aria-current="@(r.Vista == filtro.Vista ? "true" : null)">
@@ -135,7 +149,7 @@
         @if (porProveedor)
         {
             <a class="erp-listado__quitar" href="@Enlace(("ProveedorId", null))" aria-label="Quitar el filtro de proveedor">
-                Proveedor: @(Nombre(Model.Proveedores, filtro.ProveedorId) ?? "elegido")
+                Proveedor: @(Model.ProveedorFiltroNombre ?? "elegido")
                 <span class="material-symbols-outlined" aria-hidden="true">close</span>
             </a>
         }
@@ -200,6 +214,7 @@
                         VistaOrdenesCompra.PorEnviar => "No hay órdenes por enviar",
                         VistaOrdenesCompra.Esperando => "No hay órdenes esperando mercadería",
                         VistaOrdenesCompra.Recibidas => "No hay órdenes recibidas",
+                        VistaOrdenesCompra.ParaFacturar => "No hay órdenes para facturar: las que llegaron ya tienen su factura",
                         VistaOrdenesCompra.Canceladas => "No hay órdenes canceladas",
                         _ => enContexto ? "Este proveedor todavía no tiene órdenes de compra" : "Todavía no hay órdenes de compra"
                     })

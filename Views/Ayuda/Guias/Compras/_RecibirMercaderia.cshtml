@@ -1,10 +1,10 @@
 @* Guía «Recibir la mercadería de una orden» (CatalogoAyuda: recibir-mercaderia). Única fuente del texto; también la muestra el diálogo de
-   Órdenes de compra (_AyudaOrdenCompra). Describe OrdenCompraService.RecepcionarAsync (solo Confirmada o En tránsito; cantidades
+   Órdenes de compra (_AyudaOrdenCompra). Describe OrdenCompraService.RecepcionarAsync (Enviada, Confirmada o En tránsito, A-2; cantidades
    enteras; nunca más de lo pedido; el stock entra al registrarla; una parte deja la orden En tránsito y todo la cierra como Recibida;
    un formulario viejo o repetido no ingresa dos veces) y el modo recepción de la ficha (Details_tw, ordencompra-details.js; desde la fila del
-   listado se abre solo con #recibir, y la ficha conserva la vuelta al listado, S-11). Tiene el recorrido «recibir-mercaderia». No usa
-   importes. *@
-<p class="lp-lead">Cuando llega la mercadería de una orden confirmada o en tránsito, la registrás en la ficha de la orden. Recién ahí entra al stock.</p>
+   listado se abre solo con #recibir, y la ficha conserva la vuelta al listado, S-11), el aviso de lo que entró al stock y «¿Ya tenés la
+   factura? Cargala» (S-06, POST Recepcionar y TempData OfrecerFactura). Tiene el recorrido «recibir-mercaderia». No usa importes. *@
+<p class="lp-lead">Cuando llega la mercadería de una orden enviada, confirmada o en tránsito, la registrás en la ficha de la orden. Recién ahí entra al stock. No hace falta marcarla antes como confirmada.</p>
 
 <ol class="lp-pasos">
     <li>En Órdenes de compra, tocá <strong>«Recibir mercadería»</strong> en la orden que llegó, o abrí la orden y tocá el mismo botón. Aparece la columna <strong>«Recibo ahora»</strong>.</li>
@@ -21,6 +21,6 @@
 <p>Para salir sin recibir, tocá Esc. Si ya escribiste cantidades, te pregunta antes de borrarlas: <strong>«Cerrar sin recibir»</strong> o <strong>«Seguir recibiendo»</strong>.</p>
 
 <h3>Después de recibir</h3>
-<p>Seguís en la ficha de la orden, con un aviso que dice si ya llegó todo o si falta recibir el resto. Si la abriste desde el listado, <strong>«Volver a las órdenes de compra»</strong> te lleva a la misma búsqueda, para seguir con la próxima orden.</p>
-<p>Cuando llega la factura del proveedor, <strong>«Registrar factura»</strong>, en la ficha de la orden, la carga en Cuentas por pagar. Cómo se completa lo explica la guía «Registrar la factura o un comprobante del proveedor».</p>
-<p class="lp-nota">Recibir mercadería y registrar facturas piden su propio permiso. Si no lo tenés, ves la orden pero no esos botones.</p>
+<p>Seguís en la ficha de la orden, con un aviso que dice cuántas unidades entraron al stock y si ya llegó todo o falta recibir el resto. El recorrido de arriba de la ficha muestra lo que llegó. Si la abriste desde el listado, <strong>«Volver a las órdenes de compra»</strong> te lleva a la misma búsqueda, para seguir con la próxima orden.</p>
+<p>Si la orden todavía no tiene factura, la ficha te pregunta «¿Ya tenés la factura?»: <strong>«Cargala»</strong> la carga en Cuentas por pagar. Si llega después, tocá <strong>«Cargar la factura»</strong> en la ficha de la orden, o <strong>«Cargar factura»</strong> en el listado; el filtro <strong>Para facturar</strong> muestra las órdenes que ya llegaron y no tienen factura. Cómo se completa lo explica la guía «Registrar la factura o un comprobante del proveedor».</p>
+<p class="lp-nota">Recibir mercadería y cargar facturas piden su propio permiso. Si no lo tenés, ves la orden pero no esos botones. Si no ves Cuentas por pagar, la factura y el pago del recorrido dicen «Lo carga Administración».</p>

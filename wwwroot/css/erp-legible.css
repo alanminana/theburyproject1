@@ -618,7 +618,9 @@ details.erp-seccion {
 }
 
 /* El layout reserva 6rem al pie en el atributo style de #main-content; con la barra a la vista no hacen falta. El botón
-   flotante de reportes no tapa su acción principal en los anchos en que coinciden.
+   flotante de reportes (más de 1400 px) no tapa su acción principal: la barra le deja su lugar a la derecha en todos los anchos en
+   que se ve, porque el contenido ocupa el ancho de la ventana (a 1920 tapaba la esquina de «Registrar comprobante»). Una pantalla
+   con el contenido más angosto, al que el flotante no llega, lo devuelve en su hoja (Configuración, configuracion-general.css).
    Al desplazar (foco por teclado, scrollIntoView, un ancla) se reserva el alto de la barra: el campo con foco o el aviso al que
    se lleva la vista no queda debajo (WCAG 2.4.11). shared-ui.js mide la barra y escribe --erp-barra-alto. */
 #main-content:has(.erp-barra-accion) {
@@ -630,9 +632,7 @@ details.erp-seccion {
     body:has(.floating-ticket-action) #main-content:has(.erp-barra-accion) {
         scroll-padding-block-end: max(6rem, var(--erp-barra-alto, 6rem));
     }
-}
 
-@media (1400px < width <= 1840px) {
     body:has(.floating-ticket-action) .erp-barra-accion {
         padding-inline-end: 5rem;
     }

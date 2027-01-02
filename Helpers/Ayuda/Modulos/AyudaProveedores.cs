@@ -147,16 +147,19 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("compras-nueva"), "Nueva orden",
                         "Tocá «Nueva orden». También está en la ficha del proveedor, con el proveedor ya elegido.", AccionPaso.Tocar),
                     new(Ancla("compras-proveedor"), "Proveedor y fechas",
-                        "Elegí el proveedor. La «Fecha de emisión» es hoy; si sabés cuándo llega, poné la «Entrega estimada».",
+                        "Escribí parte del nombre, el CUIT o el contacto del proveedor y elegilo de la lista. La «Fecha de emisión» es hoy; si sabés cuándo llega, poné la «Entrega estimada».",
+                        AccionPaso.Completar, Pantalla: OrdenCompraCreate),
+                    new(Ancla("compras-agregar"), "Productos",
+                        "Buscá cada producto por nombre o código, poné la cantidad y el precio, y tocá «Agregar producto». Después los podés corregir en la fila.",
+                        AccionPaso.Completar, Pantalla: OrdenCompraCreate),
+                    new(Ancla("compras-total"), "Total",
+                        "El total se calcula solo y los precios ya incluyen IVA.",
+                        Pantalla: OrdenCompraCreate),
+                    new(Ancla("compras-descuento"), "Descuento y observaciones",
+                        "Si te hicieron un descuento, abrí «Descuento» y escribilo en pesos. En «Observaciones» van las notas. Los dos son opcionales.",
                         AccionPaso.Completar, Pantalla: OrdenCompraCreate),
                     new(Ancla("compras-enviada"), "¿Ya se la mandaste?",
                         "Si ya se la mandaste al proveedor, marcá «Ya se la mandé al proveedor» y la orden nace Enviada. Si no, queda en Borrador.",
-                        AccionPaso.Completar, Pantalla: OrdenCompraCreate),
-                    new(Ancla("compras-agregar"), "Productos",
-                        "Buscá cada producto por nombre o código, poné la cantidad y el precio, y tocá «Agregar producto». Repetilo con cada uno.",
-                        AccionPaso.Completar, Pantalla: OrdenCompraCreate),
-                    new(Ancla("compras-total"), "Total y descuento",
-                        "El total se calcula solo y los precios ya incluyen IVA. Si te hicieron un descuento, abrí «Descuento» y escribilo en pesos.",
                         AccionPaso.Completar, Pantalla: OrdenCompraCreate),
                     new(Ancla("compras-guardar"), "Guardar",
                         "Cuando esté todo, tocá «Guardar orden». El recorrido termina acá: guardás vos.", Pantalla: OrdenCompraCreate)
@@ -168,7 +171,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("compras-buscar"), "Buscá la orden",
                         "Si hay muchas, buscá la orden por número o por proveedor.", AccionPaso.Completar),
                     new(Ancla("compras-recibir"), "Recibir mercadería",
-                        "Tocá «Recibir mercadería» en la orden que llegó. Lo tienen las órdenes confirmadas o en tránsito.", AccionPaso.Tocar),
+                        "Tocá «Recibir mercadería» en la orden que llegó. Lo tienen las órdenes enviadas, confirmadas o en tránsito.", AccionPaso.Tocar),
                     // Desde la fila, la ficha abre la recepción sola (#recibir) y el botón se oculta: el paso se saltea.
                     new("#btn-recibir", "Abrí la recepción", "Tocá «Recibir mercadería» para cargar lo que llegó.",
                         AccionPaso.Tocar, Opcional: true, Pantalla: OrdenCompraDetails),
@@ -185,7 +188,19 @@ namespace TheBuryProject.Helpers.Ayuda
                         Pantalla: OrdenCompraDetails)
                 ],
                 PermisosTarea: [ComprasRecibir],
-                Requisito: new("una orden de compra Confirmada o En tránsito", "compras-avanzar-estado")),
+                Requisito: new("una orden de compra Enviada, Confirmada o En tránsito", "compras-avanzar-estado")),
+            // S-06: la factura de una orden que ya llegó, desde el filtro «Para facturar» del listado. Termina en el botón: el comprobante lo
+            // explica el recorrido de Cuentas por pagar.
+            new("compras-cargar-factura", "Cargar la factura de una orden recibida", Introduccion, OrdenCompraIndex, [ComprasVer],
+                [VistaOrdenes, VistaOrdenesResultados, VistaOrdenFila],
+                [
+                    new(Ancla("compras-para-facturar"), "Para facturar",
+                        "Tocá «Para facturar»: son las órdenes que ya llegaron y todavía no tienen factura.", AccionPaso.Tocar, Navega: true),
+                    new(Ancla("compras-cargar-factura-fila"), "Cargar factura",
+                        "Tocá «Cargar factura» en la orden: se abre el comprobante con el proveedor y la orden ya elegidos. También está en la ficha de la orden, como «Cargar la factura». El recorrido termina acá.")
+                ],
+                PermisosTarea: [CuentasVer, CuentasComprobantes],
+                Requisito: new("una orden de compra recibida sin factura", "recibir-mercaderia")),
             new("proveedores-registrar-pago", "Registrar un pago a un proveedor", Introduccion, CuentasIndex, [CuentasVer],
                 [VistaCuentas, VistaCuentasResultados, "Views/CuentaPorPagar/Pagar_tw.cshtml", VistaPagoEncabezado, VistaPagoComoPagas],
                 [
@@ -292,7 +307,7 @@ namespace TheBuryProject.Helpers.Ayuda
 
             // Órdenes de compra: el número abre la ficha; el cambio de estado está en la fila y lo demás en «Más».
             new("compras-seguir", "Buscar una orden y ver su estado", Introduccion, OrdenCompraIndex, [ComprasVer],
-                [VistaOrdenes, VistaOrdenesResultados, VistaOrdenFila, "Views/OrdenCompra/Details_tw.cshtml"],
+                [VistaOrdenes, VistaOrdenesResultados, VistaOrdenFila, "Views/OrdenCompra/Details_tw.cshtml", "Views/OrdenCompra/_OcFichaRecorrido.cshtml"],
                 [
                     new(Ancla("compras-buscar"), "Buscá la orden", "Escribí el número de la orden o el nombre del proveedor.", AccionPaso.Completar),
                     new(Ancla("compras-esperando"), "Por estado",
@@ -300,16 +315,19 @@ namespace TheBuryProject.Helpers.Ayuda
                         AccionPaso.Tocar, Navega: true),
                     new(Ancla("compras-numero"), "Abrí la orden", "Tocá el número de la orden.", AccionPaso.Tocar),
                     new(Ancla("compras-estado"), "Su estado",
-                        "Al lado del número está el estado y, si ya pasó la fecha, «Entrega vencida». Abajo, los productos y cuánto llegó de cada uno. El recorrido termina acá.",
+                        "Al lado del número está el estado y, si ya pasó la fecha, «Entrega vencida».",
+                        Pantalla: OrdenCompraDetails),
+                    new(Ancla("compras-recorrido"), "El recorrido",
+                        "Los cuatro pasos de la compra: Pedida, Mercadería, Factura y Pago. Cada uno dice si está hecho, si es el de ahora o si falta. El recorrido termina acá.",
                         Pantalla: OrdenCompraDetails)
                 ],
                 Requisito: new("una orden de compra Enviada, Confirmada o En tránsito", "orden-de-compra")),
-            new("compras-avanzar-estado", "Marcar una orden como enviada", Introduccion, OrdenCompraIndex, [ComprasVer],
+            new("compras-avanzar-estado", "Mandar una orden al proveedor", Introduccion, OrdenCompraIndex, [ComprasVer],
                 [VistaOrdenes, VistaOrdenesResultados, VistaOrdenFila],
                 [
                     new(Ancla("compras-por-enviar"), "Por enviar", "Tocá «Por enviar»: son las órdenes en borrador.", AccionPaso.Tocar, Navega: true),
                     new(Ancla("compras-avanzar"), "El paso siguiente",
-                        "Tocá el botón de la fila: «Marcar como enviada» cuando se la mandaste, y en la ficha, «Marcar como confirmada» o «Marcar en tránsito» después. Te pide confirmar. El recorrido termina acá: lo confirmás vos.")
+                        "Tocá «Mandar al proveedor» en la fila cuando se la mandaste. Te pide confirmar. Si después el proveedor te avisa, «Marcar como confirmada» y «Marcar en tránsito» están en «Más». El recorrido termina acá: lo confirmás vos.")
                 ],
                 PermisosTarea: [ComprasEditar],
                 Requisito: new("una orden de compra en Borrador", "orden-de-compra")),
@@ -333,8 +351,8 @@ namespace TheBuryProject.Helpers.Ayuda
                 [
                     new(Ancla("compras-buscar"), "Buscá la orden", "Escribí el número de la orden o el nombre del proveedor.", AccionPaso.Completar),
                     new(Ancla("compras-mas"), "Más", "Tocá «Más» en la fila de la orden.", AccionPaso.Tocar),
-                    new(Ancla("compras-cancelar"), "Cancelar orden",
-                        "Tocá «Cancelar orden» y confirmá. La orden queda cancelada, como constancia, y no se deshace. El recorrido termina acá: lo confirmás vos.")
+                    new(Ancla("compras-cancelar"), "Cancelar la orden",
+                        "Tocá «Cancelar la orden» y confirmá. La orden queda cancelada, como constancia, y no se deshace; lo que ya llegó queda en el stock. En la ficha de la orden, el botón está a la vista. El recorrido termina acá: lo confirmás vos.")
                 ],
                 PermisosTarea: [ComprasCancelar],
                 Requisito: new("una orden de compra que todavía no se recibió ni se canceló", "orden-de-compra")),
@@ -355,7 +373,8 @@ namespace TheBuryProject.Helpers.Ayuda
                 Requisito: new("una orden de compra en Borrador", "orden-de-compra")),
 
             // Cuentas por pagar. Comprobante y anticipo empiezan en la ficha del proveedor («Cargar factura o nota» y «Adelantar dinero» en su
-            // «Más»): desde «Nuevo comprobante» del listado de Cuentas por pagar hay que elegirlo y tocar «Continuar», que el recorrido no envía.
+            // «Más»), que los abre con el proveedor ya elegido. Desde la tanda 5 el comprobante no tiene el paso «¿De qué proveedor?»: sin
+            // proveedor, el formulario lo pide en su buscador.
             new("proveedores-registrar-comprobante", "Registrar una factura del proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
                 [VistaProveedores, VistaProveedoresFilas, VistaProveedorContexto, "Views/CuentaPorPagar/Crear_tw.cshtml"],
                 [
@@ -364,7 +383,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     MasDelProveedor,
                     new("#proveedor-contexto-mas", "Cargar factura o nota", "Tocá «Cargar factura o nota».", AccionPaso.Tocar, Pantalla: ProveedorDetails),
                     new(Ancla("proveedores-comprobante-datos"), "El comprobante",
-                        "Elegí el «Tipo» y escribí el «Número de comprobante» como figura en el papel, con su fecha de emisión y, si tiene, la de vencimiento.",
+                        "Elegí el «Tipo» y escribí el «Número de comprobante» como figura en el papel y la «Fecha de emisión». Si tiene vencimiento, «Contado», «A 30 días» o «A 60 días» lo ponen desde esa fecha.",
                         AccionPaso.Completar, Pantalla: CuentasCrear),
                     new(Ancla("proveedores-comprobante-importes"), "Importes",
                         "Escribí el «Neto» y el «IVA»; sin IVA, escribí 0.", AccionPaso.Completar, Pantalla: CuentasCrear),
@@ -420,8 +439,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("proveedores-cuentas-buscar"), "Buscá la nota de crédito",
                         "Si son muchos comprobantes, buscala por su número.", AccionPaso.Completar),
                     new(Ancla("proveedores-cuentas-nc"), "Abrí la nota de crédito", "Tocá el número de la nota de crédito.", AccionPaso.Tocar),
-                    new(Ancla("proveedores-nc-aplicar"), "Aplicar a facturas",
-                        "Tocá «Aplicar a facturas». Aparece si a la nota de crédito le queda saldo.", AccionPaso.Tocar, Pantalla: CuentasDetalle),
+                    new(Ancla("proveedores-nc-aplicar"), "Usar en facturas",
+                        "Tocá «Usar en facturas». Aparece si a la nota de crédito le queda saldo.", AccionPaso.Tocar, Pantalla: CuentasDetalle),
                     new(Ancla("proveedores-imputar-facturas"), "En qué facturas",
                         "Ya viene repartida de la factura más vieja a la más nueva del mismo proveedor. Cambiala si querés: «Completar» pone lo que se puede.",
                         AccionPaso.Completar, Pantalla: CuentasImputarNotaCredito),
@@ -631,18 +650,20 @@ namespace TheBuryProject.Helpers.Ayuda
                 "~/Views/Ayuda/Guias/Compras/_RecibirMercaderia.cshtml",
                 "recibir-mercaderia",
                 [],
-                ["Services/OrdenCompraService.cs (RecepcionarAsync)", "Views/OrdenCompra/Details_tw.cshtml", "wwwroot/js/ordencompra-details.js"]),
+                ["Services/OrdenCompraService.cs (RecepcionarAsync)", "Views/OrdenCompra/Details_tw.cshtml", "wwwroot/js/ordencompra-details.js"],
+                OtrosRecorridos: ["compras-cargar-factura"]),
             new("proveedores-registrar-comprobante", Clave, "Registrar la factura o un comprobante del proveedor",
                 "Cargar la factura, la nota de débito o la nota de crédito tal como te la dio el proveedor, para llevar lo que le debés.",
                 ["factura", "comprobante", "nota de debito", "nota de credito", "neto", "iva", "vencimiento", "registrar factura", "cargar factura",
-                 "cuentas por pagar"],
+                 "cuentas por pagar", "plazo", "30 dias", "repetida", "importes de la orden"],
                 [CuentasComprobantes],
                 [CuentasCrear, CuentasIndex, OrdenCompraDetails],
                 "~/Views/Ayuda/Guias/Proveedores/_RegistrarComprobante.cshtml",
                 "proveedores-registrar-comprobante",
                 [],
-                ["Views/CuentaPorPagar/Crear_tw.cshtml", "wwwroot/js/cuenta-por-pagar-comprobante.js", "Controllers/CuentaPorPagarController.cs (Crear)",
-                 "Services/CuentaPorPagarService.cs (RegistrarComprobanteAsync)"]),
+                ["Views/CuentaPorPagar/Crear_tw.cshtml", "Views/CuentaPorPagar/_CxpComprobanteOrden.cshtml", "wwwroot/js/cuenta-por-pagar-comprobante.js",
+                 "Controllers/CuentaPorPagarController.cs (Crear)", "Services/CuentaPorPagarService.cs (RegistrarComprobanteAsync)",
+                 "Services/CuentaPorPagarService.Comprobante.cs"]),
             new("proveedores-registrar-pago", Clave, "Pagarle a un proveedor",
                 "Registrar un pago, elegir a qué facturas corresponde y de qué origen de fondos sale la plata.",
                 ["pago", "pagar", "pagarle", "proveedor", "factura", "saldo", "transferencia", "cheque", "efectivo", "origen de fondos",

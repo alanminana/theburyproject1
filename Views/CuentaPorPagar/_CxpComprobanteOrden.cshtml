@@ -1,0 +1,78 @@
+@model TheBuryProject.ViewModels.ComprobanteProveedorFormViewModel
+@using TheBuryProject.Models.Enums
+@using TheBuryProject.Services.Models
+@* S-05 (tanda 5): el panel de la orden en «Cargar factura», a la derecha con lugar y plegado en el teléfono (el script lo abre si hay
+   ancho). Los importes son del servidor (CuentaPorPagarService.ObtenerOrdenesParaFacturarAsync): total, IVA incluido y lo recibido,
+   en unidades y en pesos. «Usar los importes de la orden» los copia solo si se toca (D-03: nunca solos). Si el proveedor tiene otras
+   órdenes sin factura, el campo «Orden» deja elegir otra; cada opción lleva sus datos para que el panel cambie sin ir al servidor.
+   Con nota de crédito se oculta y no se envía ([data-cxp-sin-nota-credito]). Sin formularios propios: va dentro del del comprobante. *@
+@{
+    var orden = Model.Orden!;
+    var esNotaCredito = Model.Datos.Tipo == TipoComprobanteProveedor.NotaCredito;
+    var hayOtras = Model.Ordenes.Count(o => o.ProveedorId == Model.Datos.ProveedorId) > 1;
+    string Resumen(OrdenParaFacturar o) => o.Numero + " · " + CuentaPorPagarUiHelper.Moneda(o.Total);
+    string Unidades(OrdenParaFacturar o) => "(" + o.UnidadesRecibidas + " de " + o.UnidadesPedidas + ")";
+}
+<details class="erp-seccion cxp-orden" data-cxp-orden-panel data-cxp-sin-nota-credito hidden="@esNotaCredito" data-ayuda-ancla="proveedores-comprobante-orden">
+    <summary>
+        Importes de la orden
+        <span class="erp-seccion__resumen" data-cxp-orden-resumen>@Resumen(orden)</span>
+    </summary>
+    <div class="erp-seccion__cuerpo grid gap-4">
+        @if (hayOtras)
+        {
+            <div class="erp-campo">
+                <label for="OrdenCompraId">Orden</label>
+                <select id="OrdenCompraId" name="OrdenCompraId" class="select-erp" disabled="@esNotaCredito" aria-describedby="cxp-orden-otra" data-cxp-orden>
+                    @foreach (var o in Model.Ordenes.Where(x => x.ProveedorId == Model.Datos.ProveedorId))
+                    {
+                        <option value="@o.Id" selected="@(o.Id == orden.Id)"
+                                data-resumen="@Resumen(o)" data-total="@CuentaPorPagarImportesUi.ParaCampo(o.Total)"
+                                data-neto="@CuentaPorPagarImportesUi.ParaCampo(o.Neto)" data-iva="@CuentaPorPagarImportesUi.ParaCampo(o.Iva)"
+                                data-recibido="@CuentaPorPagarImportesUi.ParaCampo(o.ImporteRecibido)"
+                                data-total-texto="@CuentaPorPagarUiHelper.Moneda(o.Total)" data-iva-texto="@CuentaPorPagarUiHelper.Moneda(o.Iva)"
+                                data-recibido-texto="@CuentaPorPagarUiHelper.Moneda(o.ImporteRecibido)" data-unidades="@Unidades(o)"
+                                data-facturada="@(o.TieneFactura ? "true" : "false")">@o.Numero</option>
+                    }
+                </select>
+                <p id="cxp-orden-otra" class="erp-campo__ayuda">Si la factura es de otra orden de este proveedor, elegila acá.</p>
+            </div>
+        }
+        else
+        {
+            <input type="hidden" id="OrdenCompraId" name="OrdenCompraId" value="@orden.Id" disabled="@esNotaCredito" data-cxp-orden
+                   data-resumen="@Resumen(orden)" data-total="@CuentaPorPagarImportesUi.ParaCampo(orden.Total)"
+                   data-neto="@CuentaPorPagarImportesUi.ParaCampo(orden.Neto)" data-iva="@CuentaPorPagarImportesUi.ParaCampo(orden.Iva)"
+                   data-recibido="@CuentaPorPagarImportesUi.ParaCampo(orden.ImporteRecibido)"
+                   data-total-texto="@CuentaPorPagarUiHelper.Moneda(orden.Total)" data-iva-texto="@CuentaPorPagarUiHelper.Moneda(orden.Iva)"
+                   data-recibido-texto="@CuentaPorPagarUiHelper.Moneda(orden.ImporteRecibido)" data-unidades="@Unidades(orden)"
+                   data-facturada="@(orden.TieneFactura ? "true" : "false")" />
+            <p>Orden <strong>@orden.Numero</strong></p>
+        }
+        <dl class="erp-datos erp-datos--renglones">
+            <div>
+                <dt>Total de la orden</dt>
+                <dd data-cxp-orden-total>@CuentaPorPagarUiHelper.Moneda(orden.Total)</dd>
+            </div>
+            <div>
+                <dt>IVA incluido</dt>
+                <dd data-cxp-orden-iva>@CuentaPorPagarUiHelper.Moneda(orden.Iva)</dd>
+            </div>
+            <div>
+                <dt>Lo recibido <span class="cxp-orden__unidades" data-cxp-orden-unidades>@Unidades(orden)</span></dt>
+                <dd data-cxp-orden-recibido>@CuentaPorPagarUiHelper.Moneda(orden.ImporteRecibido)</dd>
+            </div>
+        </dl>
+        <p class="cxp-orden__facturada" data-cxp-orden-facturada hidden="@(!orden.TieneFactura)">
+            <span class="material-symbols-outlined" aria-hidden="true">info</span>
+            Esta orden ya tiene una factura cargada.
+        </p>
+        <div>
+            <button type="button" class="btn-erp-secondary" disabled="@esNotaCredito" data-cxp-usar-orden>
+                <span class="material-symbols-outlined" aria-hidden="true">content_copy</span>
+                Usar los importes de la orden
+            </button>
+        </div>
+        <p class="cxp-orden__comparacion" role="status" data-cxp-comparacion>Escribí el neto y el IVA, o usá los importes de la orden.</p>
+    </div>
+</details>
