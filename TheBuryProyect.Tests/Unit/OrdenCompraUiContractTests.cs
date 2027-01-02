@@ -477,6 +477,9 @@ public class OrdenCompraUiContractTests
         Assert.DoesNotContain("@elegirOtro", vista);
         Assert.Contains("class=\"btn-erp-ghost\" data-oc-salir>Cancelar</a>", vista);
         Assert.Contains("class=\"erp-enlace\" data-oc-salir>Órdenes de compra</a>", vista);
+        // «‹ Volver a …» de arriba (Shared/_Volver) también pregunta: el aviso lo reconoce por data-erp-volver.
+        Assert.Contains("<partial name=\"_Volver\" />", vista);
+        Assert.Contains("a[data-erp-volver]", js);
         Assert.Contains("confirmLabel: 'Salir sin guardar', cancelLabel: 'Seguir editando'", js);
         Assert.Contains("'beforeunload'", js);
         Assert.Contains("target=\"_blank\" rel=\"noopener\"", js);

@@ -2,6 +2,8 @@
 @model MercadoLibreBorradorEditViewModel
 @{
     ViewData["Title"] = $"Borrador: {Model.Titulo}";
+    // «‹ Volver a …» lo dibuja _MercadoLibre1Layout; esta pantalla vuelve a su pestaña.
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Borradores")!, "Volver a Borradores");
     var estaPublicado = Model.Estado == MercadoLibreBorradorEstado.Publicado;
     var estaValidado = Model.Estado == MercadoLibreBorradorEstado.Validado;
     var datosMinimosOk = !string.IsNullOrWhiteSpace(Model.Titulo) && Model.Precio > 0 && !string.IsNullOrWhiteSpace(Model.CategoryIdMl);

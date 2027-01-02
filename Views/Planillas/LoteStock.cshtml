@@ -40,6 +40,7 @@
         Explicacion: "Deshacerla vuelve cada producto al stock que tenía antes, con otro ajuste de stock. Si un producto tuvo otro "
                      + "movimiento después, ese no se deshace.");
     var nombres = Model.Filas.GroupBy(f => f.Fila).ToDictionary(g => g.Key, g => g.First().Nombre);
+    ViewData["Volver"] = new VolverAlLugar(PlanillasUi.RutaDelListado(Url, EntidadMaestra.Producto), "Volver a Productos");
 }
 
 @section Styles {
@@ -48,15 +49,10 @@
 }
 
 <div id="planillas-lote-stock" class="erp-legible planillas-page">
+    <partial name="_Volver" />
     <header class="erp-encabezado">
         <div class="erp-encabezado__texto">
             <h1 class="erp-encabezado__titulo">Importar stock contado</h1>
-        </div>
-        <div class="erp-encabezado__acciones">
-            <a class="btn-erp-ghost" href="@PlanillasUi.RutaDelListado(Url, EntidadMaestra.Producto)">
-                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-                Volver a Productos
-            </a>
         </div>
     </header>
 

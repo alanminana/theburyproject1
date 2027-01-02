@@ -17,22 +17,11 @@
     // Sin ningún permiso para cambiar importes: ni los de cada producto (precios.apply) ni los de envío y armado.
     ViewData["CfgSoloLectura"] = Model.Referencia.Dolarizado && !puedeEditarServicios && !User.TienePermiso("precios", "apply");
 
-    // Las vueltas van en el primer bloque, con o sin dólares.
-    async Task Volver()
-    {
-        <div class="dolar-acciones">
-            @if (volverInventario != null)
-            {
-                @* Se llegó desde Inventario (S-24): vuelve a esa pantalla. *@
-                <a class="btn-erp-ghost btn-erp-sm no-underline" href="@volverInventario">
-                    <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Volver a Inventario
-                </a>
-            }
-            <a class="btn-erp-ghost btn-erp-sm no-underline" asp-controller="ConfiguracionMoneda" asp-action="Index" asp-route-tab="precios">
-                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Volver a Precios en dólares
-            </a>
-        </div>
-    }
+    // «‹ Volver a …» (lo dibuja _EncabezadoConfiguracion): si se llegó desde Inventario (S-24), vuelve a esa pantalla; si no, a la
+    // sección Precios en dólares de Configuración.
+    ViewData["Volver"] = volverInventario != null
+        ? new VolverAlLugar(volverInventario, "Volver a Inventario")
+        : new VolverAlLugar(Url.Action("Index", "ConfiguracionMoneda", new { tab = "precios" })!, "Volver a Precios en dólares");
 }
 
 @section Styles {
@@ -49,7 +38,6 @@
         <section class="erp-seccion dolar-pila" aria-labelledby="productos-titulo">
             <div class="dolar-cabeza">
                 <h2 id="productos-titulo" class="erp-seccion__titulo">Productos</h2>
-                @{ await Volver(); }
             </div>
             <p class="cfg-intro">Valores base en dólares. El equivalente en pesos usa la cotización aplicada: <strong>@Ars(Model.Referencia.Compra!.Value)</strong>.</p>
             <search>
@@ -169,7 +157,6 @@
     {
         <section class="erp-seccion" aria-label="Precios en dólares">
             <p class="cfg-intro">Los precios están en pesos: no hay precios en dólares para cambiar. Se cambian en Inventario, como siempre; para pasarlos a dólares, usá «Pasar los precios a dólares» en Precios en dólares.</p>
-            @{ await Volver(); }
         </section>
     }
 </div>

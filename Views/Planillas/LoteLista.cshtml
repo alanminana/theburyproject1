@@ -30,6 +30,10 @@
     var detalle = string.Join(", ", partes);
     var confirmar = $"Se arma un lote de precios de «{nombreLista}» con {CalidadDatosUi.Cantidad(EntidadMaestra.Producto, aCambiar.Count)} ({detalle}). "
         + "Todavía no cambia ningún precio: el lote se aprueba y se aplica en Cambios de precios.";
+    if (Model.Lista != null)
+    {
+        ViewData["Volver"] = new VolverAlLugar(Url.Action("Lista", "Planillas", new { id = Model.Lista.Id })!, "Volver a la planilla de la lista");
+    }
 }
 
 @section Styles {
@@ -38,18 +42,10 @@
 }
 
 <div id="planillas-lote-lista" class="erp-legible planillas-page">
+    <partial name="_Volver" />
     <header class="erp-encabezado">
         <div class="erp-encabezado__texto">
             <h1 class="erp-encabezado__titulo">Planilla de la lista «@nombreLista»</h1>
-        </div>
-        <div class="erp-encabezado__acciones">
-            @if (Model.Lista != null)
-            {
-                <a class="btn-erp-ghost" asp-action="Lista" asp-route-id="@Model.Lista.Id">
-                    <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-                    Volver a la planilla de la lista
-                </a>
-            }
         </div>
     </header>
 

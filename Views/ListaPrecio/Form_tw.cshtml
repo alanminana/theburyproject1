@@ -21,9 +21,10 @@
 }
 
 <div class="inv-screen inv-screen--medio inv-page">
+    @* «‹ Volver a Listas de precios» (la madre, VueltaAlLugar.Madre), como «Cancelar». *@
+    <partial name="_Volver" />
     <header class="inv-head">
         <div class="inv-head__titulo">
-            <a asp-action="Index" class="inv-crumb"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Listas de precios</a>
             <h1>@titulo</h1>
             <p>El margen, el recargo y el redondeo se usan para sugerir precios. Cambiar la lista no modifica los precios ya cargados.</p>
         </div>

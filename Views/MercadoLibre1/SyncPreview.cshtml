@@ -1,6 +1,8 @@
 @model MercadoLibreSyncPreviewViewModel
 @{
     ViewData["Title"] = "Previsualizar sincronización";
+    // «‹ Volver a …» lo dibuja _MercadoLibre1Layout; esta pantalla vuelve a su pestaña.
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Listings")!, "Volver a Publicaciones");
 }
 
 <!-- ============ SYNCPREVIEW ============ -->

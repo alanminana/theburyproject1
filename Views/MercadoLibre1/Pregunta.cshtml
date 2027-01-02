@@ -2,6 +2,8 @@
 @model MercadoLibreQuestion
 @{
     ViewData["Title"] = "Responder pregunta";
+    // «‹ Volver a …» lo dibuja _MercadoLibre1Layout; esta pantalla vuelve a su pestaña.
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Preguntas")!, "Volver a Atención");
     var modoSimulacion = ViewBag.ModoSimulacion as bool? ?? true;
     var puedeResponder = Model.Estado == MercadoLibreQuestionEstado.Pendiente;
     var esSimulada = modoSimulacion || Model.EsSimulada;

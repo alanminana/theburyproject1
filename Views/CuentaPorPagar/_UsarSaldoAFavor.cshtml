@@ -6,7 +6,8 @@
    se haya usado este saldo (B-1: volver con «Atrás» no repite la aplicación sin que se note); si el servidor rechaza el envío, se
    muestra lo enviado. El servidor valida que nada supere el saldo de la factura ni lo disponible.
    Cada una envía a su acción de siempre (AplicarAnticipo o ImputarNotaCredito) con sus campos de siempre. Si se llegó desde otra
-   pantalla (returnUrl local, S-11: el pago, la nota, el anticipo), «‹ Volver a …», «Cancelar» y el envío vuelven ahí. *@
+   pantalla (returnUrl local, S-11: el pago, la nota, el anticipo), «‹ Volver a …», «Cancelar» y el envío vuelven ahí. «‹ Volver a …»
+   lo dibuja la pantalla (ImputarNotaCredito_tw, AplicarAnticipo_tw) arriba, con Shared/_Volver (STANDARD §4). *@
 @{
     var inv = System.Globalization.CultureInfo.InvariantCulture;
     var origen = ViewData[VueltaAlLugar.Parametro] as string;
@@ -38,10 +39,6 @@
                     <span class="erp-total__etiqueta">Disponible</span>
                     <strong class="erp-total__importe">@CuentaPorPagarUiHelper.Moneda(Model.Disponible)</strong>
                 </p>
-                @if (vuelta is not null)
-                {
-                    <partial name="_VolverAlLugar" model="vuelta" />
-                }
             </div>
         </div>
         <p class="mt-2">Se reparte entre las facturas de @Model.ProveedorNombre: solo descuenta de lo que le debés, no mueve dinero.</p>

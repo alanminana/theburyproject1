@@ -39,7 +39,8 @@
     // S-11: «‹ Volver a …» lleva adonde estaba la persona (el listado con su búsqueda y filtros, la pestaña de la ficha del
     // proveedor); la miga sigue yendo al listado general. Lo que se envía o se abre desde la ficha vuelve a esta misma dirección,
     // con su propia vuelta.
-    var vuelta = ViewData["Vuelta"] as VolverAlLugar;
+    // Arriba, con Shared/_Volver; sin vuelta (o si la vuelta era esta misma orden), a Órdenes de compra (VueltaAlLugar.Madre).
+    ViewData["Volver"] = ViewData["Vuelta"] as VolverAlLugar ?? VueltaAlLugar.Madre(Url, User, "OrdenCompra");
     var aqui = Context.Request.DireccionActual();
 
     // S-05: el recorrido de la compra, y el aviso si la factura no coincide con la orden ni con lo recibido (no bloquea nada).
@@ -56,6 +57,7 @@
 }
 
 <div id="ordencompra-detalle" class="erp-legible oc-ficha" data-oc-ficha>
+    <partial name="_Volver" />
     @if (TempData["Success"] is string successMsg)
     {
         <div id="toast-success" class="toast-msg alert-erp alert-erp-success" role="status">
@@ -99,12 +101,6 @@
                 }
             </div>
             <div class="erp-encabezado__acciones">
-                @* «‹ Volver a …» (S-11): primera de las acciones, como en Cuentas por pagar y Configuración; solo si se llegó desde otra
-                   pantalla. *@
-                @if (vuelta is not null)
-                {
-                    <partial name="_VolverAlLugar" model="vuelta" />
-                }
                 @* Una acción principal por paso (S-06): mandarla, recibirla, cargar la factura, pagarla. *@
                 @switch (principal)
                 {

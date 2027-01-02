@@ -3,20 +3,19 @@
 @{
     ViewData["Title"] = "Historial de precios — " + Model.ProductoNombre;
     var listas = ViewBag.Listas as SelectList ?? new SelectList(Enumerable.Empty<object>());
+
+    // «‹ Volver a Inventario»: a la lista con su filtro (data-volver-lista, inventario-ui.js). Sin productos.view el catálogo
+    // responde «Acceso denegado»: vuelve a Cambios por lotes.
+    var veCatalogo = User.TienePermiso("productos", "view");
+    ViewData["Volver"] = veCatalogo
+        ? new VolverAlLugar(Url.Action("Index", "Catalogo")!, "Volver a Inventario")
+        : new VolverAlLugar(Url.Action("Index", "CambiosPrecios")!, "Volver a Cambios por lotes");
 }
 
-<div class="inv-screen inv-page">
+<div class="inv-screen inv-page" data-volver-lista="@(veCatalogo ? "" : null)">
+    <partial name="_Volver" />
     <header class="inv-head">
         <div class="inv-head__titulo">
-            @* Sin productos.view el catálogo responde «Acceso denegado»: la miga vuelve al listado propio. *@
-            @if (User.TienePermiso("productos", "view"))
-            {
-                <a asp-controller="Catalogo" asp-action="Index" data-volver-lista class="inv-crumb"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Inventario</a>
-            }
-            else
-            {
-                <a asp-controller="CambiosPrecios" asp-action="Index" class="inv-crumb"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Cambios de precios</a>
-            }
             <h1>@Model.ProductoNombre</h1>
             <p>Historial de precios · @Model.ProductoCodigo</p>
         </div>

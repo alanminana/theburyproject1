@@ -29,17 +29,11 @@
                 <span class="cxp-pago-cuit" data-cxp-pago-cuit>CUIT @Model.ProveedorCuit</span>
             }
         </div>
-        @if (vuelta is not null || p is not null)
+        @* «‹ Volver a …» lo dibuja la pantalla (Pagar_tw, Anticipar_tw) arriba, con Shared/_Volver (STANDARD §4). *@
+        @if (p is not null)
         {
             <div class="erp-encabezado__acciones">
-                @if (vuelta is not null)
-                {
-                    <partial name="_VolverAlLugar" model="vuelta" />
-                }
-                @if (p is not null)
-                {
-                    <a asp-action="@(Model.EsAdelanto ? "Anticipar" : "Pagar")" asp-route-returnUrl="@vuelta?.Url" class="btn-erp-ghost">Cambiar proveedor</a>
-                }
+                <a asp-action="@(Model.EsAdelanto ? "Anticipar" : "Pagar")" asp-route-returnUrl="@vuelta?.Url" class="btn-erp-ghost">Cambiar proveedor</a>
             </div>
         }
     </div>

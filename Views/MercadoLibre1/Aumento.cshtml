@@ -2,6 +2,8 @@
 @model MercadoLibrePriceBatchDetalleViewModel
 @{
     ViewData["Title"] = $"Lote: {Model.Nombre}";
+    // «‹ Volver a …» lo dibuja _MercadoLibre1Layout; esta pantalla vuelve a su pestaña.
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Aumentos")!, "Volver a Aumentos");
     var estadoChip = Model.Estado switch
     {
         MercadoLibrePriceBatchEstado.Simulado => ("violet", "Preview"),

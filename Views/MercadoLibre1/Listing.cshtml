@@ -2,6 +2,8 @@
 @model MercadoLibreListingDetalleViewModel
 @{
     ViewData["Title"] = $"Publicación {Model.ItemId}";
+    // «‹ Volver a …» lo dibuja _MercadoLibre1Layout; esta pantalla vuelve a su pestaña.
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Listings")!, "Volver a Publicaciones");
     var productosJson = ViewBag.ProductosPickerJson as string ?? "[]";
     var preguntas = ViewBag.Preguntas as List<TheBuryProject.Models.Entities.MercadoLibreQuestion> ?? new();
     var puedeSimularPregunta = ViewBag.PuedeSimularPregunta as bool? ?? false;

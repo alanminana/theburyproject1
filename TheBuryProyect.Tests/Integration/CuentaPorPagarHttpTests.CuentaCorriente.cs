@@ -177,8 +177,8 @@ public partial class CuentaPorPagarHttpTests
             var vuelta = Uri.EscapeDataString(origen);
             var html = await LeerPaginaAsync(client, $"/CuentaPorPagar/EstadoCuenta?proveedorId={prov}&returnUrl={vuelta}");
 
-            // «‹ Volver a …» con el rótulo de su pantalla (Helpers/VueltaAlLugar: Facturas o Por proveedor).
-            Assert.Matches($@"<a href=""{Regex.Escape(origen)}"" class=""btn-erp-ghost"">\s*<span[^>]*>arrow_back</span>\s*{Regex.Escape(VueltaAlLugar.Texto(origen))}", html);
+            // «‹ Volver a …» (Shared/_Volver) con el rótulo de su pantalla (Helpers/VueltaAlLugar: Facturas o Por proveedor).
+            Assert.Matches($@"<a href=""{Regex.Escape(origen)}"" class=""btn-erp-secondary erp-volver__enlace"" data-erp-volver>\s*<span[^>]*>arrow_back</span>\s*<span>{Regex.Escape(VueltaAlLugar.Texto(origen))}</span>", html);
             // Se conserva en los botones de período, en «Otras fechas», en las páginas y en «Ver todo el período en una página».
             Assert.Contains($"href=\"/CuentaPorPagar/EstadoCuenta?proveedorId={prov}&returnUrl={vuelta}\"", html);
             Assert.Contains($"href=\"/CuentaPorPagar/EstadoCuenta?proveedorId={prov}&periodo=anio&returnUrl={vuelta}\"", html);
@@ -189,15 +189,17 @@ public partial class CuentaPorPagarHttpTests
 
             // En otra página sigue estando.
             var pagina1 = await LeerPaginaAsync(client, $"/CuentaPorPagar/EstadoCuenta?proveedorId={prov}&pagina=1&returnUrl={vuelta}");
-            Assert.Contains($"<a href=\"{origen}\" class=\"btn-erp-ghost\">", pagina1);
+            Assert.Contains($"<a href=\"{origen}\" class=\"btn-erp-secondary erp-volver__enlace\" data-erp-volver>", pagina1);
             Assert.Contains($"href=\"/CuentaPorPagar/EstadoCuenta?proveedorId={prov}&pagina=2&returnUrl={vuelta}\"", pagina1);
         }
 
-        // Sin vuelta, o con una de otro sitio, no hay «Volver» ni se arrastra nada.
+        // Sin vuelta, o con una de otro sitio, «‹ Volver a …» va a Proveedores (como la miga y las otras pestañas de la ficha) y no se
+        // arrastra nada.
         foreach (var url in new[] { $"/CuentaPorPagar/EstadoCuenta?proveedorId={prov}",
                      $"/CuentaPorPagar/EstadoCuenta?proveedorId={prov}&returnUrl={Uri.EscapeDataString("https://ejemplo.test/")}" })
         {
             var html = await LeerPaginaAsync(client, url);
+            Assert.Matches(@"<a href=""/Proveedor"" class=""btn-erp-secondary erp-volver__enlace"" data-erp-volver>\s*<span[^>]*>arrow_back</span>\s*<span>Volver a Proveedores</span>", html);
             var arriba = Regex.Match(html, @"id=""cxp-estado-cuenta"".*?id=""cxp-ec-saldos""", RegexOptions.Singleline);
             Assert.True(arriba.Success, "Sin el principio de la cuenta corriente.");
             Assert.DoesNotContain(">arrow_back</span>", arriba.Value);

@@ -24,27 +24,19 @@
         EstadoBatch.Aprobado when !puedeAplicar => "Está aprobado. Falta que alguien con permiso para aplicar precios lo ejecute.",
         _ => null
     };
+
+    // «‹ Volver a …»: desde el catálogo (aumento de precios), a la lista con su filtro (data-volver-lista, inventario-ui.js); sin
+    // productos.view el catálogo responde «Acceso denegado». En el resto, a Cambios por lotes.
+    var volverALaLista = origenCatalogo && User.TienePermiso("productos", "view");
+    ViewData["Volver"] = volverALaLista
+        ? new VolverAlLugar(Url.Action("Index", "Catalogo")!, "Volver a Inventario")
+        : new VolverAlLugar(Url.Action("Index", "CambiosPrecios")!, "Volver a Cambios por lotes");
 }
 
-<div class="inv-screen inv-page">
+<div class="inv-screen inv-page" data-volver-lista="@(volverALaLista ? "" : null)">
+    <partial name="_Volver" />
     <header class="inv-head">
         <div class="inv-head__titulo">
-            @if (origenCatalogo)
-            {
-                @* Sin productos.view el catálogo responde «Acceso denegado»: la miga vuelve al listado propio. *@
-                @if (User.TienePermiso("productos", "view"))
-                {
-                    <a asp-controller="Catalogo" asp-action="Index" data-volver-lista class="inv-crumb"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Inventario</a>
-                }
-                else
-                {
-                    <a asp-controller="CambiosPrecios" asp-action="Index" class="inv-crumb"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Cambios de precios</a>
-                }
-            }
-            else
-            {
-                <a asp-action="Index" class="inv-crumb"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Cambios por lotes</a>
-            }
             <h1>@Model.Nombre <span class="@claseEstado">@textoEstado</span></h1>
             <p>Solicitado por @Model.SolicitadoPor el @Model.FechaSolicitud.AHoraComercial().ToString("dd/MM/yyyy HH:mm")</p>
         </div>

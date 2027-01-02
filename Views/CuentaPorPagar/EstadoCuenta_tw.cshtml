@@ -17,6 +17,12 @@
     // S-11: la vuelta con que se llegó (Facturas, Por proveedor), ya validada; va en cada cambio de período y de página.
     var vuelta = Url.Vuelta(ViewData[VueltaAlLugar.Parametro] as string);
     var vueltaUrl = vuelta?.Url;
+    // «‹ Volver a …»: a la vuelta o, sin ella (se llegó por las pestañas del proveedor), a Proveedores, como la miga y las otras
+    // pestañas de la ficha; sin proveedores.view, a Facturas y pagos (VueltaAlLugar.Madre).
+    if (vuelta is null && User.TienePermiso("proveedores", "view"))
+    {
+        ViewData["Volver"] = new VolverAlLugar(Url.Action("Index", "Proveedor")!, "Volver a Proveedores");
+    }
 
     // La dirección de este mismo período (para las páginas y para verlo en una sola), y la de cada botón de período. Sin página se ve la
     // última, la de lo más reciente: por eso las páginas la llevan siempre.
@@ -45,19 +51,14 @@
         : cuenta.Desde.HasValue ? "Saldo anterior al " + CuentaPorPagarUiHelper.Fecha(cuenta.Desde) : null;
 }
 
+@* Fuera de .cxp-imprimible: no sale en el papel (cuentaporpagar-cuenta.css). *@
+<partial name="_Volver" />
 <partial name="_ProveedorContexto"
          model='new ProveedorContextoViewModel(cuenta.ProveedorId, cuenta.ProveedorNombre, PestanaProveedor.Cuenta,
              string.IsNullOrWhiteSpace(cuit) ? null : $"CUIT {cuit}")' />
 
 <div id="cxp-estado-cuenta" class="erp-legible grid gap-4 cxp-imprimible">
     <partial name="_CxpAlertas" />
-
-    @if (vuelta is not null)
-    {
-        <div class="cxp-pantalla">
-            <partial name="_VolverAlLugar" model="vuelta" />
-        </div>
-    }
 
     @* Solo en el papel: de quién es y qué período es (en la pantalla lo dicen el encabezado del proveedor y «Movimientos»). *@
     <div class="cxp-papel cxp-papel__cabecera">
