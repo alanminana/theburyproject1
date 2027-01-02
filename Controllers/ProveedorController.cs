@@ -70,9 +70,9 @@ namespace TheBuryProject.Controllers
                 // (sobre todas las páginas) y las celdas de la página. El que no está no debe nada o no tiene órdenes abiertas.
                 var deudas = veDeuda ? await _cuentaPorPagarService.ObtenerDeudaPorProveedorAsync(null) : null;
                 var ordenes = veOrdenes ? await _proveedorService.ObtenerOrdenesAbiertasAsync(null) : null;
-                var conVencido = deudas is null ? null : IdsConDeudaVencida(deudas);
-                var esperando = ordenes is null ? null : IdsConOrdenesEsperando(ordenes);
-                var permitidos = IdsPermitidos(conDeudaVencida ? conVencido : null, conOrdenesEsperando ? esperando : null);
+                var conVencido = deudas is null ? null : TheBuryProject.Services.Models.ProveedorFiltrosRapidos.ConDeudaVencida(deudas);
+                var esperando = ordenes is null ? null : TheBuryProject.Services.Models.ProveedorFiltrosRapidos.ConOrdenesEsperando(ordenes);
+                var permitidos = TheBuryProject.Services.Models.ProveedorFiltrosRapidos.Elegidos(conDeudaVencida ? conVencido : null, conOrdenesEsperando ? esperando : null);
 
                 var pagina = await _proveedorService.SearchPagedAsync(
                     searchTerm,
@@ -162,24 +162,6 @@ namespace TheBuryProject.Controllers
                     PageNumber = Math.Max(1, pageNumber)
                 });
             }
-        }
-
-        /// <summary>«Con deuda vencida»: los proveedores con alguna factura vencida sin pagar, aunque tengan algo a favor sin usar.</summary>
-        private static HashSet<int> IdsConDeudaVencida(IReadOnlyDictionary<int, TheBuryProject.Services.Models.DeudaConProveedor> deudas) =>
-            deudas.Where(d => d.Value.Vencido > 0m).Select(d => d.Key).ToHashSet();
-
-        /// <summary>«Con órdenes esperando»: los proveedores con órdenes ya mandadas que todavía no llegaron (un borrador no espera nada).</summary>
-        private static HashSet<int> IdsConOrdenesEsperando(IReadOnlyDictionary<int, OrdenesAbiertasProveedor> ordenes) =>
-            ordenes.Where(o => o.Value.EsperandoMercaderia > 0).Select(o => o.Key).ToHashSet();
-
-        /// <summary>Los proveedores que pasan los filtros rápidos elegidos (los dos juntos, si la dirección trae los dos); null sin filtro.</summary>
-        private static IReadOnlyCollection<int>? IdsPermitidos(HashSet<int>? conVencido, HashSet<int>? esperando)
-        {
-            if (conVencido is null)
-                return esperando;
-            if (esperando is null)
-                return conVencido;
-            return conVencido.Intersect(esperando).ToHashSet();
         }
 
         /// <summary>

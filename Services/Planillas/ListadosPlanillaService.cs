@@ -392,22 +392,17 @@ namespace TheBuryProject.Services.Planillas
 
         /// <summary>
         /// Los proveedores que pasan los filtros rápidos del listado (los dos juntos, si vienen los dos); null sin filtro rápido. La
-        /// misma regla que el listado (ProveedorController.Index): deuda vencida es <c>Vencido &gt; 0</c> y esperando es alguna orden
-        /// ya mandada sin recibir. Cada dato se lee solo si su filtro viene (sin el permiso, PlanillasController ya lo borró).
+        /// regla es la del listado (<see cref="TheBuryProject.Services.Models.ProveedorFiltrosRapidos"/>). Cada dato se lee solo si su filtro viene (sin el permiso, PlanillasController ya lo borró).
         /// </summary>
         private async Task<IReadOnlyCollection<int>?> ProveedoresDeLosFiltrosRapidosAsync(FiltroPlanilla f)
         {
             var conVencido = f.ConDeudaVencida == true
-                ? (await _cuentas.ObtenerDeudaPorProveedorAsync(null)).Where(d => d.Value.Vencido > 0m).Select(d => d.Key).ToHashSet()
+                ? TheBuryProject.Services.Models.ProveedorFiltrosRapidos.ConDeudaVencida(await _cuentas.ObtenerDeudaPorProveedorAsync(null))
                 : null;
             var esperando = f.ConOrdenesEsperando == true
-                ? (await _proveedores.ObtenerOrdenesAbiertasAsync(null)).Where(o => o.Value.EsperandoMercaderia > 0).Select(o => o.Key).ToHashSet()
+                ? TheBuryProject.Services.Models.ProveedorFiltrosRapidos.ConOrdenesEsperando(await _proveedores.ObtenerOrdenesAbiertasAsync(null))
                 : null;
-            if (conVencido is null)
-                return esperando;
-            if (esperando is not null)
-                conVencido.IntersectWith(esperando);
-            return conVencido;
+            return TheBuryProject.Services.Models.ProveedorFiltrosRapidos.Elegidos(conVencido, esperando);
         }
 
         private static FiltrosCatalogo Catalogo(FiltroPlanilla f) => new()
