@@ -51,6 +51,7 @@ namespace TheBuryProject.Helpers
             ["documentocliente/details"] = "Volver al documento",
             ["cotizacion/detalles"] = "Volver a la cotización",
             ["devolucion/detalles"] = "Volver a la devolución",
+            ["devolucion/notascredito"] = "Volver a Notas de crédito",
             ["ticket/details"] = "Volver al ticket",
             ["mora/index"] = "Volver a Cobranza y mora",
             ["mora/clientesmora"] = "Volver a Clientes en mora",
