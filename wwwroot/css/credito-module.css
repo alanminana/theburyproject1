@@ -1622,11 +1622,6 @@ select.field {
 /* ---------- Cartera armada como el listado de Clientes ----------
    Una tarjeta con las pestañas del módulo, la búsqueda con «Más filtros» (erp-listado.css), las vistas «Cartera» y «En mora», y la
    región que reemplaza la búsqueda en vivo (#creditos-resultados): el conteo, el aviso de mora y las tarjetas de cada cliente. */
-.credito-index :focus-visible {
-  outline: 2px solid var(--pal-accent);
-  outline-offset: 2px;
-}
-
 .credito-index .creditos-vistas {
   margin-top: 0;
   padding-inline: 1rem;
