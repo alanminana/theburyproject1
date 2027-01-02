@@ -206,7 +206,7 @@ namespace TheBuryProject.Controllers
         {
             var resultado = await _service.AnularComprobanteAsync(id, motivo, _currentUser.GetUsername());
             Avisar(resultado, await ComprobanteAsync(id) is { } anulado
-                ? $"Anulaste {CuentaPorPagarUiHelper.NombreComprobante(anulado)}."
+                ? CuentaPorPagarUiHelper.Frase($"Anulaste {CuentaPorPagarUiHelper.NombreComprobante(anulado)}")
                 : "Anulaste el comprobante.");
             // S-11 (tanda 5): se queda en el comprobante, que conserva su vuelta al lugar de origen.
             return IrConLaVuelta(nameof(Detalle), id, returnUrl);
@@ -340,7 +340,7 @@ namespace TheBuryProject.Controllers
         {
             var resultado = await _service.AnularAnticipoAsync(id, motivo, _currentUser.GetUsername());
             Avisar(resultado, await AnticipoAsync(id) is { } anticipo
-                ? $"Anulaste el anticipo de {CuentaPorPagarUiHelper.Moneda(anticipo.Monto)} a {anticipo.ProveedorNombre}."
+                ? CuentaPorPagarUiHelper.Frase($"Anulaste el anticipo de {CuentaPorPagarUiHelper.Moneda(anticipo.Monto)} a {anticipo.ProveedorNombre}")
                 : "Anulaste el anticipo.");
             return IrConLaVuelta(nameof(Anticipo), id, returnUrl);
         }

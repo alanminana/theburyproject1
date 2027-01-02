@@ -305,7 +305,7 @@ public partial class CuentaPorPagarHttpTests
     [Fact]
     public async Task Anular_ElComprobanteYElPago_ConservanLaVueltaAlLugar_YUnaVueltaExternaSeDescarta()
     {
-        var (prov, _) = await SembrarProveedorConOrdenAsync("Proveedor Vuelta anular");
+        var (prov, _) = await SembrarProveedorConOrdenAsync("Proveedor Vuelta anular S.A.");
         var factura = await SembrarComprobanteAsync(prov, "VA-" + prov + "-1", 300m);
         var otra = await SembrarComprobanteAsync(prov, "VA-" + prov + "-2", 200m);
         var pagada = await SembrarComprobanteAsync(prov, "VA-" + prov + "-3", 100m);
@@ -323,6 +323,10 @@ public partial class CuentaPorPagarHttpTests
 
         var anulada = await PostFormAsync(anulador, $"/CuentaPorPagar/Anular/{factura}", ("motivo", "carga errónea"), ("returnUrl", origen));
         Assert.Equal($"/CuentaPorPagar/Detalle/{factura}?returnUrl={vuelta}", DestinoRedireccion(anulada));
+        // El aviso termina con un solo punto aunque el nombre ya lo traiga (CuentaPorPagarUiHelper.Frase).
+        var fichaAnulada = await HtmlAsync(anulador, DestinoRedireccion(anulada));
+        Assert.Contains("de Proveedor Vuelta anular S.A.", fichaAnulada);
+        Assert.DoesNotContain("S.A..", fichaAnulada);
         Assert.Equal(EstadoComprobanteProveedor.Anulado, (await LeerComprobanteAsync(factura)).Estado);
 
         var externa = await PostFormAsync(anulador, $"/CuentaPorPagar/Anular/{otra}", ("motivo", "carga errónea"), ("returnUrl", "https://otro.example/"));
