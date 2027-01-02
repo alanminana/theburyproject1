@@ -10,6 +10,12 @@
     border-bottom: 1px solid var(--pal-neutral-800);
 }
 
+/* «Le debés» y sus cifras piden su lugar antes de ponerse al lado de los botones: en un celular pasan arriba, con el renglón
+   entero, en lugar de apretarse hasta una letra por línea. */
+.cxp-listado__resumen > .erp-encabezado > .erp-datos {
+    flex: 1 1 20rem;
+}
+
 /* Hasta 1536 px (1366 con la barra lateral abierta) la tabla no entra con sus ocho columnas: la emisión pasa debajo del número,
    «Más» va sin la flecha y las celdas se acercan, como hace erp-listado.css por debajo de 1280 px y la orden de compra. */
 @media (640px <= width < 1536px) {
