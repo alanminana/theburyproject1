@@ -43,7 +43,8 @@ public class TesoreriaUiContractTests
     {
         var vistas = new[]
         {
-            new[] { "Views", "Tesoreria", "Index_tw.cshtml" }, new[] { "Views", "Tesoreria", "Form_tw.cshtml" },
+            new[] { "Views", "Tesoreria", "Index_tw.cshtml" }, new[] { "Views", "Tesoreria", "_PagosHechosResultados.cshtml" },
+            new[] { "Views", "Tesoreria", "_NuevoOrigenDialogo.cshtml" },
             new[] { "Views", "CuentaPorPagar", "Anticipar_tw.cshtml" }, new[] { "Views", "CuentaPorPagar", "Anticipo_tw.cshtml" },
             new[] { "Views", "CuentaPorPagar", "AplicarAnticipo_tw.cshtml" },
             // Tanda 3 de Proveedores: lo que el adelanto comparte con el pago y la pantalla común de «Usar saldo a favor».
@@ -68,8 +69,8 @@ public class TesoreriaUiContractTests
         Assert.True(inicio >= 0);
         var etiqueta = html[inicio..html.IndexOf('>', inicio)];
 
-        Assert.Contains("data-confirm=\"Se elimina el origen @o.Nombre", etiqueta);
-        Assert.Contains("data-confirm-title=\"Eliminar origen de fondos\"", etiqueta);
+        Assert.Contains("data-confirm=\"Se elimina la cuenta @o.Nombre", etiqueta);
+        Assert.Contains("data-confirm-title=\"Eliminar la cuenta de pago\"", etiqueta);
         Assert.Contains("data-prevent-double-submit", etiqueta);
         Assert.DoesNotContain("data-confirm-tone", etiqueta); // destructiva: el tono por defecto (rojo)
     }
@@ -77,20 +78,49 @@ public class TesoreriaUiContractTests
     [Fact]
     public void LasTablasDeTesoreria_TienenElFormatoDeClientes()
     {
-        // Pedido del propietario (2026-12-31): las tablas de Proveedores siguen el formato de la de Clientes. Tesorería no es un
-        // listado con búsqueda: conserva la barra del módulo; sus dos tablas van de borde a borde en su sección, con título.
-        var html = Leer("Views", "Tesoreria", "Index_tw.cshtml");
+        // Pedido del propietario (2026-12-31): las tablas de Proveedores siguen el formato de la de Clientes. Desde la tanda 7, «Pagos
+        // hechos» es la tercera vista de «Facturas y pagos»: las pestañas van en la tarjeta, con la búsqueda en vivo y la lista de pagos y
+        // adelantos (_PagosHechosResultados); las cuentas de pago, en su ventana.
+        var index = Leer("Views", "Tesoreria", "Index_tw.cshtml");
+        var lista = Leer("Views", "Tesoreria", "_PagosHechosResultados.cshtml");
+        const string Tabla = @"tabindex=""0""[^>]*>\s*<table class=""erp-tabla erp-listado__tabla cxp-tabla"" data-erp-cards>\s*<caption class=""sr-only"">";
 
-        Assert.Equal(2, Regex.Matches(html, @"<div class=""mt-3 erp-listado__region"" role=""region"" aria-label=""Tabla de(l)? [^""]+"" tabindex=""0"">\s*<table class=""erp-tabla erp-listado__tabla cxp-tabla"" data-erp-cards>\s*<caption class=""sr-only"">").Count);
-        Assert.DoesNotContain("overflow-x-auto", html);
-        Assert.DoesNotContain("SinBarraModulo", html);
-        // Un origen no se abre: su nombre va en erp-listado__cliente, sin enlace que cubra la fila. «Editar» y «Eliminar», en acciones.
-        Assert.DoesNotContain("erp-listado__numero", html);
-        Assert.Equal(2, Regex.Matches(html, "<span class=\"erp-listado__cliente\">@o.Nombre</span>").Count);
-        Assert.Contains("<th scope=\"col\" data-card=\"actions\"><span class=\"sr-only\">Acciones</span></th>", html);
-        Assert.Contains("<td class=\"erp-listado__acciones\">", html);
-        Assert.Contains("<link rel=\"stylesheet\" href=\"~/css/erp-listado.css\" asp-append-version=\"true\" />", html);
-        Assert.Contains("<link rel=\"stylesheet\" href=\"~/css/cuentaporpagar.css\" asp-append-version=\"true\" />", html);
+        Assert.Contains("ViewData[\"SinBarraModulo\"] = true;", index);
+        Assert.Contains("<partial name=\"~/Views/CuentaPorPagar/_FacturasYPagosPestanas.cshtml\" model='NavegacionModulos.Barra(User, \"Tesoreria\", \"Index\")' />", index);
+        Assert.Contains("data-listado=\"tes-resultados\"", index);
+        Assert.Contains("<div id=\"tes-resultados\"", lista);
+        Assert.Single(Regex.Matches(index, @"<div class=""erp-listado__region"" role=""region"" aria-label=""Cuentas de pago"" " + Tabla));
+        Assert.Single(Regex.Matches(lista, @"<div class=""erp-listado__region"" role=""region"" aria-label=""Pagos y adelantos"" aria-describedby=""tes-conteo"" " + Tabla));
+        Assert.DoesNotContain("overflow-x-auto", index + lista);
+        // Una cuenta no se abre: su nombre va en erp-listado__cliente, sin enlace que cubra la fila; «Editar» y «Eliminar», en acciones.
+        Assert.DoesNotContain("erp-listado__numero", index);
+        Assert.Contains("<span class=\"erp-listado__cliente\">@o.Nombre</span>", index);
+        // Un pago sí: el número abre el pago o el adelanto, y «Ver» también, solo si el servidor lo permite.
+        Assert.Contains("@if (Model.PuedeVerDetalle)", lista);
+        Assert.Contains("<a class=\"erp-listado__numero\"", lista);
+        Assert.Contains("@if (Model.PuedeVerProveedor)", lista);
+        foreach (var html in new[] { index, lista })
+        {
+            Assert.Contains("<th scope=\"col\" data-card=\"actions\"><span class=\"sr-only\">Acciones</span></th>", html);
+            Assert.Contains("<td class=\"erp-listado__acciones\">", html);
+        }
+        Assert.Contains("<link rel=\"stylesheet\" href=\"~/css/erp-listado.css\" asp-append-version=\"true\" />", index);
+        Assert.Contains("<link rel=\"stylesheet\" href=\"~/css/cuentaporpagar.css\" asp-append-version=\"true\" />", index);
+        Assert.Contains("<link rel=\"stylesheet\" href=\"~/css/tesoreria.css\" asp-append-version=\"true\" />", index);
+        Assert.Contains("<script src=\"~/js/erp-listado.js\" asp-append-version=\"true\"></script>", index);
+    }
+
+    [Fact]
+    public void LaCuentaDelPagoYDelAdelanto_SeLlamaCuenta_YConservaSuNombreDeCampo()
+    {
+        // Tanda 7: la persona ve «Cuenta de donde sale», nunca «Origen de los fondos»; el campo sigue siendo OrigenFondosId.
+        var html = Leer("Views", "CuentaPorPagar", "_PagoComoPagas.cshtml");
+
+        Assert.Contains("<label for=\"OrigenFondosId\">Cuenta de donde sale</label>", html);
+        Assert.Contains("<select id=\"OrigenFondosId\" name=\"OrigenFondosId\"", html);
+        Assert.DoesNotContain("Origen de los fondos", html);
+        Assert.DoesNotContain("Origen de los fondos", Leer("Views", "Tesoreria", "_NuevoOrigenDialogo.cshtml"));
+        Assert.DoesNotContain("anticipo", Leer("Views", "Tesoreria", "_PagosHechosResultados.cshtml").Replace("\"Anticipo\"", ""), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -98,12 +128,14 @@ public class TesoreriaUiContractTests
     {
         foreach (var vista in new[]
                  {
-                     new[] { "Views", "Tesoreria", "Form_tw.cshtml" }, new[] { "Views", "CuentaPorPagar", "Anticipar_tw.cshtml" },
+                     new[] { "Views", "Tesoreria", "_NuevoOrigenDialogo.cshtml" }, new[] { "Views", "Tesoreria", "Index_tw.cshtml" },
+                     new[] { "Views", "CuentaPorPagar", "Anticipar_tw.cshtml" },
                      new[] { "Views", "CuentaPorPagar", "_PagoComoPagas.cshtml" }
                  })
         {
             var html = Leer(vista);
-            foreach (Match campo in Regex.Matches(html, @"<(?:input|select)\b[^>]*\bid=""(\w+)""[^>]*>"))
+            // Los ids de la ventana se arman con el suyo (@id-nombre): también cuentan.
+            foreach (Match campo in Regex.Matches(html, @"<(?:input|select)\b[^>]*\bid=""((?:@id-)?[\w-]+)""[^>]*>"))
             {
                 var tipo = Regex.Match(campo.Value, @"type=""(\w+)""").Groups[1].Value;
                 if (tipo == "hidden")

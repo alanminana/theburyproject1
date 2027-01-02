@@ -1,136 +1,225 @@
-@model TheBuryProject.ViewModels.TesoreriaIndexViewModel
-@using TheBuryProject.Models.Enums
-@* T01 Tesorería: cuánto salió de cada origen de fondos en el período y el catálogo de orígenes. Una sola acción principal
-   («Nuevo origen de fondos», con tesoreria.configure). El período se elige con «Este mes», «Mes pasado» u «Otro período».
-   «Nuevo», «Editar» y «Eliminar» llevan la vuelta a este lugar con su período (returnUrl, S-11). *@
+@model TheBuryProject.ViewModels.PagosHechosViewModel
+@using Microsoft.AspNetCore.WebUtilities
+@using TheBuryProject.Services.Models
+@* «Pagos hechos» (tanda 7 de Proveedores: S-09, P-22, P-28, TES-01 a TES-07): la tercera vista de «Facturas y pagos», con el formato
+   del listado de Clientes. Una sola tarjeta: las pestañas, el período a la vista («Este mes», «Mes pasado», Desde y Hasta con «Ver»),
+   lo que salió y lo que salió de cada cuenta (el resumen de TesoreriaService, el de siempre: cada total filtra la lista), la búsqueda y
+   la lista de pagos y adelantos (_PagosHechosResultados, que la búsqueda en vivo vuelve a pedir). «Más › Cuentas de pago» abre la
+   ventana con las cuentas; con tesoreria.configure, ahí se crean, se editan y se eliminan (_NuevoOrigenDialogo). Nada de esto mueve la
+   Caja de ventas. *@
 @{
-    ViewData["Title"] = "Tesorería";
-    var r = Model.Resumen;
-    string NombreTipo(TipoOrigenFondos t) => t switch
-    {
-        TipoOrigenFondos.Efectivo => "Efectivo",
-        TipoOrigenFondos.CuentaBancaria => "Cuenta bancaria",
-        _ => "Otro"
-    };
+    ViewData["Title"] = "Pagos hechos";
+    ViewData["MetaDescription"] = "Pagos y adelantos a proveedores del período, por cuenta de pago. No mueve la Caja de ventas.";
+    // Las pestañas del módulo van en la tarjeta, como en Clientes (no en la barra del layout).
+    ViewData["SinBarraModulo"] = true;
 
-    var hoy = Reloj.HoyComercial();
+    var f = Model.Filtro;
+    var r = Model.Resumen;
+    var l = Model.Lista;
+    var hoy = Reloj.HoyComercial().Date;
+    var desde = l.Desde.Date;
+    var hasta = l.Hasta.Date;
+    var periodo = TesoreriaUiHelper.Periodo(desde, hasta, hoy);
     var inicioMes = new DateTime(hoy.Year, hoy.Month, 1);
     var inicioMesPasado = inicioMes.AddMonths(-1);
     var finMesPasado = inicioMes.AddDays(-1);
-    var esEsteMes = r.Desde.Date == inicioMes && r.Hasta.Date == hoy.Date;
-    var esMesPasado = r.Desde.Date == inicioMesPasado && r.Hasta.Date == finMesPasado;
-    var otroPeriodo = !esEsteMes && !esMesPasado;
-    string Periodo(DateTime desde, DateTime hasta) =>
-        Url.Action("Index", "Tesoreria", new { desde = desde.ToString("yyyy-MM-dd"), hasta = hasta.ToString("yyyy-MM-dd") })!;
-    var aca = Context.Request.DireccionActual();
+    var esEsteMes = desde == inicioMes && hasta == hoy;
+    var esMesPasado = desde == inicioMesPasado && hasta == finMesPasado;
+
+    // Los enlaces de la pantalla conservan el período, la cuenta y la búsqueda; cambiar uno vuelve a la primera página.
+    string Enlace(params (string Clave, string? Valor)[] cambios)
+    {
+        var parametros = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["desde"] = desde.ToString("yyyy-MM-dd"),
+            ["hasta"] = hasta.ToString("yyyy-MM-dd"),
+            ["cuenta"] = f.Cuenta?.ToString(),
+            ["busqueda"] = string.IsNullOrWhiteSpace(f.Busqueda) ? null : f.Busqueda
+        };
+        foreach (var (clave, valor) in cambios)
+        {
+            parametros[clave] = valor;
+        }
+        return QueryHelpers.AddQueryString(Url.Action("Index", "Tesoreria")!,
+            parametros.Where(p => !string.IsNullOrEmpty(p.Value)).ToDictionary(p => p.Key, p => p.Value));
+    }
+    string Periodo(DateTime d, DateTime h) => Enlace(("desde", d.ToString("yyyy-MM-dd")), ("hasta", h.ToString("yyyy-MM-dd")));
+
+    // Lo que salió de cada cuenta en el período: solo las que tuvieron movimientos (TES-01); una desactivada lo dice.
+    var inactivas = Model.Cuentas.Where(c => !c.Activo).Select(c => c.Id).ToHashSet();
+    string NombreCuenta(EgresosOrigenFondos o) =>
+        o.OrigenFondosId is int id && inactivas.Contains(id) ? $"{o.Nombre} (inactiva)" : o.Nombre;
+    var porCuenta = r.Origenes.Where(o => o.Cantidad > 0).ToList();
+    var sinMovimientos = l.Total == 0 && !Model.Filtrado;
+
+    // Las cuentas de pago, en su ventana. Volver a esta pantalla con la ventana abierta: ahí va el aviso de lo que se hizo.
+    var volverCuentas = Enlace(("cuentas", "lista"));
+    var exito = TempData["Success"] as string;
+    var error = TempData["Error"] as string;
+    var rechazo = Model.Rechazo;
+    var rechazoSinCuenta = rechazo?.Datos.Id is int idRechazo && Model.Cuentas.All(c => c.Id != idRechazo);
+    if (rechazoSinCuenta)
+    {
+        error = string.Join(" ", rechazo!.Errores.SelectMany(e => e.Value));
+    }
+    var avisosEnCuentas = Model.AbrirCuentas;
 }
 
-<div class="erp-legible grid gap-4">
-    <h1 id="tes-titulo" class="sr-only">Tesorería administrativa</h1>
+<div class="erp-legible erp-listado tes-pagos">
+    <h1 class="sr-only">Pagos hechos</h1>
 
-    <partial name="~/Views/CuentaPorPagar/_CxpAlertas.cshtml" />
-
-    <section class="erp-seccion" data-ayuda-ancla="tesoreria-egresos" aria-labelledby="tes-egresos">
-        <h2 id="tes-egresos" class="erp-seccion__titulo">Cuánto salió de cada origen</h2>
-        <p class="erp-campo__ayuda">Pagos y anticipos a proveedores vigentes (no anulados), del @r.Desde.ToString("dd/MM/yyyy") al @r.Hasta.ToString("dd/MM/yyyy").</p>
-
-        <div class="mt-3 flex flex-wrap items-center gap-3">
-            <nav class="erp-filtros-rapidos" aria-label="Período del resumen">
-                <a href="@Periodo(inicioMes, hoy)" aria-current="@(esEsteMes ? "true" : null)">Este mes</a>
-                <a href="@Periodo(inicioMesPasado, finMesPasado)" data-ayuda-ancla="tesoreria-mes-pasado" aria-current="@(esMesPasado ? "true" : null)">Mes pasado</a>
-            </nav>
-        </div>
-        <details data-ayuda-ancla="tesoreria-otro-periodo" class="mt-3" open="@otroPeriodo">
-            <summary class="erp-enlace cursor-pointer font-semibold">Otro período</summary>
-            <form asp-action="Index" method="get" class="mt-3 flex flex-wrap items-end gap-3" aria-label="Otro período del resumen">
-                <div class="erp-campo">
-                    <label for="desde">Desde</label>
-                    <input id="desde" name="desde" type="date" value="@r.Desde.ToString("yyyy-MM-dd")" class="input-erp" />
-                </div>
-                <div class="erp-campo">
-                    <label for="hasta">Hasta</label>
-                    <input id="hasta" name="hasta" type="date" value="@r.Hasta.ToString("yyyy-MM-dd")" class="input-erp" />
-                </div>
-                <button type="submit" class="btn-erp-secondary">Ver</button>
-            </form>
-        </details>
-
-        @if (r.Origenes.Any())
+    @if (!avisosEnCuentas)
+    {
+        @if (exito is not null)
         {
-            <div class="mt-4">
-                <dl class="erp-datos">
-                    <div class="erp-total">
-                        <dt class="erp-total__etiqueta">Total del período</dt>
-                        <dd class="erp-total__importe">@CuentaPorPagarUiHelper.Moneda(r.Total)</dd>
+            <div class="alert-erp alert-erp-success" role="status">
+                <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+                <span>@exito</span>
+            </div>
+        }
+        @if (error is not null)
+        {
+            <partial name="_ErroresFormulario" model="@(new ErroresFormularioVista("tes-error", new[] { new ErrorFormulario(null, error) }))" />
+        }
+    }
+
+    <section class="card-erp-panel" aria-labelledby="tes-titulo">
+        <h2 id="tes-titulo" class="sr-only">Pagos y adelantos a proveedores</h2>
+
+        <partial name="~/Views/CuentaPorPagar/_FacturasYPagosPestanas.cshtml" model='NavegacionModulos.Barra(User, "Tesoreria", "Index")' />
+
+        <div class="tes-resumen">
+            @* TES-02: el período a la vista. Cada botón y «Ver» cambian el período; escribir una fecha no aplica nada (Q-42). *@
+            <div class="tes-periodo">
+                <nav class="erp-filtros-rapidos" aria-label="Período">
+                    <a href="@Periodo(inicioMes, hoy)" aria-current="@(esEsteMes ? "true" : null)">Este mes</a>
+                    <a href="@Periodo(inicioMesPasado, finMesPasado)" data-ayuda-ancla="tesoreria-mes-pasado" aria-current="@(esMesPasado ? "true" : null)">Mes pasado</a>
+                </nav>
+                <form asp-action="Index" method="get" class="tes-periodo__fechas" aria-label="Otro período" data-ayuda-ancla="tesoreria-otro-periodo">
+                    @if (f.Cuenta is int cuentaElegida)
+                    {
+                        <input type="hidden" name="cuenta" value="@cuentaElegida" />
+                    }
+                    @if (!string.IsNullOrWhiteSpace(f.Busqueda))
+                    {
+                        <input type="hidden" name="busqueda" value="@f.Busqueda" />
+                    }
+                    <div class="erp-campo">
+                        <label for="tes-desde">Desde</label>
+                        <input id="tes-desde" name="desde" type="date" value="@desde.ToString("yyyy-MM-dd")" class="input-erp" />
                     </div>
-                </dl>
+                    <div class="erp-campo">
+                        <label for="tes-hasta">Hasta</label>
+                        <input id="tes-hasta" name="hasta" type="date" value="@hasta.ToString("yyyy-MM-dd")" class="input-erp" />
+                    </div>
+                    <button type="submit" class="btn-erp-secondary">Ver</button>
+                </form>
             </div>
-            <div class="mt-3 erp-listado__region" role="region" aria-label="Tabla de egresos por origen" tabindex="0">
-                <table class="erp-tabla erp-listado__tabla cxp-tabla" data-erp-cards>
-                    <caption class="sr-only">Cuánto salió de cada origen de fondos en el período</caption>
-                    <thead>
-                        <tr>
-                            <th scope="col" data-col="numero">Origen</th>
-                            <th scope="col" data-col="pagos" class="erp-tabla__num">Pagos</th>
-                            <th scope="col" data-col="anticipos" class="erp-tabla__num">Anticipos</th>
-                            <th scope="col" data-col="total" class="erp-tabla__num">Total</th>
-                            <th scope="col" data-col="cantidad" class="erp-tabla__num">Movimientos</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var o in r.Origenes)
-                        {
-                            <tr>
-                                <td data-col="numero"><span class="erp-listado__cliente">@o.Nombre</span></td>
-                                <td data-col="pagos" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Pagos </span>@CuentaPorPagarUiHelper.Moneda(o.Pagos)</td>
-                                <td data-col="anticipos" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Anticipos </span>@CuentaPorPagarUiHelper.Moneda(o.Anticipos)</td>
-                                <td data-col="total" class="erp-tabla__num">
-                                    <span class="erp-listado__dato erp-listado__solo-tarjeta">Total</span>
-                                    <span class="erp-listado__total">@CuentaPorPagarUiHelper.Moneda(o.Total)</span>
-                                </td>
-                                <td data-col="cantidad" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Movimientos </span>@o.Cantidad</td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        }
-        else
-        {
-            <div class="erp-vacio mt-3" data-cxp-vacio>
-                <p class="erp-vacio__titulo">No hay egresos en el período.</p>
-            </div>
-        }
-    </section>
 
-    <section class="erp-seccion" data-ayuda-ancla="tesoreria-catalogo" aria-labelledby="tes-catalogo">
-        <div class="erp-encabezado">
-            <div class="erp-encabezado__texto">
-                <h2 id="tes-catalogo" class="erp-seccion__titulo">Orígenes de fondos</h2>
-            </div>
-            @if (Model.PuedeConfigurar)
+            @if (!sinMovimientos)
             {
-                <div class="erp-encabezado__acciones">
-                    <a asp-action="Crear" asp-route-returnUrl="@aca" class="btn-erp-primary" data-ayuda-ancla="tesoreria-nuevo">
-                        <span class="material-symbols-outlined" aria-hidden="true">add_circle</span>
-                        Nuevo origen de fondos
-                    </a>
+                @* TES-01 y P-28: lo que salió (pagos y adelantos no anulados, el total de siempre) y lo de cada cuenta; cada una filtra la lista. *@
+                <div class="erp-total" data-ayuda-ancla="tesoreria-egresos">
+                    <span class="erp-total__etiqueta">Salió @periodo</span>
+                    <span class="erp-total__importe" data-tes-total>@CuentaPorPagarUiHelper.Moneda(r.Total)</span>
                 </div>
+                @if (porCuenta.Count > 0)
+                {
+                    <nav class="erp-filtros-rapidos" aria-label="Lo que salió de cada cuenta" data-ayuda-ancla="tesoreria-por-cuenta">
+                        <a href="@Enlace(("cuenta", null))" aria-current="@(f.Cuenta is null ? "true" : null)">Todas las cuentas</a>
+                        @foreach (var o in porCuenta)
+                        {
+                            var valor = (o.OrigenFondosId ?? PagosHechosFiltro.SinCuenta).ToString();
+                            <a href="@Enlace(("cuenta", valor))" aria-current="@(f.Cuenta?.ToString() == valor ? "true" : null)" data-tes-cuenta="@valor">
+                                <span>@NombreCuenta(o)</span>
+                                <span class="tes-resumen__importe">@CuentaPorPagarUiHelper.Moneda(o.Total)</span>
+                            </a>
+                        }
+                    </nav>
+                }
             }
+            <p class="erp-campo__ayuda">Registro administrativo: no mueve la Caja de ventas.</p>
         </div>
-        <p class="mt-2">
-            De dónde sale el dinero de los pagos y anticipos a proveedores. Es independiente de la Caja de ventas: no abre ni cierra cajas ni mueve su saldo.
-            Un origen con movimientos no se borra: se desactiva y deja de ofrecerse.
-        </p>
-        @if (Model.Origenes.Any())
+
+        <div class="erp-listado__barra erp-listado__barra--busqueda">
+            @* Búsqueda en vivo (erp-listado.js): filtra mientras se escribe y Enter envía. El período y la cuenta viajan ocultos. *@
+            <form id="tes-buscar-form" data-ayuda-ancla="tesoreria-buscar" asp-action="Index" method="get" data-listado="tes-resultados"
+                  class="erp-listado__buscar" role="search" aria-label="Buscar pagos y adelantos">
+                <input type="hidden" name="desde" value="@desde.ToString("yyyy-MM-dd")" />
+                <input type="hidden" name="hasta" value="@hasta.ToString("yyyy-MM-dd")" />
+                @if (f.Cuenta is int cuentaBuscada)
+                {
+                    <input type="hidden" name="cuenta" value="@cuentaBuscada" />
+                }
+                <div class="erp-listado__campo">
+                    <span class="material-symbols-outlined" aria-hidden="true">search</span>
+                    <label class="sr-only" for="tes-busqueda">Proveedor, referencia o número</label>
+                    <input id="tes-busqueda" class="input-erp" type="search" name="busqueda" value="@f.Busqueda" maxlength="100" autocomplete="off"
+                           placeholder="Proveedor, referencia o número" />
+                </div>
+                @* «Más ▾ › Cuentas de pago» (TES-03): la ventana de las cuentas. Elegir un ítem cierra el menú y el foco vuelve a «Más». *@
+                <button type="button" class="btn-erp-ghost" popovertarget="tes-mas" data-ayuda-ancla="tesoreria-mas">
+                    Más
+                    <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+                </button>
+                <div id="tes-mas" class="erp-menu" popover="auto">
+                    <button type="button" class="erp-menu__item" data-dialogo-abrir="@PagosHechosViewModel.DialogoCuentas" data-ayuda-ancla="tesoreria-catalogo">
+                        <span class="material-symbols-outlined" aria-hidden="true">account_balance</span>
+                        Cuentas de pago
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <partial name="_PagosHechosResultados" model="Model" />
+    </section>
+</div>
+
+@* «Cuentas de pago» (TES-03, 05 y 06): de dónde sale el dinero. Sin tesoreria.configure, solo para consultar. *@
+<dialog id="@PagosHechosViewModel.DialogoCuentas" class="erp-dialogo erp-legible tes-cuentas" aria-labelledby="tes-cuentas-titulo"
+        data-dialogo-al-cargar="@(Model.AbrirCuentas ? "" : null)" data-ayuda-ancla="tesoreria-cuentas">
+    <div class="erp-dialogo__cabecera">
+        <h2 id="tes-cuentas-titulo" class="erp-dialogo__titulo">Cuentas de pago</h2>
+        <button type="button" class="btn-erp-icon" data-dialogo-cerrar aria-label="Cerrar">
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+    </div>
+    <div class="erp-dialogo__cuerpo">
+        @if (avisosEnCuentas && exito is not null)
         {
-            @* Un origen no tiene ficha: la fila no se abre; «Editar» es la acción. *@
-            <div class="mt-3 erp-listado__region" role="region" aria-label="Tabla del catálogo de orígenes" tabindex="0">
+            <div class="alert-erp alert-erp-success" role="status" tabindex="-1" autofocus>
+                <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+                <span>@exito</span>
+            </div>
+        }
+        @if (avisosEnCuentas && error is not null)
+        {
+            <partial name="_ErroresFormulario" model="@(new ErroresFormularioVista("tes-cuentas-error", new[] { new ErrorFormulario(null, error) }))" />
+        }
+        <p>
+            De dónde sale el dinero de los pagos y adelantos a proveedores. Es independiente de la Caja de ventas: no abre ni cierra cajas ni mueve su saldo.
+            Una cuenta con movimientos no se borra: se desactiva y deja de ofrecerse.
+        </p>
+        @if (Model.PuedeConfigurar)
+        {
+            <div class="tes-cuentas__nueva">
+                <partial name="_NuevoOrigenDialogo" model="@(NuevoOrigenDialogoVista.Nueva(volverCuentas) with
+                {
+                    Datos = rechazo is { Datos.Id: null } ? rechazo.Datos : null,
+                    Errores = rechazo is { Datos.Id: null } ? rechazo.Errores : null,
+                    AbrirAlCargar = (rechazo is { Datos.Id: null }) || Model.AbrirEncima == NuevoOrigenDialogoVista.IdNueva
+                })" />
+            </div>
+        }
+        @if (Model.Cuentas.Any())
+        {
+            @* Una cuenta no tiene ficha: la fila no se abre; «Editar» es la acción. *@
+            <div class="erp-listado__region" role="region" aria-label="Cuentas de pago" tabindex="0">
                 <table class="erp-tabla erp-listado__tabla cxp-tabla" data-erp-cards>
-                    <caption class="sr-only">Orígenes de fondos</caption>
+                    <caption class="sr-only">Cuentas de pago</caption>
                     <thead>
                         <tr>
-                            <th scope="col" data-col="numero">Origen</th>
+                            <th scope="col" data-col="numero">Cuenta</th>
                             <th scope="col" data-col="tipo">Tipo</th>
                             <th scope="col" data-col="estado">Estado</th>
                             <th scope="col" data-col="cantidad" class="erp-tabla__num">Movimientos</th>
@@ -141,8 +230,9 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var o in Model.Origenes)
+                        @foreach (var o in Model.Cuentas)
                         {
+                            var edita = rechazo is not null && rechazo.Datos.Id == o.Id;
                             <tr>
                                 <td data-col="numero">
                                     <span class="erp-listado__cliente">@o.Nombre</span>
@@ -152,22 +242,27 @@
                                         <span class="erp-listado__dato">@o.Descripcion</span>
                                     }
                                 </td>
-                                <td data-col="tipo">@NombreTipo(o.Tipo)</td>
-                                <td data-col="estado"><span class="@(o.Activo ? "badge-erp badge-erp-success" : "badge-erp badge-erp-neutral")">@(o.Activo ? "Activo" : "Inactivo")</span></td>
-                                <td data-col="cantidad" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Movimientos </span>@o.Movimientos</td>
+                                <td data-col="tipo">@TesoreriaUiHelper.NombreTipo(o.Tipo)</td>
+                                <td data-col="estado"><span class="@(o.Activo ? "badge-erp badge-erp-success" : "badge-erp badge-erp-neutral")">@(o.Activo ? "Activa" : "Inactiva")</span></td>
+                                <td data-col="cantidad" class="erp-tabla__num">@(o.Movimientos == 0 ? "Sin movimientos" : TextoUi.Cantidad(o.Movimientos, "movimiento"))</td>
                                 @if (Model.PuedeConfigurar)
                                 {
                                     <td class="erp-listado__acciones">
-                                        <a asp-action="Editar" asp-route-id="@o.Id" asp-route-returnUrl="@aca" class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="tesoreria-editar" aria-label="Editar el origen @o.Nombre">Editar</a>
+                                        <partial name="_NuevoOrigenDialogo" model="@(NuevoOrigenDialogoVista.Editar(o, volverCuentas) with
+                                        {
+                                            Datos = edita ? rechazo!.Datos : null,
+                                            Errores = edita ? rechazo!.Errores : null,
+                                            AbrirAlCargar = edita || Model.AbrirEncima == NuevoOrigenDialogoVista.IdEditar(o.Id)
+                                        })" />
                                         @if (o.Movimientos == 0)
                                         {
-                                            @* Baja lógica de un origen sin movimientos (TesoreriaService.EliminarOrigenAsync): confirma con el diálogo compartido. *@
-                                            <form asp-action="Eliminar" asp-route-id="@o.Id" method="post" class="inline" data-prevent-double-submit
-                                                  data-confirm="Se elimina el origen @o.Nombre: deja de aparecer en Tesorería y de ofrecerse para pagos y anticipos a proveedores."
-                                                  data-confirm-title="Eliminar origen de fondos"
+                                            @* Baja lógica de una cuenta sin movimientos (TesoreriaService.EliminarOrigenAsync): confirma con el diálogo compartido. *@
+                                            <form asp-action="Eliminar" asp-route-id="@o.Id" method="post" data-prevent-double-submit
+                                                  data-confirm="Se elimina la cuenta @o.Nombre: deja de aparecer en Pagos hechos y de ofrecerse para pagos y adelantos a proveedores."
+                                                  data-confirm-title="Eliminar la cuenta de pago"
                                                   data-confirm-label="Eliminar">
-                                                <input type="hidden" name="returnUrl" value="@aca" />
-                                                <button type="submit" class="btn-erp-danger btn-erp-sm" data-ayuda-ancla="tesoreria-eliminar" aria-label="Eliminar el origen @o.Nombre">Eliminar</button>
+                                                <input type="hidden" name="returnUrl" value="@volverCuentas" />
+                                                <button type="submit" class="btn-erp-danger btn-erp-sm" data-ayuda-ancla="tesoreria-eliminar">Eliminar<span class="sr-only"> @o.Nombre</span></button>
                                             </form>
                                         }
                                     </td>
@@ -180,17 +275,25 @@
         }
         else
         {
-            <div class="erp-vacio mt-3" data-cxp-vacio>
-                <p class="erp-vacio__titulo">Todavía no hay orígenes de fondos.</p>
-                <p>@(Model.PuedeConfigurar ? "Creá el primero para poder registrar pagos y anticipos a proveedores." : "Un administrador debe crearlos para poder registrar pagos y anticipos.")</p>
+            <div class="erp-vacio" data-cxp-vacio>
+                <p class="erp-vacio__titulo">Todavía no hay cuentas de pago</p>
+                <p>@(Model.PuedeConfigurar ? "Creá la primera para poder registrar pagos y adelantos a proveedores." : "Una persona con permiso para configurar las cuentas de pago tiene que crearlas para poder registrar pagos y adelantos.")</p>
             </div>
         }
-    </section>
-</div>
+    </div>
+    <div class="erp-dialogo__pie">
+        <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cerrar</button>
+    </div>
+</dialog>
 
 <partial name="~/Views/Tesoreria/_AyudaTesoreria.cshtml" />
 
 @section Styles {
     <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/cuentaporpagar.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/tesoreria.css" asp-append-version="true" />
+}
+
+@section Scripts {
+    <script src="~/js/erp-listado.js" asp-append-version="true"></script>
 }

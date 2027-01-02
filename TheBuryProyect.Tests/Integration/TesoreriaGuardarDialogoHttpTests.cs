@@ -85,7 +85,7 @@ public class TesoreriaGuardarDialogoHttpTests : IClassFixture<CustomWebApplicati
         var repetido = await PostAsync(client, ajax: false, ("Nombre", "Repetida"), ("Tipo", "1"), ("Codigo", codigo), ("Activo", "true"));
         Assert.Equal(HttpStatusCode.OK, repetido.StatusCode);
         Assert.Equal("text/html", repetido.Content.Headers.ContentType?.MediaType);
-        Assert.Contains($"Ya existe un origen de fondos con el código {codigo}.", WebUtility.HtmlDecode(await repetido.Content.ReadAsStringAsync()));
+        Assert.Contains($"Ya existe una cuenta de pago con el código {codigo}.", WebUtility.HtmlDecode(await repetido.Content.ReadAsStringAsync()));
 
         await using var ctx = await NuevoContextoAsync();
         Assert.Equal(1, await ctx.OrigenesFondos.CountAsync(o => o.Codigo == codigo));
@@ -131,13 +131,13 @@ public class TesoreriaGuardarDialogoHttpTests : IClassFixture<CustomWebApplicati
         var repetido = await JsonAsync(await PostAsync(client, ajax: true,
             ("Nombre", "Segunda"), ("Tipo", "3"), ("Codigo", codigo.ToLowerInvariant()), ("Activo", "true")));
         Assert.False(repetido.GetProperty("success").GetBoolean());
-        Assert.Equal(new Dictionary<string, string[]> { ["Codigo"] = [$"Ya existe un origen de fondos con el código {codigo}."] }, Errores(repetido));
+        Assert.Equal(new Dictionary<string, string[]> { ["Codigo"] = [$"Ya existe una cuenta de pago con el código {codigo}."] }, Errores(repetido));
 
         // Un origen que no existe (Id inventado): el mensaje del servicio no es de un campo del diálogo, va arriba ("").
         var inexistente = await JsonAsync(await PostAsync(client, ajax: true,
             ("Id", "987654"), ("Nombre", "Fantasma"), ("Tipo", "3"), ("Codigo", NuevoCodigo()), ("Activo", "true")));
         Assert.False(inexistente.GetProperty("success").GetBoolean());
-        Assert.Equal(new Dictionary<string, string[]> { [""] = ["El origen de fondos no existe."] }, Errores(inexistente));
+        Assert.Equal(new Dictionary<string, string[]> { [""] = ["La cuenta de pago no existe."] }, Errores(inexistente));
 
         await using var ctx = await NuevoContextoAsync();
         Assert.Equal(1, await ctx.OrigenesFondos.CountAsync(o => o.Codigo == codigo));
