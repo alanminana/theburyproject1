@@ -3,9 +3,15 @@
 
 /* ---------- Listado -------------------------------------------------------- */
 /* Armado como el listado de Clientes (erp-listado.css): las pestañas en la tarjeta, la búsqueda con «Más filtros» y «Nuevo
-   proveedor», el conteo, y las herramientas (Calidad de datos, planillas) en el encabezado de la última columna. */
+   proveedor», los filtros rápidos con su cantidad, el conteo, y las herramientas (Calidad de datos, planillas) en el encabezado de
+   la última columna. Columnas: Proveedor (nombre, CUIT y contacto), Le debés y Órdenes abiertas (cada una con su permiso),
+   Teléfono y las acciones. */
 .proveedores-tabla {
     width: 100%;
+}
+
+.proveedores-tabla :is(th, td) {
+    vertical-align: middle;
 }
 
 .proveedores-tabla [data-col="numero"] {
@@ -29,11 +35,30 @@
     color: var(--erp-fg-2);
 }
 
-.proveedores-tabla [data-col="telefono"] {
-    width: clamp(12rem, 22%, 20rem);
+/* El nombre se lleva lo que sobra; los datos de al lado, solo lo que piden. */
+.proveedores-tabla :is([data-col="deuda"], [data-col="ordenes"]) {
+    width: clamp(9rem, 15%, 13rem);
 }
 
-.proveedores-compra {
+.proveedores-tabla [data-col="telefono"] {
+    width: clamp(10rem, 16%, 16rem);
+}
+
+/* «Le debés»: el importe, o «Tenés a favor» si lo a favor supera a lo que falta pagar, y debajo lo vencido. */
+.proveedores-deuda {
+    display: block;
+    font-weight: 600;
+    color: var(--erp-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.proveedores-importe,
+.proveedores-vencido {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.proveedores-ordenes {
     display: block;
     color: var(--erp-fg-1);
 }
@@ -43,6 +68,7 @@
 }
 
 .proveedores-sin-dato {
+    display: block;
     color: var(--erp-fg-3);
 }
 
@@ -55,32 +81,53 @@
     color: var(--pal-danger-300);
 }
 
-/* Lo que se compra cuenta solo con ancho de escritorio. */
-@media (width < 1280px) {
-    .proveedores-tabla [data-col="compra"] {
-        display: none;
-    }
-}
-
-/* Tableta y ventana chica: el teléfono pasa debajo del nombre (erp-listado__solo-tablet) y deja lugar a las acciones. */
+/* Tableta y ventana chica: el teléfono pasa debajo del nombre (erp-listado__solo-tablet) y deja lugar a la deuda, las órdenes y
+   las acciones. */
 @media (640px <= width < 1280px) {
     .proveedores-tabla:where(:not([data-erp-tarjetas])) [data-col="telefono"] {
         display: none;
     }
+
+    .proveedores-tabla:where(:not([data-erp-tarjetas])) :is([data-col="deuda"], [data-col="ordenes"]) {
+        width: auto;
+    }
 }
 
+/* Teléfono: la lista empieza más arriba (P-13). Los filtros rápidos, más juntos, pegados al conteo. */
 @media (width < 640px) {
     .proveedores :is(.erp-listado__barra, .erp-listado__herramientas-vacio) {
         padding-inline: .75rem;
     }
+
+    .proveedores .proveedores-rapidos {
+        padding-bottom: .5rem;
+    }
+
+    .proveedores-rapidos .erp-filtros-rapidos {
+        gap: .375rem;
+    }
 }
 
-/* Tarjeta (teléfono o lugar angosto, erp-listado.css): el nombre y el CUIT con el estado al lado; debajo, el teléfono. */
-.proveedores-tabla:where([data-erp-tarjetas]) > tbody > tr > td[data-col="telefono"] {
-    grid-row: 2;
+/* Tarjeta (teléfono o lugar angosto, erp-listado.css): el nombre y el CUIT con el estado al lado; debajo, «Le debés $ X · vencido
+   $ Y», las órdenes esperando mercadería y el teléfono; al pie, Ver y Más. El contacto y «sin órdenes» no suman a la tarjeta. */
+.proveedores-tabla:where([data-erp-tarjetas]) > tbody > tr > td:is([data-col="deuda"], [data-col="ordenes"], [data-col="telefono"]) {
     grid-column: 1 / -1;
+    width: auto;
 }
 
 .proveedores-tabla:where([data-erp-tarjetas]) [data-col="numero"] {
     min-width: 0;
+}
+
+.proveedores-tabla:where([data-erp-tarjetas]) [data-col="deuda"] > :is(.proveedores-deuda, .proveedores-sin-dato, .proveedores-vencido) {
+    display: inline;
+}
+
+.proveedores-tabla:where([data-erp-tarjetas]) .proveedores-vencido {
+    font-size: inherit;
+}
+
+.proveedores-tabla:where([data-erp-tarjetas]) .proveedores-contacto,
+.proveedores-tabla:where([data-erp-tarjetas]) > tbody > tr > td[data-col="ordenes"]:has(.proveedores-sin-ordenes) {
+    display: none;
 }

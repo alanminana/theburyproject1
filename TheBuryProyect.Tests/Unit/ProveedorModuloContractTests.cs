@@ -100,8 +100,11 @@ public class ProveedorModuloContractTests
         Assert.Contains("var eliminaFila = puedeEliminar && p.SePuedeEliminar;", resultados);
         Assert.True(resultados.IndexOf("@if (eliminaFila)", StringComparison.Ordinal) is var condicion && condicion >= 0
                     && condicion < resultados.IndexOf("data-proveedor-delete-form", StringComparison.Ordinal));
-        // «Desactivar proveedor» de la fila, con el permiso de editar (el mismo de CambiarActividad).
-        Assert.Contains("var desactivaFila = !eliminaFila && puedeEditar && p.Activo", resultados);
+        // «Desactivar» y «Reactivar» de la fila, con el permiso de editar (el mismo de CambiarActividad) y la versión que se ve. Desde la
+        // tanda 6 (S-15) «Desactivar» se ofrece también cuando se puede eliminar: el menú «Más» tiene las dos.
+        Assert.Contains("var cambiaActividad = puedeEditar && p.RowVersion is { Length: > 0 };", resultados);
+        Assert.Contains("var desactivaFila = cambiaActividad && p.Activo;", resultados);
+        Assert.Contains("var reactivaFila = cambiaActividad && !p.Activo;", resultados);
         // El vacío ofrece el alta solo con el permiso.
         Assert.True(resultados.IndexOf("@if (User.TienePermiso(\"proveedores\", \"create\"))", StringComparison.Ordinal)
                     < resultados.IndexOf("data-proveedor-modal=\"create\"", StringComparison.Ordinal));

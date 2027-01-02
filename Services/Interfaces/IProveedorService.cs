@@ -109,15 +109,24 @@ namespace TheBuryProject.Services.Interfaces
         Task<ProveedorCambioActividad?> CambiarActividadAsync(int id, bool activo, byte[] rowVersion);
 
         Task<bool> ExistsCuitAsync(string cuit, int? excludeId = null);
+
+        /// <summary>
+        /// La búsqueda del listado sin paginar (la usa Exportar). <paramref name="searchTerm"/> busca por razón social, nombre de
+        /// fantasía, CUIT, email, contacto y teléfono; el CUIT y el teléfono, también escritos con guiones, puntos, espacios o
+        /// paréntesis. <paramref name="idsPermitidos"/>: si viene, solo esos proveedores (los filtros rápidos del listado).
+        /// </summary>
         Task<IEnumerable<Proveedor>> SearchAsync(
             string? searchTerm = null,
             bool soloActivos = false,
             string? orderBy = null,
-            string? orderDirection = "asc");
+            string? orderDirection = "asc",
+            IReadOnlyCollection<int>? idsPermitidos = null);
 
         /// <summary>
         /// Misma búsqueda que <see cref="SearchAsync"/>, pero devuelve una sola página y los totales del filtro completo.
-        /// <paramref name="activo"/>: true solo activos, false solo inactivos, null todos.
+        /// <paramref name="activo"/>: true solo activos, false solo inactivos, null todos. <paramref name="idsPermitidos"/>: si
+        /// viene, solo esos proveedores, y los totales cuentan solo a ellos (S-15: «Con deuda vencida» y «Con órdenes esperando»
+        /// filtran sobre todas las páginas).
         /// </summary>
         Task<ProveedorPaginaResultado> SearchPagedAsync(
             string? searchTerm,
@@ -125,7 +134,8 @@ namespace TheBuryProject.Services.Interfaces
             string? orderBy,
             string? orderDirection,
             int pageNumber,
-            int pageSize);
+            int pageSize,
+            IReadOnlyCollection<int>? idsPermitidos = null);
 
         /// <summary>
         /// S-04: los proveedores del buscador que reemplaza al desplegable. Busca por razón social, nombre de fantasía, contacto y CUIT

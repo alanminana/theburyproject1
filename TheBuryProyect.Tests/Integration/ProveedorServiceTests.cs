@@ -795,6 +795,107 @@ public class ProveedorServiceTests : IDisposable
     }
 
     // =========================================================================
+    // S-15: búsqueda por contacto y teléfono (P-21) y filtros rápidos del listado (idsPermitidos)
+    // =========================================================================
+
+    private async Task<Proveedor> SeedProveedorConContactoAsync(string? contacto, string? telefono)
+    {
+        var proveedor = await SeedProveedorAsync();
+        proveedor.Contacto = contacto;
+        proveedor.Telefono = telefono;
+        await _context.SaveChangesAsync();
+        return proveedor;
+    }
+
+    [Fact]
+    public async Task Search_PorContacto_EncuentraElProveedor_SinImportarMayusculas()
+    {
+        var conMarta = await SeedProveedorConContactoAsync("Marta Gómez", null);
+        await SeedProveedorConContactoAsync("Rubén Díaz", null);
+        await SeedProveedorAsync();
+
+        var resultado = await _service.SearchPagedAsync("  MARTA ", null, null, "asc", 1, 25);
+
+        Assert.Equal(conMarta.Id, Assert.Single(resultado.Items).Id);
+        Assert.Equal(1, resultado.Total);
+    }
+
+    [Theory]
+    [InlineData("487-6543")]      // tal como se ve en el listado
+    [InlineData("4876543")]       // sin separadores
+    [InlineData("(0341) 487")]    // con la característica entre paréntesis
+    [InlineData("0341 4876")]     // con otros espacios que los cargados
+    public async Task Search_PorTelefono_EncuentraElProveedor_ConOSinSeparadores(string buscado)
+    {
+        var conTelefono = await SeedProveedorConContactoAsync(null, "(0341) 487-6543");
+        await SeedProveedorConContactoAsync(null, "011 4000-0001");
+        await SeedProveedorAsync();
+
+        var pagina = await _service.SearchPagedAsync(buscado, null, null, "asc", 1, 25);
+        // Exportar usa la misma búsqueda.
+        var exportar = await _service.SearchAsync(buscado);
+
+        Assert.Equal(conTelefono.Id, Assert.Single(pagina.Items).Id);
+        Assert.Equal(conTelefono.Id, Assert.Single(exportar).Id);
+    }
+
+    [Fact]
+    public async Task SearchPaged_ConIdsPermitidos_SoloEsos_YLosTotalesCuentanSoloAEsos()
+    {
+        var elegidos = new List<int>();
+        for (var i = 0; i < 6; i++)
+        {
+            var p = await SeedProveedorAsync();
+            if (i == 5)
+            {
+                p.Activo = false;
+            }
+            if (i is 1 or 3 or 5)
+            {
+                elegidos.Add(p.Id);
+            }
+        }
+        await _context.SaveChangesAsync();
+
+        var todos = await _service.SearchPagedAsync(null, null, "razonsocial", "asc", 1, 2, elegidos.ToHashSet());
+        var activos = await _service.SearchPagedAsync(null, true, "razonsocial", "asc", 1, 25, elegidos.ToHashSet());
+
+        // El filtro va sobre todas las páginas: la primera trae 2 de los 3 elegidos y el total es 3.
+        Assert.Equal(3, todos.Total);
+        Assert.Equal(2, todos.TotalActivos);
+        Assert.Equal(2, todos.Items.Count);
+        Assert.All(todos.Items, p => Assert.Contains(p.Id, elegidos));
+        Assert.Equal(2, activos.Total);
+        Assert.Equal(elegidos.Take(2).Order(), activos.Items.Select(p => p.Id).Order());
+    }
+
+    [Fact]
+    public async Task SearchPaged_ConIdsPermitidosVacio_NoDevuelveNada_YSinIds_NoFiltra()
+    {
+        await SeedProveedorAsync();
+        await SeedProveedorAsync();
+
+        var ninguno = await _service.SearchPagedAsync(null, null, null, "asc", 1, 25, new HashSet<int>());
+        var sinFiltro = await _service.SearchPagedAsync(null, null, null, "asc", 1, 25, idsPermitidos: null);
+
+        Assert.Equal(0, ninguno.Total);
+        Assert.Empty(ninguno.Items);
+        Assert.Equal(2, sinFiltro.Total);
+    }
+
+    [Fact]
+    public async Task Search_ConIdsPermitidos_YBusqueda_AplicaLasDosCosas()
+    {
+        var elegido = await SeedProveedorConContactoAsync("Marta Gómez", null);
+        await SeedProveedorConContactoAsync("Marta Ruiz", null); // coincide con la búsqueda, pero no está entre los permitidos
+        var elegidoSinMarta = await SeedProveedorAsync();
+
+        var resultado = await _service.SearchAsync("marta", idsPermitidos: new[] { elegido.Id, elegidoSinMarta.Id });
+
+        Assert.Equal(elegido.Id, Assert.Single(resultado).Id);
+    }
+
+    // =========================================================================
     // CUIT provisional 00000000000 (DEC-07): varios proveedores pueden tenerlo; los reales siguen únicos
     // =========================================================================
 

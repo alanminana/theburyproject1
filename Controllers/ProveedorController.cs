@@ -45,23 +45,43 @@ namespace TheBuryProject.Controllers
             string? orderBy = null,
             string? orderDirection = "asc",
             int pageNumber = 1,
-            bool parcial = false)
+            bool parcial = false,
+            bool conDeudaVencida = false,
+            bool conOrdenesEsperando = false)
         {
             // parcial=true: la búsqueda en vivo (erp-listado.js) pide solo la región de resultados.
             IActionResult Responder(ProveedorFilterViewModel vm) =>
                 parcial ? PartialView("_ProveedoresResultados", vm) : View("Index_tw", vm);
 
+            // S-15: «Le debés» y «Con deuda vencida» solo con cuentasporpagar.view; «Órdenes abiertas» y «Con órdenes esperando» solo con
+            // ordenescompra.view. Sin el permiso el servidor no consulta el dato y el filtro que traiga la dirección se ignora.
+            var veDeuda = User.TienePermiso("cuentasporpagar", "view");
+            var veOrdenes = User.TienePermiso("ordenescompra", "view");
+            conDeudaVencida &= veDeuda;
+            conOrdenesEsperando &= veOrdenes;
+
             try
             {
                 const int pageSize = 25;
                 // Por defecto solo activos: un proveedor inactivo no recibe órdenes de compra ni reclamos nuevos.
+                var activo = EstadoActividadListado.FiltroActivo(estado);
+
+                // Una lectura de cada dato, de todos los proveedores que tienen algo: da la cantidad de cada filtro rápido, el filtro
+                // (sobre todas las páginas) y las celdas de la página. El que no está no debe nada o no tiene órdenes abiertas.
+                var deudas = veDeuda ? await _cuentaPorPagarService.ObtenerDeudaPorProveedorAsync(null) : null;
+                var ordenes = veOrdenes ? await _proveedorService.ObtenerOrdenesAbiertasAsync(null) : null;
+                var conVencido = deudas is null ? null : IdsConDeudaVencida(deudas);
+                var esperando = ordenes is null ? null : IdsConOrdenesEsperando(ordenes);
+                var permitidos = IdsPermitidos(conDeudaVencida ? conVencido : null, conOrdenesEsperando ? esperando : null);
+
                 var pagina = await _proveedorService.SearchPagedAsync(
                     searchTerm,
-                    EstadoActividadListado.FiltroActivo(estado),
+                    activo,
                     orderBy,
                     orderDirection,
                     pageNumber,
-                    pageSize
+                    pageSize,
+                    permitidos
                 );
 
                 var viewModels = _mapper.Map<List<ProveedorViewModel>>(pagina.Items);
@@ -75,10 +95,11 @@ namespace TheBuryProject.Controllers
                         p.SePuedeEliminar = !noSePueden.ContainsKey(p.Id);
                 }
 
-                // Cantidades de los filtros rápidos (Activos, Inactivos, Todos) con la misma búsqueda. Con «Todos» ya las trae la página.
+                // Cantidades de «Mostrar» (Activos, Inactivos, Todos) con la misma búsqueda y el mismo filtro rápido. Con «Todos» ya las
+                // trae la página.
                 var conteo = EstadoActividadListado.Normalizar(estado) == EstadoActividadListado.Todos
                     ? pagina
-                    : await _proveedorService.SearchPagedAsync(searchTerm, activo: null, null, null, 1, 1);
+                    : await _proveedorService.SearchPagedAsync(searchTerm, activo: null, null, null, 1, 1, permitidos);
 
                 // Si no quedó ningún activo, el listado vacío dice cuántos inactivos coinciden.
                 var inactivosOcultos = pagina.Total == 0 && EstadoActividadListado.EsPorDefecto(estado)
@@ -89,6 +110,15 @@ namespace TheBuryProject.Controllers
                 {
                     SearchTerm = searchTerm,
                     Estado = estado,
+                    VeDeuda = veDeuda,
+                    VeOrdenes = veOrdenes,
+                    ConDeudaVencida = conDeudaVencida,
+                    ConOrdenesEsperando = conOrdenesEsperando,
+                    // La cantidad de cada filtro rápido, con la búsqueda y el estado elegidos, no depende del filtro rápido elegido.
+                    ConteoDeudaVencida = await ContarFiltroRapidoAsync(conVencido, permitidos, pagina, searchTerm, activo),
+                    ConteoOrdenesEsperando = await ContarFiltroRapidoAsync(esperando, permitidos, pagina, searchTerm, activo),
+                    Deudas = deudas ?? new Dictionary<int, TheBuryProject.Services.Models.DeudaConProveedor>(),
+                    OrdenesAbiertas = ordenes ?? new Dictionary<int, OrdenesAbiertasProveedor>(),
                     InactivosOcultos = inactivosOcultos,
                     OrderBy = orderBy,
                     OrderDirection = orderDirection,
@@ -123,11 +153,49 @@ namespace TheBuryProject.Controllers
                     ErrorCarga = true,
                     SearchTerm = searchTerm,
                     Estado = estado,
+                    VeDeuda = veDeuda,
+                    VeOrdenes = veOrdenes,
+                    ConDeudaVencida = conDeudaVencida,
+                    ConOrdenesEsperando = conOrdenesEsperando,
                     OrderBy = orderBy,
                     OrderDirection = orderDirection,
                     PageNumber = Math.Max(1, pageNumber)
                 });
             }
+        }
+
+        /// <summary>«Con deuda vencida»: los proveedores con alguna factura vencida sin pagar, aunque tengan algo a favor sin usar.</summary>
+        private static HashSet<int> IdsConDeudaVencida(IReadOnlyDictionary<int, TheBuryProject.Services.Models.DeudaConProveedor> deudas) =>
+            deudas.Where(d => d.Value.Vencido > 0m).Select(d => d.Key).ToHashSet();
+
+        /// <summary>«Con órdenes esperando»: los proveedores con órdenes ya mandadas que todavía no llegaron (un borrador no espera nada).</summary>
+        private static HashSet<int> IdsConOrdenesEsperando(IReadOnlyDictionary<int, OrdenesAbiertasProveedor> ordenes) =>
+            ordenes.Where(o => o.Value.EsperandoMercaderia > 0).Select(o => o.Key).ToHashSet();
+
+        /// <summary>Los proveedores que pasan los filtros rápidos elegidos (los dos juntos, si la dirección trae los dos); null sin filtro.</summary>
+        private static IReadOnlyCollection<int>? IdsPermitidos(HashSet<int>? conVencido, HashSet<int>? esperando)
+        {
+            if (conVencido is null)
+                return esperando;
+            if (esperando is null)
+                return conVencido;
+            return conVencido.Intersect(esperando).ToHashSet();
+        }
+
+        /// <summary>
+        /// Cuántos proveedores de la búsqueda y del estado elegido tiene un filtro rápido; 0 sin el permiso (<paramref name="filtro"/>
+        /// null). Si es el único filtro elegido, ya lo contó la página.
+        /// </summary>
+        private async Task<int> ContarFiltroRapidoAsync(HashSet<int>? filtro, IReadOnlyCollection<int>? permitidos,
+            ProveedorPaginaResultado pagina, string? searchTerm, bool? activo)
+        {
+            if (filtro is null)
+                return 0;
+            if (ReferenceEquals(filtro, permitidos))
+                return pagina.Total;
+            if (filtro.Count == 0)
+                return 0;
+            return (await _proveedorService.SearchPagedAsync(searchTerm, activo, null, null, 1, 1, filtro)).Total;
         }
 
         // GET: Proveedor/Details/5

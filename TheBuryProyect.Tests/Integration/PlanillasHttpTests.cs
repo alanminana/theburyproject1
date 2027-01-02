@@ -672,10 +672,12 @@ public partial class PlanillasHttpTests : IClassFixture<CustomWebApplicationFact
             public Task<ProveedorCambioActividad?> CambiarActividadAsync(int id, bool activo, byte[] rowVersion) =>
                 real.CambiarActividadAsync(id, activo, rowVersion);
             public Task<bool> ExistsCuitAsync(string cuit, int? excludeId = null) => real.ExistsCuitAsync(cuit, excludeId);
-            public Task<IEnumerable<Proveedor>> SearchAsync(string? searchTerm = null, bool soloActivos = false, string? orderBy = null, string? orderDirection = "asc") =>
-                real.SearchAsync(searchTerm, soloActivos, orderBy, orderDirection);
-            public Task<ProveedorPaginaResultado> SearchPagedAsync(string? searchTerm, bool? activo, string? orderBy, string? orderDirection, int pageNumber, int pageSize) =>
-                real.SearchPagedAsync(searchTerm, activo, orderBy, orderDirection, pageNumber, pageSize);
+            public Task<IEnumerable<Proveedor>> SearchAsync(string? searchTerm = null, bool soloActivos = false, string? orderBy = null, string? orderDirection = "asc",
+                IReadOnlyCollection<int>? idsPermitidos = null) =>
+                real.SearchAsync(searchTerm, soloActivos, orderBy, orderDirection, idsPermitidos);
+            public Task<ProveedorPaginaResultado> SearchPagedAsync(string? searchTerm, bool? activo, string? orderBy, string? orderDirection, int pageNumber, int pageSize,
+                IReadOnlyCollection<int>? idsPermitidos = null) =>
+                real.SearchPagedAsync(searchTerm, activo, orderBy, orderDirection, pageNumber, pageSize, idsPermitidos);
             public Task<List<ProveedorProducto>> GetProductosProveedorAsync(int proveedorId) => real.GetProductosProveedorAsync(proveedorId);
             public Task<IReadOnlyDictionary<int, OrdenesAbiertasProveedor>> ObtenerOrdenesAbiertasAsync(IReadOnlyCollection<int>? proveedorIds = null) =>
                 real.ObtenerOrdenesAbiertasAsync(proveedorIds);

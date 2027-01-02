@@ -423,12 +423,13 @@ namespace TheBuryProject.Services
             string? searchTerm = null,
             bool soloActivos = false,
             string? orderBy = null,
-            string? orderDirection = "asc")
+            string? orderDirection = "asc",
+            IReadOnlyCollection<int>? idsPermitidos = null)
         {
             try
             {
                 var query = AplicarOrden(
-                    AplicarFiltros(ConAsociaciones(_context.Proveedores.AsNoTracking()), searchTerm, soloActivos ? true : null),
+                    AplicarFiltros(ConAsociaciones(_context.Proveedores.AsNoTracking()), searchTerm, soloActivos ? true : null, idsPermitidos),
                     orderBy,
                     orderDirection);
 
@@ -447,14 +448,15 @@ namespace TheBuryProject.Services
             string? orderBy,
             string? orderDirection,
             int pageNumber,
-            int pageSize)
+            int pageSize,
+            IReadOnlyCollection<int>? idsPermitidos = null)
         {
             try
             {
                 pageSize = Math.Clamp(pageSize, 1, 100);
 
                 // Los totales se calculan sobre el filtro completo y sin cargar asociaciones.
-                var filtrados = AplicarFiltros(_context.Proveedores.AsNoTracking(), searchTerm, activo);
+                var filtrados = AplicarFiltros(_context.Proveedores.AsNoTracking(), searchTerm, activo, idsPermitidos);
                 var total = await filtrados.CountAsync();
                 var totalActivos = await filtrados.CountAsync(p => p.Activo);
 
@@ -463,7 +465,7 @@ namespace TheBuryProject.Services
                 pageNumber = Math.Clamp(pageNumber, 1, totalPaginas);
 
                 var items = await AplicarOrden(
-                        AplicarFiltros(ConAsociaciones(_context.Proveedores.AsNoTracking()), searchTerm, activo),
+                        AplicarFiltros(ConAsociaciones(_context.Proveedores.AsNoTracking()), searchTerm, activo, idsPermitidos),
                         orderBy,
                         orderDirection)
                     .Skip((pageNumber - 1) * pageSize)
@@ -495,7 +497,8 @@ namespace TheBuryProject.Services
                 .Include(p => p.OrdenesCompra.Where(o => !o.IsDeleted))
                 .Include(p => p.Cheques.Where(c => !c.IsDeleted));
 
-        private static IQueryable<Proveedor> AplicarFiltros(IQueryable<Proveedor> query, string? searchTerm, bool? activo)
+        private static IQueryable<Proveedor> AplicarFiltros(IQueryable<Proveedor> query, string? searchTerm, bool? activo,
+            IReadOnlyCollection<int>? idsPermitidos = null)
         {
             // Soft delete
             query = query.Where(p => !p.IsDeleted);
@@ -504,17 +507,24 @@ namespace TheBuryProject.Services
             if (!string.IsNullOrWhiteSpace(searchTerm))
             {
                 searchTerm = searchTerm.Trim().ToLower();
-                // El listado muestra el CUIT como 30-12345678-9: si lo que se busca es solo un número con
-                // guiones, puntos o espacios, se compara contra los 11 dígitos sin separadores.
-                var cuitDigitos = System.Text.RegularExpressions.Regex.IsMatch(searchTerm, @"^[\d\-.\s]+$")
+                // El listado muestra el CUIT como 30-12345678-9 y el teléfono como se cargó («011 4000-0001», «(0341) 411-4114»):
+                // si lo que se busca es solo un número con guiones, puntos, espacios, paréntesis o «+», se compara también contra
+                // los dígitos sin separadores.
+                var digitos = System.Text.RegularExpressions.Regex.IsMatch(searchTerm, @"^[\d\-.\s()+]+$")
                     ? new string(searchTerm.Where(char.IsDigit).ToArray())
                     : string.Empty;
+                // P-21: también por contacto y por teléfono (Exportar usa este mismo filtro).
                 query = query.Where(p =>
                     p.Cuit.Contains(searchTerm) ||
-                    (cuitDigitos != "" && p.Cuit.Contains(cuitDigitos)) ||
+                    (digitos != "" && p.Cuit.Contains(digitos)) ||
                     p.RazonSocial.ToLower().Contains(searchTerm) ||
                     (p.NombreFantasia != null && p.NombreFantasia.ToLower().Contains(searchTerm)) ||
-                    (p.Email != null && p.Email.ToLower().Contains(searchTerm))
+                    (p.Email != null && p.Email.ToLower().Contains(searchTerm)) ||
+                    (p.Contacto != null && p.Contacto.ToLower().Contains(searchTerm)) ||
+                    (p.Telefono != null && p.Telefono.Contains(searchTerm)) ||
+                    (digitos != "" && p.Telefono != null &&
+                     p.Telefono.Replace(" ", "").Replace("-", "").Replace(".", "").Replace("(", "").Replace(")", "").Replace("+", "")
+                         .Contains(digitos))
                 );
             }
 
@@ -522,6 +532,12 @@ namespace TheBuryProject.Services
             if (activo is bool valor)
             {
                 query = query.Where(p => p.Activo == valor);
+            }
+
+            // Filtros rápidos del listado (S-15): solo los proveedores que pasan el filtro elegido, sobre todas las páginas.
+            if (idsPermitidos is not null)
+            {
+                query = query.Where(p => idsPermitidos.Contains(p.Id));
             }
 
             return query;
