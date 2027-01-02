@@ -1,0 +1,92 @@
+@model PagoComoPagasVista
+@using TheBuryProject.Models.Enums
+@* «Cómo pagás», la misma columna en los dos modos de «Registrar pago» («Pagar facturas» y «Adelantar dinero»): medio, cheque emitido,
+   origen de los fondos, fecha, referencia y observaciones, con los mismos nombres de campo que esperan PagoProveedorRequest y
+   AnticipoProveedorRequest. Va dentro del formulario de cada modo. Solo presentación: el servidor valida todo.
+   - B-7: con «Efectivo», una línea avisa que el pago no sale de la Caja de ventas (la muestra cuentaporpagar.css con :has(), sin script).
+   - S-03: el origen viene ordenado y rotulado por CuentaPorPagarUiHelper.OpcionesOrigen (uno solo: elegido; varios: el último que usó
+     la persona primero y sin elegir); debajo, «+ Crear otra cuenta» (Tesoreria/_NuevoOrigenDialogo) para el select OrigenFondosId.
+   - B-4: la fecha no puede pasar de mañana (el día comercial, Reloj). *@
+@{
+    var d = Model;
+    // Los textos van enteros, sin armarlos por partes: las guías de ayuda los citan y AyudaRotulosTests los busca tal cual.
+    var etiquetaFecha = Model.EsAdelanto ? "Fecha del adelanto" : "Fecha del pago";
+    var avisoEfectivo = Model.EsAdelanto ? "Este adelanto no sale de la Caja de ventas." : "Este pago no sale de la Caja de ventas.";
+}
+<section class="erp-seccion" aria-labelledby="cxp-pago-como">
+    <h2 id="cxp-pago-como" class="erp-seccion__titulo">Cómo pagás</h2>
+    <div class="grid gap-4">
+        <fieldset data-ayuda-ancla="proveedores-pago-medio" class="erp-campo cxp-medio">
+            <legend class="erp-campo__etiqueta mb-2">Medio</legend>
+            <div class="grid gap-x-4 sm:grid-cols-2">
+                @foreach (var m in Enum.GetValues<MedioPagoProveedor>())
+                {
+                    <label class="erp-opcion">
+                        <input type="radio" id="Medio-@m" name="Medio" value="@m" checked="@(d.Medio == m)"
+                               aria-describedby="@(m == MedioPagoProveedor.Efectivo ? "cxp-pago-efectivo" : null)" />
+                        @CuentaPorPagarUiHelper.NombreMedio(m)
+                    </label>
+                }
+            </div>
+            <p id="cxp-pago-efectivo" class="erp-campo__ayuda cxp-aviso-efectivo" data-cxp-aviso-efectivo>@avisoEfectivo</p>
+        </fieldset>
+
+        @* D1-A: el cheque emitido solo se ofrece con medio Cheque (el servidor rechaza un cheque con otro medio). Con otro medio
+           el bloque queda oculto y el selector deshabilitado, así no viaja; lo alterna cuenta-por-pagar-imputacion.js. No hay
+           pantalla para cargar cheques emitidos: sin ninguno, una línea dice que el número va en Referencia. *@
+        <div class="erp-campo" data-cxp-cheque="@MedioPagoProveedor.Cheque" hidden="@(d.Medio != MedioPagoProveedor.Cheque)">
+            @if (d.Cheques.Any())
+            {
+                <label for="ChequeId">Cheque emitido</label>
+                <select id="ChequeId" name="ChequeId" aria-describedby="cxp-pago-cheque-ayuda" disabled="@(d.Medio != MedioPagoProveedor.Cheque)" class="select-erp">
+                    <option value="">Sin cheque</option>
+                    @foreach (var c in d.Cheques)
+                    {
+                        <option value="@c.Id" selected="@(d.ChequeId == c.Id)">@c.Descripcion</option>
+                    }
+                </select>
+                <p id="cxp-pago-cheque-ayuda" class="erp-campo__ayuda">
+                    @(Model.EsAdelanto
+                        ? "Un cheque respalda un solo pago o adelanto y su importe tiene que ser el del adelanto."
+                        : "Un cheque respalda un solo pago (que puede abarcar varias facturas) y su importe tiene que ser el total del pago.")
+                </p>
+            }
+            else
+            {
+                <p id="cxp-pago-cheque-nota" class="erp-campo__ayuda" data-cxp-cheque-nota>El número del cheque va en Referencia.</p>
+            }
+        </div>
+
+        <div data-ayuda-ancla="proveedores-pago-origen" class="erp-campo">
+            <label for="OrigenFondosId">Origen de los fondos</label>
+            <select id="OrigenFondosId" name="OrigenFondosId" required aria-describedby="cxp-pago-origen-ayuda" class="select-erp">
+                <option value="">Elegí un origen…</option>
+                @foreach (var o in d.Origenes)
+                {
+                    <option value="@o.Id" selected="@o.Elegida">@o.Texto</option>
+                }
+            </select>
+            <p id="cxp-pago-origen-ayuda" class="erp-campo__ayuda">La cuenta o caja de Tesorería de la que sale el dinero.</p>
+            <partial name="~/Views/Tesoreria/_NuevoOrigenDialogo.cshtml" model='new NuevoOrigenDialogoVista("OrigenFondosId")' />
+        </div>
+
+        <div data-ayuda-ancla="proveedores-pago-fecha" class="erp-campos">
+            <div class="erp-campo">
+                <label for="Fecha">@etiquetaFecha</label>
+                <input id="Fecha" name="Fecha" type="date" required class="input-erp" max="@Reloj.HoyIso(1)"
+                       value="@((d.Fecha ?? Reloj.HoyComercial()).ToString("yyyy-MM-dd"))" />
+            </div>
+            <div class="erp-campo">
+                <label for="Referencia">Referencia (opcional)</label>
+                <input id="Referencia" name="Referencia" type="text" maxlength="100" autocomplete="off" class="input-erp"
+                       value="@d.Referencia" aria-describedby="cxp-pago-referencia-ayuda" />
+                <p id="cxp-pago-referencia-ayuda" class="erp-campo__ayuda">Número de transferencia o de recibo.</p>
+            </div>
+        </div>
+
+        <div class="erp-campo">
+            <label for="Observaciones">Observaciones (opcional)</label>
+            <input id="Observaciones" name="Observaciones" type="text" maxlength="1000" class="input-erp" value="@d.Observaciones" />
+        </div>
+    </div>
+</section>

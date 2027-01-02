@@ -1,0 +1,18 @@
+@model PagoProveedorModoViewModel
+@* «Registrar pago» sin proveedor (los dos modos): el buscador de proveedor (S-04, Shared/_BuscadorProveedor) en un formulario GET a la
+   misma pantalla. Elegir en la lista no navega sola: se sigue con «Continuar» (WCAG 3.2.2). El servidor valida el id. *@
+@{
+    var vuelta = Url.Vuelta(ViewData[VueltaAlLugar.Parametro] as string);
+}
+<section class="erp-seccion" aria-labelledby="cxp-elegir-proveedor">
+    <h2 id="cxp-elegir-proveedor" class="erp-seccion__titulo">@(Model.EsAdelanto ? "¿A qué proveedor le adelantás?" : "¿A qué proveedor le pagás?")</h2>
+    <form asp-action="@(Model.EsAdelanto ? "Anticipar" : "Pagar")" method="get" data-erp-errores class="cxp-elegir-proveedor">
+        @if (vuelta is not null)
+        {
+            <input type="hidden" name="returnUrl" value="@vuelta.Url" />
+        }
+        @await Html.PartialAsync("_BuscadorProveedor", new BuscadorProveedorVista(Id: "proveedorId", Name: "proveedorId", ProveedorId: null,
+            ProveedorNombre: null, Etiqueta: "Proveedor", Requerido: true, SoloActivos: true, ProductoId: null, Ayuda: null, Error: null))
+        <button type="submit" class="btn-erp-primary">Continuar</button>
+    </form>
+</section>

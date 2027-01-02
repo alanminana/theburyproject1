@@ -16,5 +16,10 @@ namespace TheBuryProject.Services.Interfaces
         /// <summary>Baja lógica; un origen con pagos o anticipos no se borra (se desactiva).</summary>
         Task<ResultadoCxp> EliminarOrigenAsync(int id, string usuario);
         Task<ResumenTesoreria> ObtenerResumenAsync(DateTime? desde, DateTime? hasta);
+        /// <summary>
+        /// S-03: el origen activo del último pago o anticipo que registró <paramref name="usuario"/> (anulado o no: es el que usó), o
+        /// null si no registró ninguno o ese origen ya no está activo. Solo ordena la lista del pago: nunca lo elige.
+        /// </summary>
+        Task<int?> ObtenerUltimoOrigenUsadoAsync(string usuario);
     }
 }

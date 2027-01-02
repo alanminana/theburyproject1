@@ -910,6 +910,10 @@ namespace TheBuryProject.Services
             await _context.Proveedores.AsNoTracking().Where(p => p.Id == proveedorId && !p.IsDeleted)
                 .Select(p => new ProveedorOpcion(p.Id, p.RazonSocial)).FirstOrDefaultAsync();
 
+        public async Task<string?> ObtenerCuitProveedorAsync(int proveedorId) =>
+            await _context.Proveedores.AsNoTracking().Where(p => p.Id == proveedorId && !p.IsDeleted)
+                .Select(p => p.Cuit).FirstOrDefaultAsync();
+
         public async Task<List<OrdenCompraOpcion>> ObtenerOrdenesCompraAsync(int proveedorId) =>
             await _context.OrdenesCompra.AsNoTracking()
                 .Where(o => o.ProveedorId == proveedorId && !o.IsDeleted && o.Estado != EstadoOrdenCompra.Cancelada)

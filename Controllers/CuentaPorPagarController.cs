@@ -213,22 +213,29 @@ namespace TheBuryProject.Controllers
 
         // ---------- pagos ----------
 
+        // Tanda 3 de Proveedores: «Pagar facturas», uno de los dos modos de «Registrar pago» (el otro es Anticipar, «Adelantar dinero»).
+        // Con comprobanteId y sin proveedor (desde el comprobante o la orden), el proveedor es el del comprobante; esa factura va primera
+        // y con su saldo cargado.
         [HttpGet]
         [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "pay")]
         public async Task<IActionResult> Pagar(int? proveedorId, int? comprobanteId, string? returnUrl)
         {
             RecordarVuelta(returnUrl);
+            if (!proveedorId.HasValue && comprobanteId.HasValue)
+                proveedorId = (await _service.ObtenerComprobanteAsync(comprobanteId.Value))?.Cabecera.ProveedorId;
+
             var datos = new PagoProveedorRequest
             {
                 ProveedorId = proveedorId ?? 0,
                 ClaveIdempotencia = Guid.NewGuid().ToString("N")
             };
-            var vm = await ArmarFormularioPagoAsync(datos);
+            var vm = await ArmarFormularioPagoAsync(datos, alAbrir: true, comprobanteId);
             if (comprobanteId.HasValue)
             {
                 var elegido = vm.Pendientes.FirstOrDefault(p => p.Id == comprobanteId.Value);
                 if (elegido is not null)
                 {
+                    vm.ComprobanteId = elegido.Id;
                     datos.Monto = elegido.SaldoPendiente;
                     datos.Imputaciones = vm.Pendientes
                         .Select(p => new ImputacionRequest
@@ -248,20 +255,20 @@ namespace TheBuryProject.Controllers
             if (!ModelState.IsValid)
             {
                 ViewBag.Errores = ErroresDelFormulario();
-                return View("Pagar_tw", await ArmarFormularioPagoAsync(datos));
+                return View("Pagar_tw", await ArmarFormularioPagoAsync(datos, alAbrir: false));
             }
 
             var resultado = await _service.RegistrarPagoAsync(datos, _currentUser.GetUsername());
             if (!resultado.Ok)
             {
                 ViewBag.Error = resultado.Error;
-                return View("Pagar_tw", await ArmarFormularioPagoAsync(datos));
+                return View("Pagar_tw", await ArmarFormularioPagoAsync(datos, alAbrir: false));
             }
 
             TempData["Success"] = resultado.YaRegistrado
                 ? "Ese pago ya estaba registrado; no se duplicó."
                 : await PagoAsync(resultado.Id) is { } pago
-                    ? $"Registraste el pago de {CuentaPorPagarUiHelper.Moneda(pago.Monto)} a {pago.ProveedorNombre}."
+                    ? CuentaPorPagarUiHelper.Frase($"Registraste el pago de {CuentaPorPagarUiHelper.Moneda(pago.Monto)} a {pago.ProveedorNombre}")
                     : "Registraste el pago.";
             return IrConLaVuelta(nameof(Pago), resultado.Id, returnUrl);
         }
@@ -288,13 +295,14 @@ namespace TheBuryProject.Controllers
             return anticipo is null ? NotFound() : View("Anticipo_tw", anticipo);
         }
 
+        // Tanda 3 de Proveedores: «Adelantar dinero», el otro modo de «Registrar pago» (CXP-16). Envía a Anticipar, como siempre.
         [HttpGet]
         [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "pay")]
         public async Task<IActionResult> Anticipar(int? proveedorId, string? returnUrl)
         {
             RecordarVuelta(returnUrl);
             var datos = new AnticipoProveedorRequest { ProveedorId = proveedorId ?? 0, ClaveIdempotencia = Guid.NewGuid().ToString("N") };
-            return View("Anticipar_tw", await ArmarFormularioAnticipoAsync(datos));
+            return View("Anticipar_tw", await ArmarFormularioAnticipoAsync(datos, alAbrir: true));
         }
 
         [HttpPost]
@@ -306,21 +314,21 @@ namespace TheBuryProject.Controllers
             if (!ModelState.IsValid)
             {
                 ViewBag.Errores = ErroresDelFormulario();
-                return View("Anticipar_tw", await ArmarFormularioAnticipoAsync(datos));
+                return View("Anticipar_tw", await ArmarFormularioAnticipoAsync(datos, alAbrir: false));
             }
 
             var resultado = await _service.RegistrarAnticipoAsync(datos, _currentUser.GetUsername());
             if (!resultado.Ok)
             {
                 ViewBag.Error = resultado.Error;
-                return View("Anticipar_tw", await ArmarFormularioAnticipoAsync(datos));
+                return View("Anticipar_tw", await ArmarFormularioAnticipoAsync(datos, alAbrir: false));
             }
 
             TempData["Success"] = resultado.YaRegistrado
-                ? "Ese anticipo ya estaba registrado; no se duplicó."
+                ? "Ese adelanto ya estaba registrado; no se duplicó."
                 : await AnticipoAsync(resultado.Id) is { } anticipo
-                    ? $"Registraste el anticipo de {CuentaPorPagarUiHelper.Moneda(anticipo.Monto)} a {anticipo.ProveedorNombre}."
-                    : "Registraste el anticipo.";
+                    ? CuentaPorPagarUiHelper.Frase($"Registraste el adelanto de {CuentaPorPagarUiHelper.Moneda(anticipo.Monto)} a {anticipo.ProveedorNombre}")
+                    : "Registraste el adelanto.";
             return IrConLaVuelta(nameof(Anticipo), resultado.Id, returnUrl);
         }
 
@@ -371,11 +379,12 @@ namespace TheBuryProject.Controllers
             }
 
             TempData["Success"] = resultado.YaRegistrado
-                ? "Esa aplicación ya estaba registrada; no se duplicó."
+                ? "Ese uso ya estaba registrado; no se duplicó."
                 : await AnticipoAsync(id) is { } aplicado
-                    ? $"Aplicaste el anticipo de {CuentaPorPagarUiHelper.Moneda(aplicado.Monto)} a facturas de {aplicado.ProveedorNombre}."
-                    : "Aplicaste el anticipo a las facturas.";
-            return IrConLaVuelta(nameof(Anticipo), id, returnUrl);
+                    ? CuentaPorPagarUiHelper.Frase($"Usaste el adelanto de {CuentaPorPagarUiHelper.Moneda(aplicado.Monto)} en facturas de {aplicado.ProveedorNombre}")
+                    : "Usaste el adelanto en las facturas.";
+            // S-10(b): se vuelve adonde se estaba (desde el pago, al pago con los saldos nuevos); sin vuelta, al anticipo.
+            return this.VolverO(returnUrl, RedirectToAction(nameof(Anticipo), new { id }));
         }
 
         [HttpPost]
@@ -432,11 +441,12 @@ namespace TheBuryProject.Controllers
             }
 
             TempData["Success"] = resultado.YaRegistrado
-                ? "Esa aplicación ya estaba registrada; no se duplicó."
+                ? "Ese uso ya estaba registrado; no se duplicó."
                 : await ComprobanteAsync(id) is { } nota
-                    ? $"Aplicaste {CuentaPorPagarUiHelper.NombreComprobante(nota)}."
-                    : "Aplicaste la nota de crédito.";
-            return IrConLaVuelta(nameof(Detalle), id, returnUrl);
+                    ? CuentaPorPagarUiHelper.Frase($"Usaste {CuentaPorPagarUiHelper.NombreComprobante(nota)}")
+                    : "Usaste la nota de crédito.";
+            // S-10(b): se vuelve adonde se estaba (desde el pago, al pago con los saldos nuevos); sin vuelta, a la nota de crédito.
+            return this.VolverO(returnUrl, RedirectToAction(nameof(Detalle), new { id }));
         }
 
         [HttpPost]
@@ -479,49 +489,59 @@ namespace TheBuryProject.Controllers
             return vm;
         }
 
-        private async Task<PagoProveedorFormViewModel> ArmarFormularioPagoAsync(PagoProveedorRequest datos)
+        private async Task<PagoProveedorFormViewModel> ArmarFormularioPagoAsync(PagoProveedorRequest datos, bool alAbrir, int? comprobanteId = null)
         {
-            var vm = new PagoProveedorFormViewModel { Datos = datos };
-            if (datos.ProveedorId > 0)
+            var vm = new PagoProveedorFormViewModel { Datos = datos, AlAbrir = alAbrir };
+            if (await ArmarModoPagoAsync(vm, datos.ProveedorId))
             {
-                vm.Proveedor = await _service.ObtenerProveedorAsync(datos.ProveedorId);
-                if (vm.Proveedor is not null)
-                {
-                    vm.Pendientes = await _service.ObtenerPendientesAsync(datos.ProveedorId);
-                    vm.Deuda = await _service.ObtenerDeudaAsync(datos.ProveedorId);
-                    vm.Cheques = await _service.ObtenerChequesAsync(datos.ProveedorId);
-                    vm.Origenes = await _tesoreria.ListarOrigenesAsync(soloActivos: true);
-                    vm.Reciente = AvisoOperacionRecienteViewModel.AlPagar(
-                        await _service.ObtenerEgresoRecienteAsync(datos.ProveedorId), _currentUser.GetUsername());
-                }
+                // La factura elegida va primera; al volver de un rechazo, cada fila en el lugar en que se envió.
+                vm.Pendientes = CuentaPorPagarUiHelper.OrdenPago(
+                    await _service.ObtenerPendientesAsync(datos.ProveedorId), comprobanteId, datos.Imputaciones);
+                vm.Reciente = AvisoOperacionRecienteViewModel.AlPagar(
+                    await _service.ObtenerEgresoRecienteAsync(datos.ProveedorId), _currentUser.GetUsername());
             }
-            if (vm.Proveedor is null)
-                vm.Proveedores = await _service.ObtenerProveedoresAsync();
             if (string.IsNullOrWhiteSpace(datos.ClaveIdempotencia))
                 datos.ClaveIdempotencia = Guid.NewGuid().ToString("N");
             return vm;
         }
 
-        private async Task<AnticipoFormViewModel> ArmarFormularioAnticipoAsync(AnticipoProveedorRequest datos)
+        private async Task<AnticipoFormViewModel> ArmarFormularioAnticipoAsync(AnticipoProveedorRequest datos, bool alAbrir)
         {
-            var vm = new AnticipoFormViewModel { Datos = datos };
-            if (datos.ProveedorId > 0)
+            var vm = new AnticipoFormViewModel { Datos = datos, AlAbrir = alAbrir };
+            if (await ArmarModoPagoAsync(vm, datos.ProveedorId))
             {
-                vm.Proveedor = await _service.ObtenerProveedorAsync(datos.ProveedorId);
-                if (vm.Proveedor is not null)
-                {
-                    vm.Cheques = await _service.ObtenerChequesAsync(datos.ProveedorId);
-                    vm.Origenes = await _tesoreria.ListarOrigenesAsync(soloActivos: true);
-                    vm.Reciente = AvisoOperacionRecienteViewModel.AlAnticipar(
-                        await _service.ObtenerEgresoRecienteAsync(datos.ProveedorId), _currentUser.GetUsername());
-                }
+                vm.Reciente = AvisoOperacionRecienteViewModel.AlAnticipar(
+                    await _service.ObtenerEgresoRecienteAsync(datos.ProveedorId), _currentUser.GetUsername());
             }
-            if (vm.Proveedor is null)
-                vm.Proveedores = await _service.ObtenerProveedoresAsync();
             if (string.IsNullOrWhiteSpace(datos.ClaveIdempotencia))
                 datos.ClaveIdempotencia = Guid.NewGuid().ToString("N");
             return vm;
         }
+
+        // Lo común a los dos modos de «Registrar pago»: el proveedor con su CUIT, «Le debés», lo que está a favor (P-02), los cheques y las
+        // cuentas de pago, con la última que usó esta persona (S-03). false si no hay proveedor: la pantalla ofrece el buscador (S-04).
+        private async Task<bool> ArmarModoPagoAsync(PagoProveedorModoViewModel vm, int proveedorId)
+        {
+            if (proveedorId <= 0 || await _service.ObtenerProveedorAsync(proveedorId) is not { } proveedor)
+                return false;
+
+            vm.Proveedor = proveedor;
+            vm.ProveedorCuit = ValoresProvisionales.CuitParaMostrar(await _service.ObtenerCuitProveedorAsync(proveedorId));
+            vm.Deuda = await _service.ObtenerDeudaAsync(proveedorId);
+            vm.NotasCreditoAFavor = await _service.ObtenerNotasCreditoConSaldoAsync(proveedorId);
+            vm.AnticiposAFavor = (await _service.ObtenerAnticiposConSaldoAsync(proveedorId))
+                .OrderBy(a => a.Fecha).ThenBy(a => a.Id).ToList();
+            vm.Cheques = await _service.ObtenerChequesAsync(proveedorId);
+            vm.Origenes = await _tesoreria.ListarOrigenesAsync(soloActivos: true);
+            vm.UltimoOrigenUsadoId = await _tesoreria.ObtenerUltimoOrigenUsadoAsync(_currentUser.GetUsername());
+            return true;
+        }
+
+        // S-10(b): sin importes enviados (al abrir), la sugerencia: de la factura más vieja a la más nueva hasta agotar lo disponible. Si hace
+        // poco se aplicó este saldo (B-1), no se sugiere nada: volver con «Atrás» y enviar no tiene que repetir la aplicación sin que se note.
+        private static List<ImputacionRequest> ImportesAlAbrir(List<ImputacionRequest>? enviadas, List<ComprobanteProveedorItem> pendientes,
+            decimal disponible, AvisoOperacionRecienteViewModel? reciente) =>
+            enviadas ?? (reciente is null ? CuentaPorPagarUiHelper.SugerenciaSaldoAFavor(pendientes, disponible) : new List<ImputacionRequest>());
 
         private async Task<AplicarAnticipoViewModel?> ArmarAplicacionAnticipoAsync(
             int anticipoId, List<ImputacionRequest>? previas, string? clave)
@@ -530,14 +550,16 @@ namespace TheBuryProject.Controllers
             if (anticipo is null)
                 return null;
 
+            var pendientes = await _service.ObtenerPendientesAsync(anticipo.ProveedorId);
+            var reciente = AvisoOperacionRecienteViewModel.AlAplicar(
+                await _service.ObtenerAplicacionRecienteDeAnticipoAsync(anticipoId), _currentUser.GetUsername());
             return new AplicarAnticipoViewModel
             {
                 Anticipo = anticipo,
-                Pendientes = await _service.ObtenerPendientesAsync(anticipo.ProveedorId),
-                Imputaciones = previas ?? new List<ImputacionRequest>(),
+                Pendientes = pendientes,
+                Imputaciones = ImportesAlAbrir(previas, pendientes, anticipo.Anulado ? 0m : anticipo.SaldoSinAplicar, reciente),
                 ClaveIdempotencia = string.IsNullOrWhiteSpace(clave) ? Guid.NewGuid().ToString("N") : clave,
-                Reciente = AvisoOperacionRecienteViewModel.AlAplicar(
-                    await _service.ObtenerAplicacionRecienteDeAnticipoAsync(anticipoId), _currentUser.GetUsername())
+                Reciente = reciente
             };
         }
 
@@ -548,14 +570,17 @@ namespace TheBuryProject.Controllers
             if (nc is null || nc.Cabecera.Tipo != TipoComprobanteProveedor.NotaCredito)
                 return null;
 
+            var pendientes = await _service.ObtenerPendientesAsync(nc.Cabecera.ProveedorId);
+            var reciente = AvisoOperacionRecienteViewModel.AlAplicar(
+                await _service.ObtenerAplicacionRecienteDeNotaCreditoAsync(notaCreditoId), _currentUser.GetUsername());
+            var disponible = nc.Cabecera.Estado == EstadoComprobanteProveedor.Anulado ? 0m : nc.Cabecera.SaldoPendiente;
             return new ImputarNotaCreditoViewModel
             {
                 NotaCredito = nc.Cabecera,
-                Pendientes = await _service.ObtenerPendientesAsync(nc.Cabecera.ProveedorId),
-                Imputaciones = previas ?? new List<ImputacionRequest>(),
+                Pendientes = pendientes,
+                Imputaciones = ImportesAlAbrir(previas, pendientes, disponible, reciente),
                 ClaveIdempotencia = string.IsNullOrWhiteSpace(clave) ? Guid.NewGuid().ToString("N") : clave,
-                Reciente = AvisoOperacionRecienteViewModel.AlAplicar(
-                    await _service.ObtenerAplicacionRecienteDeNotaCreditoAsync(notaCreditoId), _currentUser.GetUsername())
+                Reciente = reciente
             };
         }
 

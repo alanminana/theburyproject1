@@ -1,5 +1,6 @@
 using System.Globalization;
 using TheBuryProject.Helpers;
+using TheBuryProject.Models.Enums;
 using TheBuryProject.Services;
 using TheBuryProject.Services.Models;
 
@@ -38,31 +39,82 @@ namespace TheBuryProject.ViewModels
         public bool DesdeOrden => Orden is not null;
     }
 
-    public class PagoProveedorFormViewModel
+    /// <summary>
+    /// Tanda 3 de Proveedores (S-03, CXP-16): «Registrar pago» tiene dos modos, «Pagar facturas» (<see cref="PagoProveedorFormViewModel"/>,
+    /// Pagar_tw) y «Adelantar dinero» (<see cref="AnticipoFormViewModel"/>, Anticipar_tw). Lo común a los dos: el proveedor con su CUIT,
+    /// «Le debés», lo que está a favor, los cheques y las cuentas de pago (parciales _PagoEncabezado y _PagoComoPagas). Cada modo envía a
+    /// su acción de siempre, con su propia clave de idempotencia. Solo presentación: el servidor valida todo.
+    /// </summary>
+    public abstract class PagoProveedorModoViewModel
     {
-        public PagoProveedorRequest Datos { get; set; } = new();
-        public List<ProveedorOpcion> Proveedores { get; set; } = new();
         public ProveedorOpcion? Proveedor { get; set; }
-        public List<ComprobanteProveedorItem> Pendientes { get; set; } = new();
+        /// <summary>El CUIT para mostrar junto al nombre («30-00000002-3» o «pendiente»); null mientras no hay proveedor.</summary>
+        public string? ProveedorCuit { get; set; }
+        /// <summary>«Le debés» con el proveedor elegido (S-02); null mientras no hay proveedor.</summary>
+        public DeudaConProveedor? Deuda { get; set; }
+        /// <summary>P-02: notas de crédito con saldo sin usar, para «Tenés $ X a favor».</summary>
+        public List<ComprobanteProveedorItem> NotasCreditoAFavor { get; set; } = new();
+        /// <summary>P-02: anticipos vigentes con saldo sin aplicar, para «Tenés $ X a favor».</summary>
+        public List<AnticipoProveedorItem> AnticiposAFavor { get; set; } = new();
         public List<ChequeOpcion> Cheques { get; set; } = new();
         /// <summary>Orígenes de fondos activos (Tesorería administrativa).</summary>
         public List<OrigenFondosItem> Origenes { get; set; } = new();
+        /// <summary>S-03: el origen del último pago o anticipo de quien está pagando; va primero en la lista, sin elegirlo.</summary>
+        public int? UltimoOrigenUsadoId { get; set; }
         /// <summary>B-1: pago o anticipo a este proveedor registrado hace poco; null si no hay.</summary>
         public AvisoOperacionRecienteViewModel? Reciente { get; set; }
-        /// <summary>«Le debés» con el proveedor elegido (S-02); null mientras no hay proveedor.</summary>
-        public DeudaConProveedor? Deuda { get; set; }
+        /// <summary>true al abrir la pantalla; false al volver de un envío rechazado, que conserva lo elegido.</summary>
+        public bool AlAbrir { get; set; }
+        /// <summary>true en «Adelantar dinero».</summary>
+        public abstract bool EsAdelanto { get; }
+        public decimal AFavor => NotasCreditoAFavor.Sum(n => n.SaldoPendiente) + AnticiposAFavor.Sum(a => a.SaldoSinAplicar);
+
+        /// <summary>La columna «Cómo pagás» (_PagoComoPagas) con los datos del modo.</summary>
+        public abstract PagoComoPagasVista ComoPagas();
+
+        protected PagoComoPagasVista ComoPagas(MedioPagoProveedor medio, int? chequeId, int? origenFondosId, DateTime? fecha,
+            string? referencia, string? observaciones) =>
+            new(EsAdelanto, medio, chequeId, fecha, referencia, observaciones, Cheques,
+                CuentaPorPagarUiHelper.OpcionesOrigen(Origenes, UltimoOrigenUsadoId, origenFondosId, AlAbrir));
     }
 
-    public class AnticipoFormViewModel
+    public class PagoProveedorFormViewModel : PagoProveedorModoViewModel
+    {
+        public PagoProveedorRequest Datos { get; set; } = new();
+        public List<ComprobanteProveedorItem> Pendientes { get; set; } = new();
+        /// <summary>La factura que se eligió para pagar (<c>Pagar?comprobanteId=</c>): va primera y la vuelta de «Usar en facturas» la conserva.</summary>
+        public int? ComprobanteId { get; set; }
+        public override bool EsAdelanto => false;
+
+        public override PagoComoPagasVista ComoPagas() =>
+            ComoPagas(Datos.Medio, Datos.ChequeId, Datos.OrigenFondosId, Datos.Fecha, Datos.Referencia, Datos.Observaciones);
+    }
+
+    public class AnticipoFormViewModel : PagoProveedorModoViewModel
     {
         public AnticipoProveedorRequest Datos { get; set; } = new();
-        public List<ProveedorOpcion> Proveedores { get; set; } = new();
-        public ProveedorOpcion? Proveedor { get; set; }
-        public List<ChequeOpcion> Cheques { get; set; } = new();
-        public List<OrigenFondosItem> Origenes { get; set; } = new();
-        /// <summary>B-1: pago o anticipo a este proveedor registrado hace poco; null si no hay.</summary>
-        public AvisoOperacionRecienteViewModel? Reciente { get; set; }
+        public override bool EsAdelanto => true;
+
+        public override PagoComoPagasVista ComoPagas() =>
+            ComoPagas(Datos.Medio, Datos.ChequeId, Datos.OrigenFondosId, Datos.Fecha, Datos.Referencia, Datos.Observaciones);
     }
+
+    /// <summary>
+    /// La columna «Cómo pagás» del pago y del adelanto (parcial <c>_PagoComoPagas</c>): medio, cheque emitido, cuenta de pago, fecha,
+    /// referencia y observaciones, con los mismos nombres de campo en los dos modos.
+    /// </summary>
+    public sealed record PagoComoPagasVista(
+        bool EsAdelanto,
+        MedioPagoProveedor Medio,
+        int? ChequeId,
+        DateTime? Fecha,
+        string? Referencia,
+        string? Observaciones,
+        IReadOnlyList<ChequeOpcion> Cheques,
+        IReadOnlyList<OpcionOrigenFondos> Origenes);
+
+    /// <summary>Una cuenta de pago en la lista «Origen de los fondos»: su texto («Banco (la última que usaste)») y si va elegida.</summary>
+    public sealed record OpcionOrigenFondos(int Id, string Texto, bool Elegida);
 
     public class AplicarAnticipoViewModel
     {
@@ -96,6 +148,69 @@ namespace TheBuryProject.ViewModels
         public string ClaveIdempotencia { get; set; } = string.Empty;
         /// <summary>B-1: aplicación de esta nota de crédito registrada hace poco; null si no hay.</summary>
         public AvisoOperacionRecienteViewModel? Reciente { get; set; }
+    }
+
+    /// <summary>
+    /// S-10(b) (§8.7 del plan de Proveedores): «Usar saldo a favor», la misma pantalla para una nota de crédito (ImputarNotaCredito_tw) y
+    /// para un adelanto (AplicarAnticipo_tw), en el parcial <c>_UsarSaldoAFavor</c>. Cada una envía a su acción de siempre
+    /// (<see cref="Accion"/>), con sus campos de siempre. Solo presentación: el servidor valida que nada supere el saldo de la factura ni
+    /// lo disponible.
+    /// </summary>
+    public sealed class UsarSaldoAFavorVista
+    {
+        /// <summary>La acción del POST y su id: <c>AplicarAnticipo</c> o <c>ImputarNotaCredito</c>.</summary>
+        public string Accion { get; init; } = string.Empty;
+        public int Id { get; init; }
+        /// <summary>true para un adelanto (anticipo); false para una nota de crédito.</summary>
+        public bool EsAdelanto { get; init; }
+        /// <summary>«la nota de crédito NC-1» o «el adelanto del 15/12/2026».</summary>
+        public string Nombre { get; init; } = string.Empty;
+        public string ProveedorNombre { get; init; } = string.Empty;
+        public decimal Disponible { get; init; }
+        /// <summary>Por qué no se puede usar (anulado o sin saldo); null si se puede.</summary>
+        public string? NoSePuede { get; init; }
+        /// <summary>La pantalla del saldo a favor (<c>Detalle</c> o <c>Anticipo</c>), para la miga, «Cancelar» y «Volver a …».</summary>
+        public string AccionDelSaldo { get; init; } = string.Empty;
+        public string TextoMiga { get; init; } = string.Empty;
+        public string TextoVolverAlSaldo { get; init; } = string.Empty;
+        public List<ComprobanteProveedorItem> Pendientes { get; init; } = new();
+        /// <summary>Los importes que se muestran: lo enviado si el servidor lo rechazó, o la sugerencia al abrir.</summary>
+        public List<ImputacionRequest> Imputaciones { get; init; } = new();
+        public string ClaveIdempotencia { get; init; } = string.Empty;
+        public AvisoOperacionRecienteViewModel? Reciente { get; init; }
+
+        public string Titulo => $"Usar {Nombre} de {ProveedorNombre}";
+
+        public static UsarSaldoAFavorVista DeAnticipo(AplicarAnticipoViewModel vm)
+        {
+            var a = vm.Anticipo;
+            return new()
+            {
+                Accion = "AplicarAnticipo", Id = a.Id, EsAdelanto = true,
+                Nombre = "el adelanto del " + CuentaPorPagarUiHelper.Fecha(a.Fecha), ProveedorNombre = a.ProveedorNombre,
+                Disponible = a.SaldoSinAplicar,
+                NoSePuede = a.Anulado ? "El anticipo está anulado: no se puede aplicar."
+                    : a.SaldoSinAplicar <= 0m ? "El anticipo no tiene saldo a favor sin aplicar." : null,
+                AccionDelSaldo = "Anticipo", TextoMiga = "Anticipo del " + CuentaPorPagarUiHelper.Fecha(a.Fecha),
+                TextoVolverAlSaldo = "Volver al anticipo",
+                Pendientes = vm.Pendientes, Imputaciones = vm.Imputaciones, ClaveIdempotencia = vm.ClaveIdempotencia, Reciente = vm.Reciente
+            };
+        }
+
+        public static UsarSaldoAFavorVista DeNotaCredito(ImputarNotaCreditoViewModel vm)
+        {
+            var nc = vm.NotaCredito;
+            return new()
+            {
+                Accion = "ImputarNotaCredito", Id = nc.Id, EsAdelanto = false,
+                Nombre = "la nota de crédito " + nc.NumeroComprobante, ProveedorNombre = nc.ProveedorNombre,
+                Disponible = nc.SaldoPendiente,
+                NoSePuede = nc.Estado == EstadoComprobanteProveedor.Anulado ? "La nota de crédito está anulada: no se puede aplicar."
+                    : nc.SaldoPendiente <= 0m ? "La nota de crédito no tiene saldo sin aplicar." : null,
+                AccionDelSaldo = "Detalle", TextoMiga = nc.NumeroComprobante, TextoVolverAlSaldo = "Volver a la nota de crédito",
+                Pendientes = vm.Pendientes, Imputaciones = vm.Imputaciones, ClaveIdempotencia = vm.ClaveIdempotencia, Reciente = vm.Reciente
+            };
+        }
     }
 
     /// <summary>

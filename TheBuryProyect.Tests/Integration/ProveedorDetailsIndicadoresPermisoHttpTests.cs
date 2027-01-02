@@ -288,7 +288,7 @@ public class ProveedorDetailsIndicadoresPermisoHttpTests(CustomWebApplicationFac
         static string Importe(decimal valor) => CuentaPorPagarUiHelper.Moneda(valor).Replace(' ', '\u00a0');
         Assert.Equal(
             $"Facturas sin pagar {Importe(5_013.57m)} \u2212 a favor tuyo {Importe(749.35m)} " +
-            $"(notas de crédito {Importe(431.29m)} · anticipos {Importe(318.06m)})",
+            $"(notas de crédito {Importe(431.29m)} · adelantos {Importe(318.06m)})",
             System.Net.WebUtility.HtmlDecode(Regex.Match(principal.Value, "data-le-debes-desglose>([^<]+)</dd>").Groups[1].Value));
         Assert.Contains($"href=\"/CuentaPorPagar/EstadoCuenta?proveedorId={id}\"", html);
         Assert.Contains("data-ayuda-ancla=\"proveedores-ver-cuenta\"", html);
