@@ -26,11 +26,12 @@ public class AccesibilidadEstructuraContractTests
     }
 
     [Fact]
-    public void LosFiltrosDeCajas_SonUnGrupoDeBotones_NoUnTablist()
+    public void LosFiltrosDeCajas_SonUnGrupoEnMasFiltros_NoUnTablist()
     {
         var vista = Leer("Views", "Caja", "Index_tw.cshtml");
 
-        Assert.Contains("role=\"group\" aria-label=\"Filtrar cajas\"", vista);
+        // «Mostrar» va en la ventana de «Más filtros» (formato del listado de Clientes): un grupo con nombre, no pestañas.
+        Assert.Contains("popover=\"auto\" role=\"group\" aria-label=\"Filtrar cajas\"", vista);
         Assert.DoesNotContain("role=\"tablist\" aria-label=\"Filtrar cajas\"", vista);
     }
 
@@ -53,7 +54,7 @@ public class AccesibilidadEstructuraContractTests
     [Theory]
     [InlineData("Views/Cliente/Create_tw.cshtml", "aria-level=\"2\">Recordá")]
     [InlineData("Views/Credito/Index_tw.cshtml", "<h3 aria-level=\"2\">Sin resultados")]
-    [InlineData("Views/Caja/Historial_tw.cshtml", "<h3 aria-level=\"2\">Sin cierres")]
+    [InlineData("Views/Caja/Historial_tw.cshtml", "<h3 class=\"erp-vacio__titulo\">Sin cierres")]
     [InlineData("Views/Caja/RegistrarMovimiento_tw.cshtml", "aria-level=\"2\">Impacto en la caja")]
     [InlineData("Views/Caja/RegistrarMovimiento_tw.cshtml", "aria-level=\"2\">Buenas prácticas")]
     public void LosEncabezadosSecundarios_NoSaltanDeNivel(string ruta, string esperado)

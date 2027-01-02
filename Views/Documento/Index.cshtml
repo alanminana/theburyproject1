@@ -6,18 +6,7 @@
     ViewData["Title"] = "Documentos emitidos";
     var tipos = (List<TheBuryProject.Models.Entities.TipoDocumento>)ViewBag.Tipos;
     var filtro = (TheBuryProject.Services.Interfaces.DocumentoFiltro)ViewBag.Filtro;
-    int total = ViewBag.Total;
-    var tamano = Math.Clamp(filtro.Tamano, 5, 100);
-    var pagina = Math.Max(1, filtro.Pagina);
-    var paginas = Math.Max(1, (int)Math.Ceiling(total / (double)tamano));
-    var conteos = (Dictionary<VistaDocumento, int>)ViewBag.ConteoVistas;
-    var vistas = new (VistaDocumento Vista, string Texto, string Icono)[]
-    {
-        (VistaDocumento.Todos, "Todos", "list"),
-        (VistaDocumento.Pendientes, "Pendientes de firma", "edit_note"),
-        (VistaDocumento.Finalizados, "Finalizados", "task_alt"),
-        (VistaDocumento.Anulados, "Anulados", "block")
-    };
+    // «Estado» solo en las vistas con más de un estado posible (Pendientes de firma tiene uno solo).
     var estadosVista = filtro.Vista switch
     {
         VistaDocumento.Finalizados => new[] { EstadoDocumentoGenerado.Generado, EstadoDocumentoGenerado.Firmado },
@@ -25,205 +14,112 @@
         VistaDocumento.Pendientes => Array.Empty<EstadoDocumentoGenerado>(),
         _ => Enum.GetValues<EstadoDocumentoGenerado>()
     };
-    var hayFiltroSecundario = filtro.TipoDocumentoId.HasValue || filtro.Estado.HasValue || filtro.Desde.HasValue || filtro.Hasta.HasValue;
-    int? VistaRuta(VistaDocumento v) => v == VistaDocumento.Todos ? null : (int)v;
+    var enPanel = (filtro.TipoDocumentoId.HasValue ? 1 : 0) + (filtro.Estado.HasValue ? 1 : 0) + (filtro.Desde.HasValue ? 1 : 0) + (filtro.Hasta.HasValue ? 1 : 0);
     var puedeConfig = User.TienePermiso("documentos", "managetemplates");
     var puedeReimprimir = User.TienePermiso("documentos", "reprint");
-    var restringidos = ViewBag.DocumentosRestringidos as IReadOnlySet<int> ?? new HashSet<int>();
-    // Los enlaces a la operación respetan el permiso de ver de cada módulo; sin él se muestra el dato como texto.
-    var puedeVerVentas = User.TienePermiso("ventas", "view");
-    var puedeVerCotizaciones = User.TienePermiso("cotizaciones", "view");
-    var puedeVerCreditos = User.TienePermiso("creditos", "view");
 }
 
 @section Styles {
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/documentos-module.css" asp-append-version="true" />
 }
 
-<div class="doc-module">
+<div class="erp-legible erp-listado doc-listado">
     <partial name="_Volver" />
-    <header class="doc-head">
-        <div class="doc-head-text">
-            <h1 class="doc-title">Documentos emitidos</h1>
-            <p class="doc-sub">Registro histórico de contratos, pagarés, recibos y demás documentos del sistema: ver@(puedeReimprimir ? " o reimprimir" : "") muestra siempre el contenido original.</p>
+
+    <header class="erp-encabezado">
+        <div class="erp-encabezado__texto">
+            <h1 class="erp-encabezado__titulo">Documentos emitidos</h1>
+            <p class="doc-listado__sub">Registro histórico de contratos, pagarés, recibos y demás documentos del sistema: ver@(puedeReimprimir ? " o reimprimir" : "") muestra siempre el contenido original.</p>
         </div>
         @if (puedeConfig)
         {
-            <a asp-controller="DocumentosConfig" asp-action="Plantillas" class="doc-btn">
-                <span class="material-symbols-outlined" aria-hidden="true">tune</span><span>Configurar plantillas y reglas</span>
-            </a>
+            <div class="erp-encabezado__acciones">
+                <a asp-controller="DocumentosConfig" asp-action="Plantillas" class="btn-erp-secondary no-underline">
+                    <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+                    Configurar plantillas y reglas
+                </a>
+            </div>
         }
     </header>
 
     <partial name="~/Views/DocumentosConfig/_Flash.cshtml" />
 
-    <nav class="doc-tabs" data-ayuda-ancla="documentos-vistas" aria-label="Estado de los documentos">
-        @foreach (var v in vistas)
-        {
-            <a asp-action="Index" class="doc-tab" aria-current="@(filtro.Vista == v.Vista ? "page" : null)"
-               asp-route-Vista="@VistaRuta(v.Vista)"
-               asp-route-Texto="@filtro.Texto" asp-route-TipoDocumentoId="@filtro.TipoDocumentoId"
-               asp-route-Desde="@filtro.Desde?.ToString("yyyy-MM-dd")" asp-route-Hasta="@filtro.Hasta?.ToString("yyyy-MM-dd")">
-                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">@v.Icono</span>@v.Texto
-                <span class="doc-muted">(@conteos.GetValueOrDefault(v.Vista))</span>
-            </a>
-        }
-    </nav>
+    <section class="card-erp-panel" aria-labelledby="documentos-lista-titulo">
+        <h2 id="documentos-lista-titulo" class="sr-only">Listado de documentos</h2>
 
-    <section class="doc-card">
-        <form method="get" class="doc-filtros" data-ayuda-ancla="documentos-filtros" role="search" aria-label="Filtrar documentos">
-            <input type="hidden" name="Vista" value="@((int)filtro.Vista)" />
-            <div class="doc-field doc-field-texto">
-                <label for="Texto">Número o cliente</label>
-                <input id="Texto" name="Texto" value="@filtro.Texto" class="doc-input" maxlength="100" />
-            </div>
-            <button type="button" class="doc-filtros-toggle" data-doc-filtros-toggle aria-expanded="true" aria-controls="doc-filtros-mas">
-                <span class="material-symbols-outlined" aria-hidden="true">filter_list</span>Más filtros
-            </button>
-            <div class="doc-filtros-mas-body" id="doc-filtros-mas" data-doc-filtros-body data-activo="@(hayFiltroSecundario ? "1" : "0")">
-                <div class="doc-field">
-                    <label for="TipoDocumentoId">Tipo</label>
-                    <select id="TipoDocumentoId" name="TipoDocumentoId" class="doc-select">
-                        <option value="">Todos</option>
-                        @foreach (var t in tipos)
-                        {
-                            <option value="@t.Id" selected="@(filtro.TipoDocumentoId == t.Id)">@t.Nombre</option>
-                        }
-                    </select>
-                </div>
-                @if (estadosVista.Length > 1)
+        <div class="erp-listado__barra erp-listado__barra--busqueda">
+            @* Búsqueda en vivo (erp-listado.js): pide solo la región de resultados con ?parcial=true. La vista viaja oculta (se elige
+               con los filtros rápidos de la región); el tipo, el estado y las fechas, en «Más filtros». Cambiar algo vuelve a la página 1. *@
+            <form id="documentos-filtros-form" method="get" asp-action="Index" data-listado="documentos-resultados"
+                  class="erp-listado__buscar" role="search" aria-label="Buscar y filtrar documentos" data-ayuda-ancla="documentos-filtros">
+                @if (filtro.Vista != VistaDocumento.Todos)
                 {
-                    <div class="doc-field">
-                        <label for="Estado">Estado</label>
-                        <select id="Estado" name="Estado" class="doc-select">
-                            <option value="">Todos</option>
-                            @foreach (var e in estadosVista)
-                            {
-                                <option value="@((int)e)" selected="@(filtro.Estado == e)">@EstadoTexto(e)</option>
-                            }
-                        </select>
-                    </div>
+                    <input type="hidden" name="Vista" value="@((int)filtro.Vista)" />
                 }
-                <div class="doc-field">
-                    <label for="Desde">Desde</label>
-                    <input id="Desde" name="Desde" type="date" value="@filtro.Desde?.ToString("yyyy-MM-dd")" class="doc-input" />
+                @if (filtro.Tamano != 25)
+                {
+                    <input type="hidden" name="Tamano" value="@filtro.Tamano" />
+                }
+                <div class="erp-listado__campo">
+                    <span class="material-symbols-outlined" aria-hidden="true">search</span>
+                    <label class="sr-only" for="Texto">Número o cliente</label>
+                    <input id="Texto" name="Texto" value="@filtro.Texto" type="search" class="input-erp" maxlength="100"
+                           placeholder="Número o cliente" autocomplete="off" />
                 </div>
-                <div class="doc-field">
-                    <label for="Hasta">Hasta</label>
-                    <input id="Hasta" name="Hasta" type="date" value="@filtro.Hasta?.ToString("yyyy-MM-dd")" class="doc-input" />
-                </div>
-            </div>
-            <div class="doc-actions">
-                <button type="submit" class="doc-btn doc-btn-primary">Filtrar</button>
-                <a asp-action="Index" asp-route-Vista="@VistaRuta(filtro.Vista)" class="doc-btn">Limpiar</a>
-            </div>
-        </form>
-    </section>
+                <button type="button" class="btn-erp-ghost" data-ayuda-ancla="documentos-mas-filtros" popovertarget="documentos-filtros">
+                    <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+                    @* En el teléfono, «Filtros»: deja lugar a la búsqueda en el mismo renglón. *@
+                    <span class="erp-listado__texto-largo">Más filtros</span><span class="erp-listado__texto-corto">Filtros</span>@(enPanel > 0 ? $" ({enPanel})" : "")
+                </button>
 
-    <section class="doc-card">
-        @if (Model.Count == 0)
-        {
-            <p class="doc-muted">No hay documentos para los filtros elegidos.</p>
-        }
-        else
-        {
-            <div class="doc-table-wrap">
-                <table class="doc-table" data-erp-cards>
-                    <thead><tr><th data-card="title">Número</th><th data-card="half">Documento</th><th>Cliente</th><th data-card="half">Operación</th><th data-card="half">Fecha</th><th data-card="half">Estado</th><th data-card="actions"><span class="sr-only">Acciones</span></th></tr></thead>
-                    <tbody>
-                    @foreach (var d in Model)
-                    {
-                        <tr>
-                            <td class="doc-mono">@d.Numero</td>
-                            <td>@d.TipoDocumento.Nombre</td>
-                            <td>@(d.Cliente != null ? $"{d.Cliente.Apellido}, {d.Cliente.Nombre}" : "—")</td>
-                            <td>
-                                @if (d.VentaId != null)
+                <div id="documentos-filtros" class="erp-menu erp-listado__filtros" popover="auto" role="group" aria-label="Más filtros">
+                    <div class="erp-campos">
+                        <div class="erp-campo">
+                            <label for="TipoDocumentoId">Tipo</label>
+                            <select id="TipoDocumentoId" name="TipoDocumentoId" class="select-erp">
+                                <option value="">Todos</option>
+                                @foreach (var t in tipos)
                                 {
-                                    if (puedeVerVentas) { <a asp-controller="Venta" asp-action="Details" asp-route-id="@d.VentaId">Venta #@d.VentaId</a> }
-                                    else { <text>Venta #@d.VentaId</text> }
+                                    <option value="@t.Id" selected="@(filtro.TipoDocumentoId == t.Id)">@t.Nombre</option>
                                 }
-                                else if (d.CotizacionId != null)
-                                {
-                                    if (puedeVerCotizaciones) { <a asp-controller="Cotizacion" asp-action="Detalles" asp-route-id="@d.CotizacionId">Cotización #@d.CotizacionId</a> }
-                                    else { <text>Cotización #@d.CotizacionId</text> }
-                                }
-                                else { <text>—</text> }
-                                @if (d.PagoCuotaId != null)
-                                {
-                                    <div class="doc-muted">
-                                        Pago #@d.PagoCuotaId
-                                        @if (d.CreditoId != null)
-                                        {
-                                            <text> · </text>
-                                            if (puedeVerCreditos) { <a asp-controller="Credito" asp-action="Details" asp-route-id="@d.CreditoId">Crédito #@d.CreditoId</a> }
-                                            else { <text>Crédito #@d.CreditoId</text> }
-                                        }
-                                    </div>
-                                }
-                            </td>
-                            <td class="doc-fecha">@d.FechaGeneracionUtc.AHoraComercial().ToString("dd/MM/yyyy HH:mm")</td>
-                            <td><span class="@ChipClase(d.Estado)">@EstadoTexto(d.Estado)</span></td>
-                            <td>
-                                <div class="doc-actions">
-                                    @if (restringidos.Contains(d.Id))
+                            </select>
+                        </div>
+                        @if (estadosVista.Length > 1)
+                        {
+                            <div class="erp-campo">
+                                <label for="Estado">Estado</label>
+                                <select id="Estado" name="Estado" class="select-erp">
+                                    <option value="">Todos</option>
+                                    @foreach (var e in estadosVista)
                                     {
-                                        <span class="doc-muted" data-doc-restringido title="Contiene descuentos comerciales: requiere el permiso «Aplicar descuentos».">Restringido</span>
+                                        <option value="@((int)e)" selected="@(filtro.Estado == e)">@EstadoTexto(e)</option>
                                     }
-                                    else
-                                    {
-                                        <a class="doc-btn" data-ayuda-ancla="documentos-ver" target="_blank" rel="noopener" asp-action="Ver" asp-route-id="@d.Id">Ver</a>
-                                        @if (puedeReimprimir)
-                                        {
-                                            <form method="post" class="doc-inline-form" target="_blank" asp-action="Reimprimir">
-                                                @Html.AntiForgeryToken()
-                                                <input type="hidden" name="ids" value="@d.Id" />
-                                                <button type="submit" class="doc-btn" data-ayuda-ancla="documentos-imprimir">Imprimir</button>
-                                            </form>
-                                        }
-                                    }
-                                </div>
-                            </td>
-                        </tr>
-                    }
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="doc-actions doc-actions-between">
-                <span class="doc-muted">@total documento(s) · página @pagina de @paginas</span>
-                <div class="doc-actions">
-                    @if (pagina > 1)
-                    {
-                        <a class="doc-btn" asp-action="Index" asp-route-Texto="@filtro.Texto" asp-route-TipoDocumentoId="@filtro.TipoDocumentoId"
-                           asp-route-Estado="@(filtro.Estado.HasValue ? (int?)filtro.Estado.Value : null)" asp-route-Vista="@VistaRuta(filtro.Vista)" asp-route-Desde="@filtro.Desde?.ToString("yyyy-MM-dd")" asp-route-Hasta="@filtro.Hasta?.ToString("yyyy-MM-dd")"
-                           asp-route-Pagina="@(pagina - 1)" asp-route-Tamano="@tamano">Anterior</a>
-                    }
-                    @if (pagina < paginas)
-                    {
-                        <a class="doc-btn" asp-action="Index" asp-route-Texto="@filtro.Texto" asp-route-TipoDocumentoId="@filtro.TipoDocumentoId"
-                           asp-route-Estado="@(filtro.Estado.HasValue ? (int?)filtro.Estado.Value : null)" asp-route-Vista="@VistaRuta(filtro.Vista)" asp-route-Desde="@filtro.Desde?.ToString("yyyy-MM-dd")" asp-route-Hasta="@filtro.Hasta?.ToString("yyyy-MM-dd")"
-                           asp-route-Pagina="@(pagina + 1)" asp-route-Tamano="@tamano">Siguiente</a>
-                    }
+                                </select>
+                            </div>
+                        }
+                        <div class="erp-campo">
+                            <label for="Desde">Desde</label>
+                            <input id="Desde" name="Desde" type="date" value="@filtro.Desde?.ToString("yyyy-MM-dd")" class="input-erp" />
+                        </div>
+                        <div class="erp-campo">
+                            <label for="Hasta">Hasta</label>
+                            <input id="Hasta" name="Hasta" type="date" value="@filtro.Hasta?.ToString("yyyy-MM-dd")" class="input-erp" />
+                        </div>
+                    </div>
+                    <div class="erp-listado__filtros-pie">
+                        <button type="submit" class="btn-erp-primary">Aplicar filtros</button>
+                    </div>
                 </div>
-            </div>
-        }
+            </form>
+        </div>
+
+        <partial name="_DocumentosResultados" model="Model" />
     </section>
 </div>
 
 <partial name="_AyudaDocumentos" />
 
 @section Scripts {
-    <script>
-        (function () {
-            var btn = document.querySelector('[data-doc-filtros-toggle]');
-            var body = document.querySelector('[data-doc-filtros-body]');
-            if (!btn || !body) return;
-            var mobile = window.matchMedia('(max-width: 720px)');
-            function set(open) { body.classList.toggle('is-collapsed', !open); btn.setAttribute('aria-expanded', open ? 'true' : 'false'); }
-            btn.addEventListener('click', function () { set(body.classList.contains('is-collapsed')); });
-            function sync() { set(!mobile.matches || body.getAttribute('data-activo') === '1'); }
-            sync(); mobile.addEventListener('change', sync);
-        })();
-    </script>
+    <script src="~/js/erp-listado.js" asp-append-version="true"></script>
 }

@@ -1,6 +1,6 @@
 @* Guía «Crear, cambiar o dar de baja una caja» (CatalogoAyuda: caja-administrar). Única fuente del texto. Describe la sección «Tus cajas» de
-   Views/Caja/Index_tw.cshtml (filtros, «Nueva caja», «Crear primera caja», el lápiz deshabilitado con turno abierto, «Eliminar», «Reactivar» y
-   «Eliminar permanentemente» de las archivadas), Views/Caja/_CreateModal_tw.cshtml y _EditModal_tw.cshtml (panel lateral; «Usuarios
+   Views/Caja/Index_tw.cshtml (formato del listado de Clientes: «Mostrar» en «Más filtros», «Nueva caja», «Crear primera caja», «Editar» apagado
+   con turno abierto, «Eliminar» en el «Más» de la fila, «Reactivar» y «Eliminar permanentemente» de las archivadas), Views/Caja/_CreateModal_tw.cshtml y _EditModal_tw.cshtml (panel lateral; «Usuarios
    habilitados» solo en la edición), wwwroot/js/caja-index.js, CajaController.Create/Edit/Delete (caja.create / caja.update / caja.delete) y
    CajaService (código único; no se desactiva ni se elimina una caja abierta; eliminar la oculta para siempre: IsDeleted, sin forma de
    recuperarla en pantalla; sus turnos y cierres no se borran). No usa importes. *@
@@ -17,7 +17,7 @@
 
 <h3>Elegir quién usa la caja</h3>
 <ol class="lp-pasos">
-    <li>En <strong>«Tus cajas»</strong>, tocá <strong>«Editar»</strong> (el lápiz) en la fila de la caja. Mientras la caja tiene un turno abierto, en la lista de la computadora el lápiz se ve apagado: cambiala cuando esté cerrada.</li>
+    <li>En <strong>«Tus cajas»</strong>, tocá <strong>«Editar»</strong> en la fila de la caja. Mientras la caja tiene un turno abierto, <strong>«Editar»</strong> se ve apagado: cambiala cuando esté cerrada.</li>
     <li>En <strong>«Usuarios habilitados»</strong>, marcá a las personas que pueden abrir y operar esta caja. Solo aparecen las que tienen el rol Cajero o Vendedor.</li>
     <li>Si hace falta, cambiá también los datos de la caja.</li>
     <li>Tocá <strong>«Guardar cambios»</strong>.</li>
@@ -27,13 +27,13 @@
 <h3>Dejar de usar una caja</h3>
 <ol class="lp-pasos">
     <li>Tocá <strong>«Editar»</strong> en su fila, apagá <strong>«Caja activa»</strong> y tocá <strong>«Guardar cambios»</strong>.</li>
-    <li>La caja pasa al filtro <strong>«Archivadas»</strong>. Ya no se puede abrir, pero su historial queda.</li>
+    <li>La caja pasa a <strong>«Archivadas»</strong>. Ya no se puede abrir, pero su historial queda. Para verla, tocá <strong>«Más filtros»</strong>, elegí <strong>«Archivadas»</strong> en <strong>«Mostrar»</strong> y tocá <strong>«Aplicar filtros»</strong>.</li>
     <li>Para volver a usarla, en <strong>«Archivadas»</strong> tocá <strong>«Reactivar»</strong>. Se abre la edición: encendé <strong>«Caja activa»</strong> y tocá <strong>«Guardar cambios»</strong>.</li>
 </ol>
 
 <p class="lp-aviso">
     <span class="material-symbols-outlined" aria-hidden="true">warning</span>
-    <span><strong>Eliminar una caja no se puede deshacer desde la pantalla.</strong> <strong>«Eliminar»</strong> (el tacho) y <strong>«Eliminar permanentemente»</strong> la sacan de la lista para siempre; sus cierres anteriores no se borran. Si la caja tuvo movimientos, archivala en lugar de eliminarla.</span>
+    <span><strong>Eliminar una caja no se puede deshacer desde la pantalla.</strong> <strong>«Eliminar»</strong> y <strong>«Eliminar permanentemente»</strong>, en el <strong>«Más»</strong> de su fila, la sacan de la lista para siempre; sus cierres anteriores no se borran. Si la caja tuvo movimientos, archivala en lugar de eliminarla.</span>
 </p>
 
 <p class="lp-nota">Crear, cambiar y eliminar cajas son permisos distintos. Puede pasar que veas un botón y que el ERP no te deje terminar: pedí el permiso que falta a quien administra los usuarios.</p>

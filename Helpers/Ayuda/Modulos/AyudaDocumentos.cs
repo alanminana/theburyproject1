@@ -30,6 +30,10 @@ namespace TheBuryProject.Helpers.Ayuda
 
         private static string Ancla(string nombre) => $"[data-ayuda-ancla=\"documentos-{nombre}\"]";
 
+        // El listado de documentos emitidos: la búsqueda y «Más filtros» en la pantalla; las vistas, la tabla y las páginas en su región
+        // de resultados (se vuelve a pedir sola al buscar).
+        private static readonly string[] VistasListado = ["Views/Documento/Index.cshtml", "Views/Documento/_DocumentosResultados.cshtml"];
+
         private static readonly string[] VistasOperacion = [.. AyudaClientes.VistasCredito, Componente];
 
         private static readonly PasoRecorrido MasAcciones = new(Ancla("mas-acciones"), "Más acciones",
@@ -41,19 +45,19 @@ namespace TheBuryProject.Helpers.Ayuda
 
         public static readonly IReadOnlyList<RecorridoAyuda> Recorridos =
         [
-            new("documentos-buscar", "Buscar un documento", Introduccion, DocumentoIndex, [DocumentosVer], ["Views/Documento/Index.cshtml"],
+            new("documentos-buscar", "Buscar un documento", Introduccion, DocumentoIndex, [DocumentosVer], VistasListado,
                 [
                     new(Ancla("vistas"), "Las vistas",
                         "«Todos», «Pendientes de firma», «Finalizados» y «Anulados» separan los documentos por su estado. Cada una muestra cuántos hay."),
                     new(Ancla("filtros"), "Buscá",
-                        "Escribí el número del documento o el nombre del cliente en «Número o cliente». «Tipo», «Estado», «Desde» y «Hasta» afinan la búsqueda (en el celular, abrilos con «Más filtros»). «Filtrar» aplica lo que elegiste y «Limpiar» lo borra.",
+                        "Escribí el número del documento o el nombre del cliente en «Número o cliente»: la lista se achica mientras escribís. En «Más filtros» elegís el «Tipo», el «Estado» y las fechas «Desde» y «Hasta», y tocás «Aplicar filtros». Cada filtro aplicado queda arriba de la lista: tocalo para quitarlo.",
                         AccionPaso.Completar),
                     new(Ancla("ver"), "Mirarlo", "«Ver» abre el documento en otra pestaña, sin imprimir nada. El recorrido termina acá.")
                 ],
                 Requisito: new("al menos un documento emitido", "cotizacion-numerar")),
-            new("documentos-reimprimir", "Reimprimir un documento", Introduccion, DocumentoIndex, [DocumentosVer], ["Views/Documento/Index.cshtml"],
+            new("documentos-reimprimir", "Reimprimir un documento", Introduccion, DocumentoIndex, [DocumentosVer], VistasListado,
                 [
-                    new("#Texto", "Buscá", "Escribí el número del documento o el nombre del cliente.", AccionPaso.Completar),
+                    new("#Texto", "Buscá", "Escribí el número del documento o el nombre del cliente: la lista se achica mientras escribís.", AccionPaso.Completar),
                     new(Ancla("imprimir"), "Imprimir",
                         "Tocá «Imprimir» en su fila: abre la copia en otra pestaña y queda anotado que se volvió a imprimir. El recorrido termina acá: imprimís vos.")
                 ],
@@ -123,7 +127,7 @@ namespace TheBuryProject.Helpers.Ayuda
                  "anulados", "reemplazado"],
                 [DocumentosVer], [DocumentoIndex],
                 "~/Views/Ayuda/Guias/Documentos/_BuscarReimprimir.cshtml", "documentos-buscar", [],
-                ["Views/Documento/Index.cshtml", "Helpers/DocumentoGeneradoUi.cs", "Controllers/DocumentoController.cs (Index, Ver, Reimprimir)"],
+                [.. VistasListado, "Helpers/DocumentoGeneradoUi.cs", "Controllers/DocumentoController.cs (Index, Ver, Reimprimir)"],
                 OtrosRecorridos: ["documentos-reimprimir"]),
             new("documentos-imprimir-firmar", Clave, "Imprimir y firmar los documentos de una operación",
                 "Imprimir los documentos de una venta o un crédito y anotar quién los firmó.",

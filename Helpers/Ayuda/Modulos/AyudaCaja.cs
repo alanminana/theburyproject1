@@ -44,7 +44,7 @@ namespace TheBuryProject.Helpers.Ayuda
 
         private static readonly PasoRecorrido EditarCaja =
             new(Ancla("editar"), "Editar la caja",
-                "En «Tus cajas», tocá «Editar» (el lápiz) en la fila de la caja. Con un turno abierto el lápiz se ve apagado: cambiala cuando esté cerrada.",
+                "En «Tus cajas», tocá «Editar» en la fila de la caja. Con un turno abierto «Editar» se ve apagado: cambiala cuando esté cerrada.",
                 AccionPaso.Tocar);
 
         private static readonly PasoRecorrido GuardarCaja =
@@ -263,7 +263,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("form-guardar"), "Crear",
                         "Tocá «Crear caja». Crearla no abre ningún turno. El recorrido termina acá: creás vos.")
                 ],
-                // «Nueva caja», el lápiz y el tacho los ve quien administra cajas (Administrador, SuperAdmin o caja.update: EsAdminCaja).
+                // «Nueva caja», «Editar» y el «Más» de la fila los ve quien administra cajas (Administrador, SuperAdmin o caja.update: EsAdminCaja).
                 PermisosTarea: [CajaCrear, CajaEditar]),
             new("caja-editar", "Elegir quién usa una caja", Introduccion, CajaIndex, [CajaVer],
                 [VistaIndex, "Views/Caja/_EditModal_tw.cshtml"],
@@ -290,7 +290,11 @@ namespace TheBuryProject.Helpers.Ayuda
             new("caja-reactivar", "Reactivar una caja archivada", Introduccion, CajaIndex, [CajaVer],
                 [VistaIndex, "Views/Caja/_EditModal_tw.cshtml"],
                 [
-                    new("[data-filter=\"arch\"]", "Archivadas", "Tocá «Archivadas» para ver las cajas que dejaron de usarse.", AccionPaso.Tocar),
+                    // «Mostrar» filtra en el navegador (caja-index.js): «Aplicar filtros» no envía nada y anda durante el recorrido.
+                    new(Ancla("filtros"), "Más filtros", "En «Tus cajas», tocá «Más filtros».", AccionPaso.Tocar),
+                    new("#caja-filtros", "Las archivadas",
+                        "En «Mostrar» elegí «Archivadas» y tocá «Aplicar filtros»: la lista muestra las cajas que dejaron de usarse. Después tocá «Siguiente».",
+                        AccionPaso.Completar),
                     new(Ancla("reactivar"), "Reactivar", "Tocá «Reactivar» en la caja. Se abre su edición.", AccionPaso.Tocar),
                     new(Ancla("form-activa"), "Caja activa", "Encendé «Caja activa».", AccionPaso.Completar),
                     GuardarCaja
@@ -302,8 +306,9 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("tus-cajas"), "Elegí la caja",
                         "En «Tus cajas», buscá la caja que vas a eliminar. Si tuvo movimientos, mejor archivala: apagá «Caja activa» en su edición.",
                         AccionPaso.Completar),
+                    new(Ancla("mas"), "Más", "Tocá «Más» en la fila de la caja.", AccionPaso.Tocar),
                     new(Ancla("eliminar"), "Eliminar",
-                        "Tocá «Eliminar» (el tacho) y confirmá. No se deshace: la caja sale de la lista para siempre y sus cierres no se borran. Una archivada se elimina con «Eliminar permanentemente», en «Archivadas». El recorrido termina acá: lo confirmás vos.")
+                        "Tocá «Eliminar» y confirmá. No se deshace: la caja sale de la lista para siempre y sus cierres no se borran. Una archivada se elimina con «Eliminar permanentemente», en su «Más», después de elegir «Archivadas» en «Mostrar». El recorrido termina acá: lo confirmás vos.")
                 ],
                 PermisosTarea: [CajaEliminar, CajaEditar],
                 Requisito: new("al menos una caja creada que no esté abierta", "caja-crear")),
@@ -314,13 +319,13 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("historial"), "Historial de cierres", "Tocá «Historial de cierres».", AccionPaso.Tocar),
                     new(Ancla("historial-totales"), "Los totales",
                         "Arriba ves los totales del período: «Cierres del período», «Exactitud», «Sobrantes» y «Faltantes».", Pantalla: Historial),
-                    new("#btn-toggle-filtros", "Filtros", "Para buscar un cierre en particular, tocá «Filtros».", AccionPaso.Tocar,
+                    // «Más filtros» se explica sin abrirlo, como en Proveedores: el panel es un popover (capa superior), en un celular el globo
+                    // quedaba debajo, y «Aplicar filtros» envía el formulario, que el recorrido no deja enviar.
+                    new(Ancla("historial-filtros"), "Caja y fechas",
+                        "Para buscar un cierre en particular, en «Más filtros» elegís la «Caja» y las fechas «Desde» y «Hasta», y tocás «Aplicar filtros». Cada filtro aplicado queda arriba de la lista: tocalo para quitarlo.",
                         Pantalla: Historial),
-                    new("#filtros-body", "Caja y fechas",
-                        "Elegí la «Caja» y las fechas «Desde» y «Hasta». «Filtrar» aplica lo que elegiste y «Limpiar» vuelve a mostrar todo.",
-                        AccionPaso.Completar, Pantalla: Historial),
-                    new(Ancla("historial-ver"), "Ver detalle",
-                        "Tocá «Ver detalle» en la fila del cierre. En el celular, tocá la tarjeta del cierre.", AccionPaso.Tocar, Pantalla: Historial),
+                    new(Ancla("historial-ver"), "Ver el cierre",
+                        "Tocá «Ver» en la fila del cierre.", AccionPaso.Tocar, Pantalla: Historial),
                     new("[data-caja-print]", "El cierre",
                         "Muestra lo esperado, lo contado y la diferencia, con las mismas pestañas del turno, y no se puede cambiar. «Imprimir» lo saca en papel. El recorrido termina acá.",
                         Pantalla: DetalleCierre)
