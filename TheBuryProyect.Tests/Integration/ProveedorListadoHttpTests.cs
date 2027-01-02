@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using TheBuryProject.Data;
+using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services;
@@ -332,6 +333,38 @@ public class ProveedorListadoHttpTests(ProveedorListadoHttpTests.FabricaQueCuent
         Assert.Equal(1, deuda);
         Assert.Contains("aria-current=\"true\"", Chip(html, "Con deuda vencida") ?? "");
         Assert.Equal(25, Filas(html).Length);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------------------------
+    // Exportar (Planillas/Bajar) con los filtros rápidos
+    // ---------------------------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Exportar_SinElPermiso_NiLeeLaDeudaNiLasOrdenes_YConElPermisoLasLeeUnaVez()
+    {
+        async Task<(int[] Ids, int Deuda, int Ordenes)> BajarAsync(string filtro, params string[] permisos)
+        {
+            using var client = await factory.ClienteConPermisosAsync(permisos);
+            var deuda = factory.Lecturas.GetValueOrDefault(LeerDeuda);
+            var ordenes = factory.Lecturas.GetValueOrDefault(LeerOrdenes);
+            var respuesta = await client.GetAsync($"/Planillas/Bajar?entidad=Proveedor&formato=Csv&{Buscar}{filtro}");
+            Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+            var filas = CsvErp.Leer(new StringReader((await respuesta.Content.ReadAsStringAsync()).TrimStart('\uFEFF'))).Skip(1);
+            return (filas.Select(f => int.Parse(f[0])).Order().ToArray(),
+                factory.Lecturas.GetValueOrDefault(LeerDeuda) - deuda, factory.Lecturas.GetValueOrDefault(LeerOrdenes) - ordenes);
+        }
+
+        var (sinPermiso, deudaSin, ordenesSin) = await BajarAsync("&conDeudaVencida=true&conOrdenesEsperando=true",
+            "proveedores.view", "proveedores.export");
+        Assert.Equal(0, deudaSin);
+        Assert.Equal(0, ordenesSin);
+        Assert.Equal(_datos.Activos, sinPermiso.Length);
+
+        var (conPermiso, deudaCon, ordenesCon) = await BajarAsync("&conDeudaVencida=true",
+            "proveedores.view", "proveedores.export", "cuentasporpagar.view", "ordenescompra.view");
+        Assert.Equal(1, deudaCon);
+        Assert.Equal(0, ordenesCon);
+        Assert.Equal(_datos.Vencidos.Order(), conPermiso);
     }
 
     // ---------------------------------------------------------------------------------------------------------------------------------

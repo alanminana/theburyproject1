@@ -69,6 +69,7 @@ namespace TheBuryProject.Controllers
                 return NotFound();
             if (!PlanillasUi.PuedeEntrar(User, entidad))
                 return Forbid();
+            QuitarFiltrosSinPermiso(entidad, filtro);
             return Redirect(PlanillasUi.RutaDelListado(Url, entidad, filtro.Ruta(entidad)));
         }
 
@@ -81,6 +82,7 @@ namespace TheBuryProject.Controllers
                 return NotFound();
             if (!PuedeBajar(entidad))
                 return Forbid();
+            QuitarFiltrosSinPermiso(entidad, filtro);
 
             // N-37: el costo y el margen se ven con «Ver» de Precios (R-22), no con la edición de productos.
             var (contenido, total) = await _listados.ListadoAsync(entidad, filtro, verCosto: PlanillasUi.PuedeVerCosto(User));
@@ -166,6 +168,7 @@ namespace TheBuryProject.Controllers
             // La vacía es para crear (no trae datos). Lo filtrado es para modificar y también una exportación (PuedeModificar exige bajar).
             if (vacia ? !PlanillasUi.PuedeDarDeAlta(User, entidad) : !PlanillasUi.PuedeModificar(User, entidad))
                 return Forbid();
+            QuitarFiltrosSinPermiso(entidad, filtro);
 
             ContenidoPlanilla contenido;
             if (vacia)
@@ -905,6 +908,19 @@ namespace TheBuryProject.Controllers
         // ---- Permisos ---------------------------------------------------------------------------------------------------
 
         private bool PuedeBajar(EntidadMaestra entidad) => PlanillasUi.PuedeBajar(User, entidad);
+
+        /// <summary>
+        /// S-15: los filtros rápidos del listado de proveedores, cada uno con su permiso, como en el listado (ProveedorController.Index):
+        /// «Con deuda vencida» con <c>cuentasporpagar.view</c> y «Con órdenes esperando» con <c>ordenescompra.view</c>. Sin el permiso
+        /// se borra (se baja como si no viniera) y el servicio ni consulta ese dato.
+        /// </summary>
+        private void QuitarFiltrosSinPermiso(EntidadMaestra entidad, FiltroPlanilla filtro)
+        {
+            if (entidad != EntidadMaestra.Proveedor || !User.TienePermiso("cuentasporpagar", "view"))
+                filtro.ConDeudaVencida = null;
+            if (entidad != EntidadMaestra.Proveedor || !User.TienePermiso("ordenescompra", "view"))
+                filtro.ConOrdenesEsperando = null;
+        }
 
         private bool PuedeCambiar(EntidadMaestra entidad) => PlanillasUi.PuedeCambiar(User, entidad);
 
