@@ -117,6 +117,8 @@ propietario; tabla inicial y `ERP-UI-STANDARD.md` §15 bis) reabrió solo navega
   acento y fuente del Cotizador, tolerancias del arqueo, confirmación de un cierre exacto, objetivos táctiles bajo la barra fija) en
   `## Dólares por permisos de módulo, cotizaciones, catálogo, venta/cotizador y caja (2026-12-19)`.
 - Cambio transversal de color y bordes de campos (no cambia estados de pantalla): `## Paleta y bordes de campos en toda la web (2026-12-19)`.
+- Cambio transversal «‹ Volver a …» en todas las pantallas (no cambia estados de pantalla; falta la aceptación del propietario):
+  `## Transversal / «‹ Volver a …» en todas las pantallas — tanda 0 (2027-01-02)`.
 - Abiertos en el último registro: recargo de `Venta/Details` contra el comprobante (`### Correcciones finales`), Excel de
   Movimientos valorizados (`## Cierre de integridad`), Dashboard y unidades con serie (`## Integridad de datos`).
 

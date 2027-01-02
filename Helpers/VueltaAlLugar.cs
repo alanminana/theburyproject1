@@ -97,7 +97,7 @@ namespace TheBuryProject.Helpers
                 return "Volver";
             var accion = segmentos.Length > 1 ? segmentos[1] : "Index";
             // Una pantalla con pestañas por ?tab= (Seguridad, Inventario) se nombra por la pestaña, si está en el catálogo.
-            if (Pestana(url ?? string.Empty) is { } tab &&Textos.TryGetValue($"{segmentos[0]}/{accion}?tab={tab}", out var porPestana))
+            if (Pestana(url ?? string.Empty) is { } tab && Textos.TryGetValue($"{segmentos[0]}/{accion}?tab={tab}", out var porPestana))
                 return porPestana;
             if (Textos.TryGetValue($"{segmentos[0]}/{accion}", out var texto))
                 return texto;
