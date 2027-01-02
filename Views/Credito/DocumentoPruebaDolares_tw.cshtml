@@ -4,7 +4,7 @@
 @{
     ViewData["Title"] = "Documento de prueba — crédito en dólares";
     int creditoId = ViewBag.CreditoId;
-    var volverHref = Url.Action("Details", "Credito", new { id = creditoId }) ?? $"/Credito/Details/{creditoId}";
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Details", "Credito", new { id = creditoId }) ?? $"/Credito/Details/{creditoId}", "Volver al crédito");
     var es = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
     string Texto(string clave) => Model.Valores.TryGetValue(clave, out var v) && v is not null
         ? v switch
@@ -33,10 +33,7 @@
 }
 
 <div class="shell" style="padding-top:1.5rem;padding-bottom:3rem;max-width:860px" data-documento-prueba data-moneda-fija>
-    <a href="@volverHref" class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition" style="text-decoration:none">
-        <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px">arrow_back</span>
-        Volver al crédito
-    </a>
+    <partial name="_Volver" />
 
     <div class="page-head" style="margin-top:.95rem">
         <div class="min-w-0">

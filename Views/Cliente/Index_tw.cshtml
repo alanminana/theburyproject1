@@ -31,6 +31,9 @@
 }
 
 <div class="erp-legible erp-listado clientes">
+    @* Pantalla principal: «‹ Volver a …» solo si se llegó desde otra (returnUrl). *@
+    <partial name="_Volver" />
+
     <h1 class="sr-only">Gestión de clientes</h1>
 
     @if (TempData["Success"] != null || TempData["Error"] != null || TempData["Warning"] != null)

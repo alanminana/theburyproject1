@@ -13,6 +13,13 @@
     // DEF-01: el diálogo de rechazo solo hace falta con «Rechazar documentos».
     var puedeRechazarDocs = User.TienePermiso("clientes", "rejectdocs");
     var puedeSubirDocs = User.TienePermiso("clientes", "uploaddocs");
+    // Un solo «‹ Volver a …»: si se llegó desde una venta, a la venta; si se ven los documentos de un cliente, a su ficha; si no,
+    // a la pantalla de origen (returnUrl). Abierta desde el menú, ninguno (pantalla principal).
+    ViewData["Volver"] = returnToVentaId.HasValue
+        ? new VolverAlLugar(Url.Action("Details", "Venta", new { id = returnToVentaId })!, "Volver a la venta")
+        : Model.ClienteId.HasValue
+            ? new VolverAlLugar(Url.Action("Details", "Cliente", new { id = Model.ClienteId })!, "Volver a la ficha del cliente")
+            : Url.Vuelta(returnUrl);
 }
 
 @section Styles {
@@ -20,36 +27,9 @@
 }
 
 <div class="erp-page-shell space-y-6 documento-page">
-    <h1 class="sr-only">Documentación de clientes</h1>
-    @if (Model.ClienteId.HasValue)
-    {
-        <a asp-controller="Cliente"
-           asp-action="Details"
-           asp-route-id="@Model.ClienteId"
-           class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-400 hover:text-white transition-colors no-underline">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
-            Volver a la ficha del cliente
-        </a>
-    }
-    else if (!string.IsNullOrWhiteSpace(returnUrl))
-    {
-        <a href="@returnUrl"
-           class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-400 hover:text-white transition-colors no-underline">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
-            Volver
-        </a>
-    }
+    <partial name="_Volver" />
 
-    @if (returnToVentaId.HasValue)
-    {
-        <a asp-controller="Venta"
-           asp-action="Details"
-           asp-route-id="@returnToVentaId"
-           class="documento-volver-venta inline-flex items-center gap-1.5 text-sm font-semibold text-slate-400 hover:text-white transition-colors no-underline">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">receipt_long</span>
-            Volver a la venta
-        </a>
-    }
+    <h1 class="sr-only">Documentación de clientes</h1>
 
     @* Antes de los filtros: debajo quedaban fuera de la pantalla en un teléfono. *@
     @if (TempData["Success"] != null)

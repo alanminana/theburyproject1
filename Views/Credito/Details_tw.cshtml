@@ -15,9 +15,7 @@
     var totalCuotas = cuotas.Count;
     var cuotasPendientes = cuotas.Count(c => c.Estado == EstadoCuota.Pendiente || c.Estado == EstadoCuota.Vencida || c.Estado == EstadoCuota.Parcial);
     var progresoPago = totalCuotas > 0 ? Math.Round((decimal)cuotasPagadas / totalCuotas * 100, 0) : 0;
-    var volverHref = !string.IsNullOrWhiteSpace(returnUrl)
-        ? returnUrl
-        : Url.Action("Index", "Credito") ?? "/Credito";
+    // «‹ Volver a …» (Shared/_Volver): a la pantalla de origen (returnUrl) o a Créditos, la pestaña de la que depende.
     // Origen para "Volver al crédito" en la pantalla de pago de cuota: esta misma página.
     var pagoCuotaReturnUrl = Url.Action("Details", "Credito", new { id = cr.Id });
     var creditoAdmiteCobro = cr.Estado == EstadoCredito.Activo || cr.Estado == EstadoCredito.Generado;
@@ -116,10 +114,7 @@
 
 <div data-credito-details data-moneda-fija="@(enDolares ? "true" : "false")" class="cred-t3">
     <div class="shell cred-shell">
-        <a href="@volverHref" class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition" style="text-decoration:none">
-            <span class="material-symbols-outlined" style="font-size:18px" aria-hidden="true">arrow_back</span>
-            Volver a créditos
-        </a>
+        <partial name="_Volver" />
 
         <div class="page-head" style="margin-top:.95rem">
             <div class="min-w-0">

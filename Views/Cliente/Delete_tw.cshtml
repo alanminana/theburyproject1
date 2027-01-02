@@ -5,6 +5,9 @@
     var backUrl = !string.IsNullOrWhiteSpace(returnUrl)
         ? returnUrl
         : Url.Action("Details", "Cliente", new { id = Model.Id });
+    // «‹ Volver a …» va adonde va «Cancelar»: la pantalla de origen (con su nombre) o la ficha del cliente.
+    ViewData["Volver"] = Url.Vuelta(returnUrl)
+        ?? new VolverAlLugar(Url.Action("Details", "Cliente", new { id = Model.Id })!, "Volver a la ficha");
     var nombreCompleto = string.IsNullOrWhiteSpace(Model.NombreCompleto)
         ? $"{Model.Apellido}, {Model.Nombre}".Trim(' ', ',')
         : Model.NombreCompleto;
@@ -27,9 +30,7 @@
 }
 
 <div class="shell" style="padding-top:1.5rem;padding-bottom:3rem;max-width:760px">
-    <a href="@backUrl" class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition" style="text-decoration:none">
-        <span class="material-symbols-outlined" style="font-size:18px">arrow_back</span>Volver a la ficha
-    </a>
+    <partial name="_Volver" />
 
     <div class="page-head" style="margin-top:.85rem">
         <div class="min-w-0">

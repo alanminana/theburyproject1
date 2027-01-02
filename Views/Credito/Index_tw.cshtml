@@ -66,6 +66,9 @@
 
 
 <div class="shell credito-index" style="padding:0 0 3rem">
+    @* Pantalla principal: «‹ Volver a …» solo si se llegó desde otra (returnUrl). *@
+    <partial name="_Volver" />
+
     <h1 class="sr-only">Cartera de créditos</h1>
 
     @if (TempData["Success"] != null)

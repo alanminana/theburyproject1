@@ -218,8 +218,9 @@ test('las vistas usan <dialog> nativo, sin scripts inline y con anti doble enví
     for (const html of [vistas[1], vistas[3]]) {
         expect(html).toMatch(/<form asp-action="Verificar"[^>]*data-confirm="@Model\.AvisoAlVerificar"\s+data-confirm-title="Verificar el documento"\s+data-confirm-label="Sí, verificar el documento"\s+data-confirm-tone="primary"\s+data-prevent-double-submit>/);
     }
-    // Si se llegó desde una venta, el listado ofrece volver a ella.
-    expect(vistas[0]).toMatch(/asp-controller="Venta"\s+asp-action="Details"\s+asp-route-id="@returnToVentaId"[\s\S]{0,300}Volver a la venta/);
+    // Si se llegó desde una venta, el «‹ Volver a …» común del listado (ViewData["Volver"], Shared/_Volver) vuelve a ella.
+    expect(vistas[0]).toMatch(/Url\.Action\("Details", "Venta", new \{ id = returnToVentaId \}\)!?, "Volver a la venta"\)/);
+    expect(vistas[0]).toContain('<partial name="_Volver" />');
 });
 
 // Rechazar desde la fila: botón de _DocumentoFila y diálogo de Index_tw, los dos reales.

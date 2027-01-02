@@ -27,6 +27,10 @@
     };
     var (estado, claseEstado) = CalidadDatosUi.EstadoCorreccion(lote.Estado);
     var subida = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(lote.Inicio, DateTimeKind.Utc), Reloj.ZonaComercial);
+    // «‹ Volver a …» (encabezado común): la corrección automática vuelve a Calidad de datos; la de una planilla, a las planillas.
+    ViewData["Volver"] = automatica != null
+        ? new VolverAlLugar(Url.Action("Index", new { Entidad = Model.Entidad })!, "Volver a Calidad de datos")
+        : new VolverAlLugar(Url.Action("Corregir", new { Entidad = Model.Entidad })!, "Volver a las planillas");
 }
 
 @section Styles {
@@ -44,20 +48,6 @@
                 @titulo
             </h2>
             <span class="@claseEstado">@estado</span>
-            @if (automatica != null)
-            {
-                <a class="btn-erp-ghost ml-auto" asp-action="Index" asp-route-Entidad="@Model.Entidad">
-                    <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-                    Volver a Calidad de datos
-                </a>
-            }
-            else
-            {
-                <a class="btn-erp-ghost ml-auto" asp-action="Corregir" asp-route-Entidad="@Model.Entidad">
-                    <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-                    Volver a las planillas
-                </a>
-            }
         </div>
         @if (automatica != null)
         {

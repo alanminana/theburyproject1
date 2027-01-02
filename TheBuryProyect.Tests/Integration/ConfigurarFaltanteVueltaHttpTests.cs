@@ -126,7 +126,7 @@ public class ConfigurarFaltanteVueltaHttpTests : IClassFixture<CustomWebApplicat
         var conVuelta = await HtmlAsync(await client.GetAsync($"/ConfiguracionMoneda?tab=hoy&returnUrl={Uri.EscapeDataString(Origen)}"));
         // «Actualizar ahora» y «Cargar a mano» (quitar el valor a mano y aceptar el rechazado aparecen solo en su estado).
         Assert.True(Regex.Matches(conVuelta, Regex.Escape(oculto)).Count >= 2, "Los formularios de Dólar de hoy no llevan la vuelta.");
-        Assert.Contains("<a href=\"/Venta/Edit/7\" class=\"btn-erp-ghost\">", conVuelta);
+        Assert.Contains(VolverAlOrigen, conVuelta);
 
         foreach (var sinVuelta in new[] { "/ConfiguracionMoneda?tab=hoy", $"/ConfiguracionMoneda?tab=hoy&returnUrl={Uri.EscapeDataString(Externa)}" })
         {
@@ -148,11 +148,14 @@ public class ConfigurarFaltanteVueltaHttpTests : IClassFixture<CustomWebApplicat
 
         Assert.Contains("No se guardaron los cambios", html);
         Assert.Matches("<dialog id=\"dolar-manual\"[^>]*data-dialogo-al-cargar", html);
-        Assert.Contains("<a href=\"/Venta/Edit/7\" class=\"btn-erp-ghost\">", html);
+        Assert.Contains(VolverAlOrigen, html);
         Assert.Contains("<input type=\"hidden\" name=\"returnUrl\" value=\"/Venta/Edit/7\" />", html);
     }
 
     // ---------------------------------------------------------------- helpers
+
+    // «‹ Volver a …» común (Shared/_VolverAlLugar), arriba de la pantalla, hacia la pantalla de origen.
+    private const string VolverAlOrigen = "<a href=\"/Venta/Edit/7\" class=\"btn-erp-secondary erp-volver__enlace\" data-erp-volver>";
 
     private static Dictionary<string, string> CamposDolar(string accion, string token)
     {

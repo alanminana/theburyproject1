@@ -11,6 +11,8 @@
     var puedeExportarMarcados = TheBuryProject.Services.Planillas.PlanillasUi.PuedeModificar(User, EntidadMaestra.Cliente)
                                 || TheBuryProject.Services.Planillas.PlanillasUi.PuedeBajar(User, EntidadMaestra.Cliente);
     var puedeMarcar = puedeExportarMarcados || puedeEditar || puedeEliminar;
+    // La ficha vuelve a esta lista con su búsqueda, sus filtros y su página (returnUrl, sin «parcial»), como Proveedores.
+    var aca = Context.Request.DireccionActual();
 
     var buscando = !string.IsNullOrWhiteSpace(Model.SearchTerm);
     var filtroClienteActivo = buscando
@@ -213,7 +215,7 @@
                     {
                         var estado = c.Activo ? "activo" : "inactivo";
                         var rowName = ClienteNombre(c);
-                        var detalle = Url.Action("Details", "Cliente", new { id = c.Id });
+                        var detalle = Url.Action("Details", "Cliente", new { id = c.Id, returnUrl = aca });
 
                         var tieneTelefono = !string.IsNullOrWhiteSpace(c.Telefono);
                         // «área número» y el aviso de área 000 (Helpers/TelefonoCliente).

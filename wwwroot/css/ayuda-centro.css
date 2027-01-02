@@ -116,7 +116,7 @@
     .ayuda-centro :is(.ayuda-guia__contenido, .ayuda-manual__guia, .ayuda-manual__indice) { padding: 0; border: 0; border-radius: 0; }
 
     /* Lo que solo sirve en la pantalla: navegación, filtros, botones y los ejemplos que se calculan (la guía avisa con .lp-solo-papel). */
-    .ayuda-centro :is(.ayuda-migas, .ayuda-manual__acciones, .ayuda-guia__acciones, .ayuda-guia__lateral, .lp-sim) { display: none !important; }
+    .ayuda-centro :is(.erp-volver, .ayuda-migas, .ayuda-manual__acciones, .ayuda-guia__acciones, .ayuda-guia__lateral, .lp-sim) { display: none !important; }
     .ayuda-guia__grilla { display: block; }
     .ayuda-centro a { text-decoration: none; }
     .ayuda-centro .lp-scroll { overflow: visible; }
