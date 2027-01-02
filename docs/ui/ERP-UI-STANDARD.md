@@ -142,7 +142,7 @@ contenido: ninguna se centra con un tope propio mientras la barra ocupa todo el 
     - los filtros rápidos solo cuando son colas de trabajo con su cantidad (estado de órdenes y comprobantes); activos o inactivos van en «Más filtros»;
     - el encabezado que ordena, solo donde el servidor ordena;
     - las herramientas del listado en el encabezado de la última columna;
-  - **tabla de una ficha, un detalle o un informe:** la misma tabla, de borde a borde en su sección (`.erp-seccion > .erp-listado__region`);
+  - **tabla de una ficha, un detalle o un informe:** la misma tabla, de borde a borde en su sección (`.erp-seccion > .erp-listado__region`, también en una sección plegable `details.erp-seccion`);
   - **toda tabla:**
     - `caption`;
     - la primera columna en negrita, con el enlace que abre el registro desde toda la fila. Si la fila tiene campos, en negrita sin enlace;

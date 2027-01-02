@@ -172,6 +172,15 @@
     margin-bottom: calc(-1 * var(--erp-seccion-pad, 1.25rem));
 }
 
+/* Una sección plegable (<details class="erp-seccion">) no tiene relleno propio: lo tienen su <summary> y su cuerpo. La tabla
+   no se corre hacia afuera; solo toma el relleno de la sección en la primera y la última columna, alineadas con el título
+   (Entregas cerradas de Ventas, Notas de crédito anteriores; promovida de ventas-index.css y devolucion-module.css, 2027-01-02). */
+details.erp-seccion > .erp-listado__region,
+details.erp-seccion > .erp-listado__region:last-child {
+    margin-inline: 0;
+    margin-bottom: 0;
+}
+
 /* La última fila no se sale de las esquinas redondeadas de la sección (los menús «Más» van en la capa superior: no se recortan). */
 .erp-seccion:has(> .erp-listado__region:last-child) {
     overflow: clip;

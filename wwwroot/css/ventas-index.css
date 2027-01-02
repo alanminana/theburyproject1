@@ -36,11 +36,3 @@
     display: grid;
     gap: 1rem;
 }
-
-/* candidato a erp-listado: la tabla de borde a borde en un <details class="erp-seccion">. Ese <details> no tiene relleno propio (lo
-   tienen su <summary> y su cuerpo), así que la tabla no se corre hacia afuera como en una <section>: solo toma el relleno de la
-   sección en la primera y la última columna (erp-listado.css), alineadas con el título. */
-details.erp-seccion > .erp-listado__region.ventas-cerradas__region {
-    margin-inline: 0;
-    margin-bottom: 0;
-}
