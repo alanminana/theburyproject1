@@ -6255,3 +6255,55 @@ Se corrigió durante la QA:
   la base no tiene, como antes, y cinco no se los ofrece ninguna guía a este usuario.
 - La captura del asistente de venta del manual, regenerada. Las demás que marca `ayuda:capturas:revisar` no cambian a la vista
   (pantallas principales, sin vuelta) y se regeneran con las tandas de listados.
+
+## Transversal / Listados con el formato de Clientes — tanda 1 (2027-01-02)
+
+Pedido del propietario (2027-01-02): «todos los demás index tienen que usar el formato del de Clientes». Plan en cuatro tandas: la 0 fue «Volver» (#497) y esta es la primera de listados. Cubre Ventas, Cotizaciones, Devoluciones y Notas de crédito; Créditos, Cuotas vencidas y Documentación; Cajas, Historial de cierres, Cheques y Documentos emitidos.
+
+**La receta** (STANDARD §6, la de Proveedores y Facturas y pagos):
+- las pestañas del módulo dentro de la tarjeta;
+- un renglón con la búsqueda (lupa adentro y sin «Buscar», solo donde el servidor ya buscaba), «Más filtros» y la acción principal;
+- la búsqueda en vivo con `parcial=true`;
+- el conteo siempre a la vista y un «quitar» por filtro;
+- la tabla que en el teléfono es tarjeta, con caption;
+- los botones a la derecha;
+- los enlaces de fila con `returnUrl`.
+No se agregaron búsquedas ni lecturas nuevas.
+
+**Por pantalla.**
+- Ventas, Cotizaciones y Devoluciones: la receta completa. Las entregas cerradas pasan a una tabla en su sección plegable. El detalle de una venta vuelve al listado con la búsqueda. Notas de crédito: tablas de borde a borde, y «Volver a Notas de crédito» desde lo que abre.
+- Créditos: búsqueda en vivo, que devuelve la misma vista. Las pestañas «Cartera» y «En mora» se actualizan con la búsqueda (`credito-index.js`). Sigue agrupado por cliente hasta la decisión S-04 del rediseño de Clientes.
+- Cuotas vencidas: el formato de tabla, sin búsqueda, como antes.
+- Documentación: «Más filtros», conteo y páginas. Sigue agrupada por cliente, porque así la arma el servicio. Se retiró `#btnLimpiar`.
+- Cajas: «Mostrar» (activas, disponibles, en uso, archivadas) va en «Más filtros» y filtra en el navegador. Una sola tabla con tarjetas en lugar de dos listas. «Más» y «Eliminar» aparecen solo con `caja.delete`, también en las archivadas.
+- Historial de cierres: los filtros en «Más filtros». La caja elegida ahora cuenta como filtro aplicado y tiene su «quitar»: antes se leía de `ViewBag.CajaId`, que el controlador no envía. Se retiró `caja-historial.js`, que no tenía más uso.
+- Cheques: el formato de tabla.
+- Documentos emitidos: la receta completa, con `_DocumentosResultados` y la búsqueda en vivo.
+
+**Lo común.** La tabla de borde a borde dentro de una sección plegable (`details.erp-seccion > .erp-listado__region`) pasa a `erp-listado.css`. La usan las entregas cerradas y las notas de crédito anteriores. Las piezas que hoy usa un solo módulo quedan en su CSS y se promueven si las usa otra tanda:
+- el «quitar» como botón y el título de la tarjeta en Cajas;
+- el conteo sin barra, el pie de tabla y el atenuado mientras busca, en Créditos.
+
+**QA en navegador** (previsualización temporal, 390, 768, 1366 y 1920). Los 11 listados de la tanda más Clientes y Proveedores, como referencia:
+- axe en 0, sin scroll horizontal y sin errores de consola;
+- «Más filtros» dentro de la pantalla;
+- la búsqueda en vivo responde donde existe;
+- «Volver»: 30 casos sin problemas (principales con y sin vuelta, y secundarias).
+Con datos temporales en la base de la previsualización, restaurados después, se midieron las dos tablas plegables: no se salen de su sección y alinean con el título.
+
+Se corrigió durante la integración:
+- la región de la tabla de Cajas, Historial y Cheques repetía el nombre de su sección;
+- «Eliminar» de Cajas se mostraba sin el permiso.
+
+**Queda, con motivo.**
+- Recorridos de ayuda: «Regenerar» y «Cancelar un documento» no encuentran «Más acciones» porque el crédito que eligen no tiene documentos. Faltan datos, como antes, y ahora llegan un paso más lejos.
+- «Reactivar una caja archivada» pide elegir «Archivadas» en «Mostrar», y el ejecutor automático no elige opciones en los pasos para completar. Hecho como lo haría una persona, a 390 y a 1366, llega a «Reactivar» sin que el globo tape nada.
+- Créditos y Documentación siguen agrupados por cliente.
+- Falta la aceptación del propietario.
+
+**Validación.**
+- Build y 1.884 pruebas .NET de las vistas tocadas; una falló (nombres de landmarks) y se corrigió.
+- Harness `e2e-js` completo: 735 de 735.
+- `css:check` y `git diff --check`.
+- Recorridos de las pantallas de la tanda, a 1366 y a 390: 23 de 26 llegan al final en cada ancho.
+- Las capturas de Moneda, Proveedores y Órdenes de compra que dejó viejas la tanda 0, regeneradas. Las de Inventario y Seguridad se regeneran con sus tandas.
