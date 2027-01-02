@@ -1,8 +1,8 @@
 /**
  * modal-form-base.js
  *
- * Base compartida de los paneles modales que no son <dialog> (drawers con formulario y modales chicos). Nació en
- * Proveedor (proveedor-modal-base.js) y se promovió el 2026-12-25 al sumarse Cliente.
+ * Base compartida de los paneles con formulario (drawers y modales chicos). Nació en Proveedor (proveedor-modal-base.js) y se
+ * promovió el 2026-12-25 al sumarse Cliente.
  *
  * Expone:
  *   window.TheBury.capaModal(elemento, opciones)
@@ -11,13 +11,16 @@
  *     opciones.excluir: selector de piezas de <body> que deben seguir activas (p. ej. la lista de un buscador que se
  *     dibuja fuera del panel). Devuelve { abrir(disparador), cerrar(), abierta() }.
  *   window.TheBury.formularioModal(config)
- *     Drawer con formulario: capa modal, aviso de cambios sin guardar (foto del formulario al abrir), errores del servidor
- *     junto a cada campo y arriba los generales, botón de guardar bloqueado mientras se envía y recarga al guardar.
+ *     Panel con formulario: aviso de cambios sin guardar (foto del formulario al abrir), errores del servidor junto a cada campo
+ *     y arriba los generales, botón de guardar bloqueado mientras se envía y recarga al guardar.
+ *     Si config.modalId es un <dialog> (Proveedor, desde la tanda 6), se abre con showModal(): el fondo inerte, el foco contenido
+ *     y su vuelta al botón que abrió el panel son los del navegador; Esc, el clic en el fondo y el cancel nativo piden el cierre.
+ *     Si es otro elemento (un div con la clase hidden, los paneles de Cliente), la capa es capaModal.
  *     config: { modalId, formId, summaryId, listId, url?, submitSelector?, invalidClass?, fieldSelector?, busyLabel?,
- *               fallbackError?, discard?: { message, title, confirmLabel }, excluir?, antesDeEnviar?, prepararEnvio?,
- *               mostrarCampos?, alAbrir?, alCerrar?, alEscape? }
+ *               fallbackError?, discard?: { message, title, confirmLabel, cancelLabel }, excluir?, antesDeEnviar?,
+ *               prepararEnvio?, mostrarCampos?, alAbrir?, alCerrar?, alEscape? }
  *   window.TheBury.createProveedorModal(config)
- *     formularioModal más lo propio de Proveedor (CUIT, filtros de categorías/marcas, Activo desmarcado).
+ *     formularioModal más lo propio de Proveedor (CUIT, filtros de categorías/marcas, Activo desmarcado, verbos del descarte).
  *     config: { modalId, formId, summaryId, listId, url }
  */
 (() => {
@@ -159,8 +162,10 @@
         let reloading = false;
         let submitHtml = '';
 
-        const obtenerCapa = () => capa || (capa = modal() ? capaModal(modal(), { excluir: config.excluir }) : null);
-        const isOpen = () => !!modal() && !modal().classList.contains('hidden');
+        // Un <dialog> es su propia capa (showModal); otro elemento usa capaModal, como siempre.
+        const esDialogo = () => typeof HTMLDialogElement !== 'undefined' && modal() instanceof HTMLDialogElement;
+        const obtenerCapa = () => capa || (capa = modal() && !esDialogo() ? capaModal(modal(), { excluir: config.excluir }) : null);
+        const isOpen = () => !!modal() && (esDialogo() ? modal().open : !modal().classList.contains('hidden'));
         const serialize = () => (form() ? new URLSearchParams(new FormData(form())).toString() : '');
         // Compara contra la foto tomada al abrir: escribir y volver al valor original no cuenta como cambio.
         const isDirty = () => !!form() && serialize() !== snapshot;
@@ -299,18 +304,29 @@
             if (first) first.focus({ preventScroll: true });
         }
 
-        // origen: el botón que abrió el panel (si no se pasa, el elemento con foco).
+        // origen: el botón que abrió el panel (si no se pasa, el elemento con foco). Un <dialog> devuelve el foco al elemento que lo
+        // tenía al abrirse (el botón que se tocó): no hace falta pasarlo.
         function show(origen) {
             if (!modal()) return;
-            modal().classList.remove('hidden');
-            document.body.style.overflow = 'hidden';
-            obtenerCapa()?.abrir(origen);
+            if (esDialogo()) {
+                // Sin bloquear el scroll de <body>: el diálogo y su fondo lo contienen (overscroll-behavior de .erp-dialogo).
+                if (!modal().open) modal().showModal();
+            } else {
+                modal().classList.remove('hidden');
+                document.body.style.overflow = 'hidden';
+                obtenerCapa()?.abrir(origen);
+            }
             if (config.alAbrir) config.alAbrir();
             requestAnimationFrame(focusFirst);
         }
 
         function hide() {
             if (!modal()) return;
+            if (esDialogo()) {
+                // alCerrar corre en el evento close: también cuando el navegador cierra solo (Esc sin cambios).
+                if (modal().open) modal().close();
+                return;
+            }
             modal().classList.add('hidden');
             document.body.style.overflow = '';
             if (config.alCerrar) config.alCerrar();
@@ -366,15 +382,65 @@
             }
         }
 
-        // ── Teclado: ESC pide cerrar (Tab lo contiene la capa) ──────────────────
+        // ── Teclado: ESC pide cerrar (Tab lo contiene la capa o el <dialog>) ────
         // Con el confirmador compartido abierto ESC no llega acá (shared-ui.js lo retiene).
         // El pedido de cierre se difiere: abrir un <dialog> durante el mismo ESC lo cerraría enseguida.
         document.addEventListener('keydown', event => {
             if (event.key !== 'Escape' || !isOpen()) return;
+            // En un <dialog>, solo el Esc de este panel: el de otra ventana abierta encima es de ella.
+            const otroDialogo = esDialogo() && event.target instanceof Element ? event.target.closest('dialog') : null;
+            if (otroDialogo && otroDialogo !== modal()) return;
             // Durante un recorrido de ayuda, Esc cierra el recorrido y deja el panel abierto con lo escrito.
             if (document.documentElement.hasAttribute('data-erp-recorrido')) return;
-            if (config.alEscape && config.alEscape(event)) return;
+            if (config.alEscape && config.alEscape(event)) {
+                // El Esc ya se usó (p. ej. borró un filtro): el <dialog> no se cierra con él.
+                if (esDialogo()) event.preventDefault();
+                return;
+            }
+            if (esDialogo()) {
+                // Sin cambios ni un envío en curso, el <dialog> se cierra solo (cancel → close).
+                if (!busy && !isDirty()) return;
+                // Con cambios se pregunta acá y se cancela la tecla: el navegador puede no dejar cancelar su cierre (el cancel de abajo)
+                // si Esc se repite sin otra interacción, y Esc, Esc en la pregunta y Esc otra vez cerraría el panel sin preguntar.
+                event.preventDefault();
+            }
             window.setTimeout(requestClose, 0);
+        });
+
+        // ── <dialog>: el cierre nativo y el clic en el fondo ────────────────────
+        // El descarte de un panel con cambios sale del cancel (ERP-UI-STANDARD §10): lo que no pasa por el Esc de arriba, como el
+        // gesto de volver del teléfono. Mientras se guarda, no se cierra. Si el navegador ya no deja cancelarlo, cierra igual.
+        document.addEventListener('cancel', event => {
+            if (!esDialogo() || event.target !== modal()) return;
+            // Durante un recorrido de ayuda el panel sigue abierto con lo escrito (erp-recorrido.js también lo cancela).
+            if (document.documentElement.hasAttribute('data-erp-recorrido')) {
+                event.preventDefault();
+                return;
+            }
+            if (!busy && !isDirty()) return;
+            event.preventDefault();
+            if (event.cancelable) requestClose();
+        }, true);
+
+        // close no burbujea: se escucha en captura. Corre también cuando el navegador cerró solo.
+        document.addEventListener('close', event => {
+            if (esDialogo() && event.target === modal() && config.alCerrar) config.alCerrar();
+        }, true);
+
+        // Tocar el fondo pide cerrar, como el fondo del panel de antes. Apretado y soltado afuera: un arrastre que termina en el fondo
+        // (al elegir texto) no cierra. Se compara la posición: el <dialog> también es el destino de su propio relleno.
+        let presionAfuera = false;
+        const fueraDelPanel = event => {
+            const r = modal().getBoundingClientRect();
+            return event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom;
+        };
+        document.addEventListener('pointerdown', event => {
+            presionAfuera = esDialogo() && isOpen() && event.target === modal() && fueraDelPanel(event);
+        });
+        document.addEventListener('pointerup', event => {
+            const cerrar = presionAfuera && event.target === modal() && fueraDelPanel(event);
+            presionAfuera = false;
+            if (cerrar) requestClose();
         });
 
         // Al corregir un campo, su error deja de mostrarse.
@@ -437,9 +503,15 @@
 
         const base = formularioModal(Object.assign({
             fallbackError: 'No se pudo guardar el proveedor.',
-            // La lista del buscador de productos se dibuja en <body> (proveedor-product-picker.js): sigue activa.
-            excluir: '.picker-dropdown',
-            // Un checkbox desmarcado no viaja: sin esto no habría forma de desactivar un proveedor.
+            // PRV-12: los botones dicen qué pasa, en la confirmación compartida.
+            discard: {
+                title: '¿Descartar los cambios?',
+                message: 'Tenés cambios sin guardar en este proveedor. Si los descartás, se pierden.',
+                confirmLabel: 'Descartar los cambios',
+                cancelLabel: 'Seguir editando'
+            },
+            // Un checkbox desmarcado no viaja: sin esto, la casilla «Proveedor activo» de Editar no podría desactivarlo.
+            // El alta manda Activo=true en un campo oculto (_ProveedorFormFields).
             prepararEnvio: params => { if (!params.has('Activo')) params.append('Activo', 'false'); },
             alAbrir: () => {
                 refreshCounts();
@@ -453,8 +525,8 @@
                     applyCheckFilter(target.closest('fieldset'));
                     return true;
                 }
-                // El primer ESC cierra la lista de productos del buscador, no el drawer.
-                return !!document.querySelector('.picker-dropdown:not([hidden])');
+                // El primer ESC cierra la lista de productos del buscador, no el panel (el buscador ya lo retiene).
+                return !!form()?.querySelector('.picker-dropdown:not([hidden])');
             }
         }, config));
 

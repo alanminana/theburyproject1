@@ -1,9 +1,43 @@
 /* proveedor-panel.css — Proveedores: los paneles de alta y edición (_ProveedorModales y _ProveedorFormFields). Se carga después de
    proveedor-ficha.css (_ProveedorModuleStyles). Sin tamaños propios: la escala de lectura está en erp-legible.css. */
 
-/* ---------- Drawers de alta y edición -------------------------------------- */
+/* ---------- Paneles de alta y edición: <dialog> lateral -------------------- */
+/* <dialog class="erp-dialogo erp-legible prov-drawer">, abierto con showModal() (modal-form-base.js): el diálogo canónico, a la
+   derecha y de arriba abajo; en el teléfono ocupa toda la pantalla. Se recorre el cuerpo: el título y los botones quedan a la vista.
+   El display va solo con [open]: cerrado lo oculta el navegador. */
+.erp-dialogo.prov-drawer {
+    margin-inline-end: 0;
+    width: min(48rem, 100vw);
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    overflow: hidden;
+    background: var(--pal-neutral-900);
+    border-width: 0 0 0 1px;
+    border-radius: 1rem 0 0 1rem;
+}
+
+.erp-dialogo.prov-drawer[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .erp-dialogo.prov-drawer[open] {
+        animation: prov-drawer-entra .2s ease-out;
+    }
+}
+
+@keyframes prov-drawer-entra {
+    from {
+        translate: 1.5rem 0;
+        opacity: 0;
+    }
+}
+
 .prov-drawer__header {
     display: flex;
+    flex: none;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
@@ -33,11 +67,16 @@
 }
 
 .prov-drawer__body {
+    flex: 1 1 auto;
+    min-height: 0;
     padding: 1.5rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
 .prov-drawer__footer {
     display: flex;
+    flex: none;
     justify-content: flex-end;
     gap: .75rem;
     padding: .875rem 1.5rem;
@@ -67,6 +106,12 @@
 }
 
 @media (width < 640px) {
+    .erp-dialogo.prov-drawer {
+        width: 100vw;
+        border: 0;
+        border-radius: 0;
+    }
+
     .prov-drawer__header {
         padding: .875rem 1rem;
     }
@@ -156,7 +201,8 @@
     margin-top: 1.5rem;
 }
 
-/* Lo que tiene cada plegable, en un renglón: si no entra, se corta. */
+/* Lo que tiene cada plegable, en un renglón: proveedor-module.js saca nombres enteros del final hasta que entra («3 productos:
+   Calefactor, Estufa, …»). El corte con «…» del navegador queda para lo que ni así entra. */
 .prov-plegables summary > .erp-seccion__resumen {
     min-width: 0;
     max-width: 60%;
@@ -165,7 +211,7 @@
     white-space: nowrap;
 }
 
-/* En el teléfono va debajo del título, entero. */
+/* En el teléfono va debajo del título, con todo el ancho. */
 @media (width < 640px) {
     .prov-plegables > details > summary {
         flex-wrap: wrap;
@@ -176,7 +222,6 @@
         flex-basis: 100%;
         max-width: none;
         margin-inline-start: 1.25rem;
-        white-space: normal;
         text-align: start;
     }
 }
@@ -308,7 +353,14 @@
     display: none;
 }
 
-/* La lista de resultados se dibuja en <body> (fuera de .erp-legible): sus tamaños van acá. */
+/* La lista de resultados es la capa canónica .erp-sugerencias (shared-components.css): un popover manual dentro del panel, en la
+   capa superior, encima del <dialog>. El script limita el alto de la lista al lugar que hay: la capa no agrega un segundo scroll. */
+.erp-sugerencias.picker-dropdown {
+    max-height: none;
+    padding: 0;
+    overflow: hidden;
+}
+
 .picker-lista {
     margin: 0;
     padding: .25rem 0;
