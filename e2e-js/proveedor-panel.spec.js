@@ -137,6 +137,15 @@ const resumen = (locator) => locator.evaluate((el) => ({ texto: el.textContent |
 /** Los nombres de «N cosas: a, b, …» (o de «a, b, …»): enteros o el «…» del final. */
 const nombresDe = (grupo) => grupo.replace(/^\d+ [^:]+:?\s*/, '').split(', ').filter((n) => n && n !== '…');
 
+/**
+ * Abre el alta y espera su foco inicial (la razón social): el panel lo pone en el cuadro siguiente. Sin esperarlo, en una máquina
+ * lenta ese foco llega mientras se escribe en otro campo y el texto cae en la razón social (falló en el CI de la PR #498).
+ */
+async function abrirAlta(page) {
+    await page.getByRole('button', { name: 'Nuevo proveedor' }).click();
+    await expect(page.locator('#crear-RazonSocial')).toBeFocused();
+}
+
 async function abrirEdicion(page, nombre = 'Editar datos') {
     await page.getByRole('button', { name: nombre, exact: true }).click();
     await expect(page.locator('#editar-RazonSocial')).toHaveValue(EDITAR.razonSocial);
@@ -191,7 +200,7 @@ test('Editar desde el menú «Más»: carga los datos y al cerrar el foco vuelve
 
 test('con cambios, Esc pregunta con verbos claros; Esc repetido no cierra sin preguntar y «Descartar los cambios» cierra', async ({ page }) => {
     const { errores, nativos } = await montar(page);
-    await page.getByRole('button', { name: 'Nuevo proveedor' }).click();
+    await abrirAlta(page);
     await page.locator('#crear-RazonSocial').fill('ACME');
 
     await page.keyboard.press('Escape');
@@ -230,7 +239,7 @@ for (const [como, cerrar] of [
 ]) {
     test(`con cambios, ${como} pregunta antes de cerrar; sin cambios cierra`, async ({ page }) => {
         const { errores } = await montar(page);
-        await page.getByRole('button', { name: 'Nuevo proveedor' }).click();
+        await abrirAlta(page);
         await page.locator('#crear-Telefono').fill('0223 555-0000');
         await cerrar(page);
         await abierto(confirmacion(page), true);
@@ -292,7 +301,7 @@ for (const [seccion, boton, campo, clave] of [
 
 test('el buscador de productos se ve dentro del diálogo, en la capa superior, y Esc cierra solo la lista sin borrar lo escrito', async ({ page }) => {
     const { errores } = await montar(page);
-    await page.getByRole('button', { name: 'Nuevo proveedor' }).click();
+    await abrirAlta(page);
     await plegable(alta(page), 'compra').locator('summary').click();
     const buscador = page.locator('#crear-ProductoBuscar');
     await buscador.fill('Estufa');
@@ -331,7 +340,7 @@ test('el buscador de productos se ve dentro del diálogo, en la capa superior, y
 
 test('el CUIT: solo dígitos al pegar, cuántos faltan y el aviso del dígito verificador', async ({ page }) => {
     const { errores } = await montar(page);
-    await page.getByRole('button', { name: 'Nuevo proveedor' }).click();
+    await abrirAlta(page);
     const cuit = page.locator('#crear-Cuit');
     const ayuda = page.locator('#crear-Cuit-hint');
     await expect(ayuda).toHaveText('11 dígitos, sin guiones.');
@@ -359,7 +368,7 @@ test('los errores del servidor: arriba y junto a cada campo; el plegable del cam
     const { posts, errores } = await montar(page, {
         respuestaPost: { success: false, errors: { Cuit: ['Ya existe un proveedor con este CUIT'], Direccion: ['Es demasiado larga.'], '': ['Revisá los datos.'] } },
     });
-    await page.getByRole('button', { name: 'Nuevo proveedor' }).click();
+    await abrirAlta(page);
     await page.locator('#crear-RazonSocial').fill('ACME');
     await page.locator('#crear-Cuit').fill(CUIT_VALIDO);
     await alta(page).getByRole('button', { name: 'Guardar proveedor' }).click();
@@ -378,7 +387,7 @@ test('los errores del servidor: arriba y junto a cada campo; el plegable del cam
 
 test('al guardar un proveedor nuevo abre su ficha; el alta lo manda activo sin mostrar la casilla', async ({ page }) => {
     const { posts } = await montar(page, { respuestaPost: { success: true, redirectUrl: '/Proveedor/Details/9' } });
-    await page.getByRole('button', { name: 'Nuevo proveedor' }).click();
+    await abrirAlta(page);
     await expect(alta(page).getByText('Proveedor activo')).toHaveCount(0);
     await page.locator('#crear-RazonSocial').fill('ACME');
     await page.locator('#crear-Cuit').fill(CUIT_VALIDO);
@@ -406,7 +415,7 @@ test('editar conserva la casilla «Proveedor activo»: desmarcada, viaja Activo=
 for (const ancho of [1366, 390]) {
     test(`a ${ancho} px, el resumen de «Qué le compramos» entra en una línea sin cortar un nombre`, async ({ page }) => {
         const { errores } = await montar(page, { ancho });
-        await page.getByRole('button', { name: 'Nuevo proveedor' }).click();
+        await abrirAlta(page);
         await page.evaluate(() => {
             // @ts-ignore
             document.querySelector('#modal-crear-proveedor .proveedor-product-picker')._picker.preload([1, 2, 3, 4, 5, 6, 7, 8]);
