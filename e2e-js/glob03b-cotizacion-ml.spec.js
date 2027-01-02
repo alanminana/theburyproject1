@@ -112,26 +112,16 @@ test('borrador ML bloqueado: el botón queda deshabilitado y no abre el diálogo
     expect(envios).toEqual([]);
 });
 
+// Los cambios de estado de la ficha los confirma csp-actions.js (data-confirm-*), como la fila: los prueba
+// ordencompra-doble-envio.spec.js con el Razor real. Acá queda la recepción, que sigue en ordencompra-details.js.
 const ORDEN = `
-<form id="form-cambiar-estado" method="post" action="/estado">
-  <select id="select-estado" name="nuevoEstado"><option value="2">Confirmada</option><option value="5">Cancelada</option></select>
-  <button id="cambiar" type="submit">Actualizar</button>
-</form>
 <form id="form-recepcionar" method="post" action="/recepcionar">
   <input class="input-recepcion" type="number" name="cantidad" max="5" value="0">
   <button id="btn-confirmar" type="submit">Recepcionar</button>
 </form>`;
 
-test('orden de compra: tono según estado, cancelar no envía y cada envío vuelve a preguntar', async ({ page }) => {
+test('orden de compra: la recepción pregunta, cancelar no envía y cada envío vuelve a preguntar', async ({ page }) => {
     const { envios, errores } = await montar(page, ORDEN, ['ordencompra-details.js']);
-
-    await page.locator('#cambiar').click();
-    await expect(aceptar(page)).toHaveClass(/btn-erp-primary/);
-    await cancelar(page);
-    await page.locator('#select-estado').selectOption('5');
-    await page.locator('#cambiar').click();
-    await expect(aceptar(page)).toHaveClass(/btn-erp-danger--lleno/);
-    await cancelar(page, 'No, volver');
 
     await page.locator('#btn-confirmar').click();
     await expect(dialogo(page)).toBeHidden(); // sin unidades
@@ -145,12 +135,9 @@ test('orden de compra: tono según estado, cancelar no envía y cada envío vuel
     await page.locator('#btn-confirmar').click();
     await aceptar(page).click();
     await expect.poll(() => envios.length).toBe(1);
-    await page.locator('#cambiar').click();
-    await aceptar(page).click();
-    await expect.poll(() => envios.length).toBe(2);
-    await page.locator('#cambiar').click();
+    await page.locator('#btn-confirmar').click();
     await expect(dialogo(page)).toBeVisible();
-    expect(envios.map((e) => e.ruta)).toEqual(['/recepcionar', '/estado']);
+    expect(envios.map((e) => e.ruta)).toEqual(['/recepcionar']);
     expect(errores).toEqual([]);
 });
 
@@ -159,7 +146,6 @@ test('orden de compra sin confirmador: no envía sin preguntar', async ({ page }
     await page.evaluate(() => { delete (/** @type {any} */ (window).TheBury).confirmAction; });
     await page.locator('.input-recepcion').fill('2');
     await page.locator('#btn-confirmar').click();
-    await page.locator('#cambiar').click();
     await asentar(page);
     expect(envios).toEqual([]);
 });

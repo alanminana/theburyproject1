@@ -113,7 +113,7 @@ razor,propio,Views/Ayuda/Guias/Proveedores,Views/Ayuda/Guias/Proveedores/_Cuenta
 razor,propio,Views/Ayuda/Guias/Proveedores,Views/Ayuda/Guias/Proveedores/_OrigenesDeFondos.cshtml,20
 razor,propio,Views/Ayuda/Guias/Proveedores,Views/Ayuda/Guias/Proveedores/_RegistrarComprobante.cshtml,28
 razor,propio,Views/Ayuda/Guias/Proveedores,Views/Ayuda/Guias/Proveedores/_RegistrarPago.cshtml,45
-razor,propio,Views/Ayuda/Guias/Proveedores,Views/Ayuda/Guias/Proveedores/_Tesoreria.cshtml,55
+razor,propio,Views/Ayuda/Guias/Proveedores,Views/Ayuda/Guias/Proveedores/_Tesoreria.cshtml,56
 razor,propio,Views/Ayuda/Guias/Reportes,Views/Ayuda/Guias/Reportes/_DiferenciasCambio.cshtml,50
 razor,propio,Views/Ayuda/Guias/Reportes,Views/Ayuda/Guias/Reportes/_MargenesIvaComisionesMorosidad.cshtml,39
 razor,propio,Views/Ayuda/Guias/Reportes,Views/Ayuda/Guias/Reportes/_MovimientosValorizados.cshtml,17
@@ -382,7 +382,7 @@ razor,propio,Views/MovimientoStock,Views/MovimientoStock/_AjusteStockModal.cshtm
 razor,propio,Views/MovimientoStock,Views/MovimientoStock/_MovimientoStockListadoPartial.cshtml,208
 razor,propio,Views/OrdenCompra,Views/OrdenCompra/Create_tw.cshtml,366
 razor,propio,Views/OrdenCompra,Views/OrdenCompra/Delete_tw.cshtml,97
-razor,propio,Views/OrdenCompra,Views/OrdenCompra/Details_tw.cshtml,436
+razor,propio,Views/OrdenCompra,Views/OrdenCompra/Details_tw.cshtml,437
 razor,propio,Views/OrdenCompra,Views/OrdenCompra/Index_tw.cshtml,161
 razor,propio,Views/OrdenCompra,Views/OrdenCompra/_AyudaOrdenCompra.cshtml,5
 razor,propio,Views/OrdenCompra,Views/OrdenCompra/_OcFichaRecorrido.cshtml,65
@@ -487,10 +487,10 @@ razor,propio,Views/Shared,Views/Shared/_TipoDocumentoOpciones.cshtml,26
 razor,propio,Views/Shared,Views/Shared/_ValidationScriptsPartial.cshtml,6
 razor,propio,Views/Shared,Views/Shared/_VentaDevolucionModal.cshtml,124
 razor,propio,Views/Shared,Views/Shared/_VolverAlLugar.cshtml,6
-razor,propio,Views/Tesoreria,Views/Tesoreria/Index_tw.cshtml,299
+razor,propio,Views/Tesoreria,Views/Tesoreria/Index_tw.cshtml,328
 razor,propio,Views/Tesoreria,Views/Tesoreria/_AyudaTesoreria.cshtml,6
-razor,propio,Views/Tesoreria,Views/Tesoreria/_NuevoOrigenDialogo.cshtml,211
-razor,propio,Views/Tesoreria,Views/Tesoreria/_PagosHechosResultados.cshtml,222
+razor,propio,Views/Tesoreria,Views/Tesoreria/_NuevoOrigenDialogo.cshtml,217
+razor,propio,Views/Tesoreria,Views/Tesoreria/_PagosHechosResultados.cshtml,218
 razor,propio,Views/Ticket,Views/Ticket/Details_tw.cshtml,369
 razor,propio,Views/Ticket,Views/Ticket/Index_tw.cshtml,427
 razor,propio,Views/Ticket,Views/Ticket/_AyudaTickets.cshtml,6
@@ -578,7 +578,7 @@ css,propio,wwwroot/css,wwwroot/css/shared-components.css,1142
 css,propio,wwwroot/css,wwwroot/css/standalone-tokens.css,329
 css,propio,wwwroot/css,wwwroot/css/tailwind-input.css,64
 css,generado,wwwroot/css,wwwroot/css/tailwind.css,4015
-css,propio,wwwroot/css,wwwroot/css/tesoreria.css,111
+css,propio,wwwroot/css,wwwroot/css/tesoreria.css,135
 css,propio,wwwroot/css,wwwroot/css/theme-ml.css,129
 css,propio,wwwroot/css,wwwroot/css/ticket-module.css,227
 css,propio,wwwroot/css,wwwroot/css/validation-motion.css,78
@@ -628,7 +628,7 @@ js,propio,wwwroot/js,wwwroot/js/csp-actions.js,151
 js,propio,wwwroot/js,wwwroot/js/csrf-fetch.js,72
 js,propio,wwwroot/js,wwwroot/js/cuenta-por-pagar-comprobante.js,296
 js,propio,wwwroot/js,wwwroot/js/cuenta-por-pagar-imputacion.js,267
-js,propio,wwwroot/js,wwwroot/js/cuenta-por-pagar-listado.js,26
+js,propio,wwwroot/js,wwwroot/js/cuenta-por-pagar-listado.js,52
 js,propio,wwwroot/js,wwwroot/js/dashboard-index.js,133
 js,propio,wwwroot/js,wwwroot/js/details-venta.js,44
 js,propio,wwwroot/js,wwwroot/js/devolucion-cambio.js,253
@@ -682,7 +682,7 @@ js,propio,wwwroot/js,wwwroot/js/modulo-tabs.js,93
 js,propio,wwwroot/js,wwwroot/js/moneda-cobro.js,339
 js,propio,wwwroot/js,wwwroot/js/notas-rapidas.js,326
 js,propio,wwwroot/js,wwwroot/js/notificaciones.js,223
-js,propio,wwwroot/js,wwwroot/js/ordencompra-details.js,389
+js,propio,wwwroot/js,wwwroot/js/ordencompra-details.js,356
 js,propio,wwwroot/js,wwwroot/js/ordencompra-form.js,1319
 js,propio,wwwroot/js,wwwroot/js/ordencompra-index.js,12
 js,propio,wwwroot/js,wwwroot/js/planilla-archivo.js,47
@@ -711,9 +711,9 @@ js,propio,wwwroot/js,wwwroot/js/seguridad-module.js,440
 js,propio,wwwroot/js,wwwroot/js/seguridad-permisos-rol.js,295
 js,propio,wwwroot/js,wwwroot/js/seguridad-rol-details.js,10
 js,propio,wwwroot/js,wwwroot/js/seguridad-roles.js,262
-js,propio,wwwroot/js,wwwroot/js/shared-ui.js,572
+js,propio,wwwroot/js,wwwroot/js/shared-ui.js,583
 js,propio,wwwroot/js,wwwroot/js/telefono-cliente.js,112
-js,propio,wwwroot/js,wwwroot/js/tesoreria-nueva-cuenta.js,350
+js,propio,wwwroot/js,wwwroot/js/tesoreria-nueva-cuenta.js,367
 js,propio,wwwroot/js,wwwroot/js/ticket-modal.js,382
 js,propio,wwwroot/js,wwwroot/js/ticket-module.js,374
 js,propio,wwwroot/js,wwwroot/js/ticket-panel.js,602

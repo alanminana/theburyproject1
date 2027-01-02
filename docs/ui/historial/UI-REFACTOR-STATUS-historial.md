@@ -6173,3 +6173,26 @@ Tanda 7 del plan (`docs/ux-ui/modulos/proveedores/plan.md` §9): Facturas y pago
 - Con muchas facturas con saldo (el proveedor de prueba tiene 96), «Comprobantes con saldo» deja los movimientos muy abajo en la cuenta corriente. No es de esta tanda; queda para la aceptación.
 - En «Adelantar dinero», el título sigue diciendo «Pagar a …» (de la tanda 3).
 - La purga (P-47, P-49) viene después, en su propia tanda.
+
+## Proveedores / Rediseño integral — purga (2027-01-02)
+
+Rama `task/ux-proveedores-purga`, sobre la tanda 7 (#495). Método `purga-segura`: inventario sobre main 65e207de y verificado de nuevo sobre la tanda 7 (`D:\tmp\ux-proveedores-2\fichas\PURGA-inventario.md`, no versionado). Nada cambia lo que ve la persona.
+
+**Lo que se retiró o se unificó.**
+
+- **Código muerto del formulario de la orden** (`ordencompra-form.js`): el respaldo `window.__productosDisponibles`, que nada define, y los respaldos PascalCase (`?.Id`, `?.Nombre` y otros) de los datos de productos, proveedores y líneas. La vista los serializa en camelCase (`Create_tw.cshtml:8`), y las fixtures del harness también.
+- **La clase clara del hover** de la opción del buscador de productos (`hover:bg-slate-100`): `<html class="dark">` es fijo y la variante oscura, que va después en el CSS compilado con la misma especificidad, siempre ganaba.
+- **Una sola confirmación de los cambios de estado** (D3 de P-47): la ficha de la orden usaba su propio diálogo (`data-oc-estado`, `-accion` y `-aviso` en `ordencompra-details.js`), con un respaldo para un selector de estado que ya no existe (H-06). Ahora usa `data-confirm-*` de `csp-actions.js`, como la fila del listado, con el mismo título, rótulo, tono y mensaje. `ordencompra-doble-envio.spec.js` lo prueba con el Razor real.
+- **El CUIT y la dirección para imprimir**, en un helper (`Helpers/ProveedorParaImprimir.cs`). Antes, la orden de compra y el estado de cuenta con la orden de pago tenían cada uno su copia.
+- **Los rótulos de la fila de la orden** («Recibir mercadería», «Cargar factura» y «Pagar») salen de `OrdenCompraAccionesUi`, como los de la ficha. `TextoEnFila` ya no existe solo para una prueba.
+
+**Lo que queda, con motivo.**
+
+- `!important` de `ordencompra-module.css`: ganan a la tabla en tarjetas común (`erp-table-cards.css:123,128`) o son el patrón `[hidden]`.
+- `rose-*` y `slate-900`: ya son tokens de la paleta por el puente de `palette.css`.
+- `.prov-summary` (D1): `modal-form-base.js` es compartido con Clientes, cuyo rediseño está en pausa.
+- Los GET `Proveedor/Create`, `Edit` y `Delete`, que redirigen al listado: mantienen vivos enlaces y marcadores viejos. Retirarlos es retirar rutas.
+- El buscador de productos sin `erp-sugerencias` (D6), la miga de pan y el paginador (D4 y D5): cambian el comportamiento o son transversales.
+- Sin vistas, JS, clases CSS ni miembros de helpers sin uso en el módulo, incluido lo nuevo de la tanda 7.
+
+**Validación.** Build, 1643 pruebas .NET de lo tocado (OrdenCompra, CuentaPorPagar, Proveedor, Ayuda, UiContract, CspHandlers, Frontend, Architecture y Codificacion; ninguna falla), la prueba nueva del helper, el inventario de acciones mutantes igual, y el harness `e2e-js` completo (735 de 735).

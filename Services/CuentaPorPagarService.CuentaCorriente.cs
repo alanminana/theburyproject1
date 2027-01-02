@@ -23,8 +23,8 @@ namespace TheBuryProject.Services
 
             // La orden de pago impresa lleva el CUIT y la dirección del proveedor (P-27).
             var item = await ToPagoItemAsync(p);
-            item.ProveedorCuit = CuitParaImprimir(p.Proveedor.Cuit);
-            item.ProveedorDireccion = DireccionEnUnRenglon(p.Proveedor.Direccion, p.Proveedor.Ciudad, p.Proveedor.Provincia, p.Proveedor.CodigoPostal);
+            item.ProveedorCuit = ProveedorParaImprimir.Cuit(p.Proveedor.Cuit);
+            item.ProveedorDireccion = ProveedorParaImprimir.Direccion(p.Proveedor.Direccion, p.Proveedor.Ciudad, p.Proveedor.Provincia, p.Proveedor.CodigoPostal);
             return item;
         }
 
@@ -158,7 +158,7 @@ namespace TheBuryProject.Services
                 ProveedorId = proveedor.Id,
                 ProveedorNombre = proveedor.RazonSocial,
                 ProveedorCuit = proveedor.Cuit,
-                ProveedorDireccion = DireccionEnUnRenglon(proveedor.Direccion, proveedor.Ciudad, proveedor.Provincia, proveedor.CodigoPostal),
+                ProveedorDireccion = ProveedorParaImprimir.Direccion(proveedor.Direccion, proveedor.Ciudad, proveedor.Provincia, proveedor.CodigoPostal),
                 Movimientos = ordenados,
                 SaldoNeto = corrido,
                 SaldoComprobantes = vigentes.Where(c => c.Tipo != TipoComprobanteProveedor.NotaCredito).Sum(c => c.SaldoPendiente),
@@ -236,13 +236,5 @@ namespace TheBuryProject.Services
 
         // Lo mismo que imprime la orden de compra (OrdenCompraController.DatosDelProveedorParaImprimir, OC-19): con el CUIT provisional de
         // la importación, «pendiente»; la dirección, en un renglón.
-        private static string? CuitParaImprimir(string? cuit) =>
-            string.IsNullOrWhiteSpace(cuit) ? null : ValoresProvisionales.CuitParaMostrar(cuit);
-
-        private static string? DireccionEnUnRenglon(params string?[] partes)
-        {
-            var direccion = string.Join(", ", partes.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p!.Trim()));
-            return direccion.Length == 0 ? null : direccion;
-        }
     }
 }

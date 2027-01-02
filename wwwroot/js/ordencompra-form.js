@@ -61,7 +61,7 @@
         ? window.TheBury.normalizeText
         : (value) => (value || '').toString().toLowerCase();
 
-    const productos = readJsonData('ordencompra-productos-data', window.__productosDisponibles || [])
+    const productos = readJsonData('ordencompra-productos-data', [])
         .map(mapProducto)
         .filter(p => p.id > 0);
 
@@ -93,13 +93,13 @@
 
     // A-4: sin permiso para ver el costo, el servidor no manda precioCompra (null): el buscador no lo muestra y el precio se escribe.
     function mapProducto(producto) {
-        const costo = producto?.precioCompra ?? producto?.PrecioCompra;
+        const costo = producto?.precioCompra;
         return {
-            id: parseInt(producto?.id ?? producto?.Id ?? 0, 10) || 0,
-            nombre: `${producto?.nombre ?? producto?.Nombre ?? ''}`,
-            codigo: `${producto?.codigo ?? producto?.Codigo ?? ''}`,
+            id: parseInt(producto?.id ?? 0, 10) || 0,
+            nombre: `${producto?.nombre ?? ''}`,
+            codigo: `${producto?.codigo ?? ''}`,
             precioCompra: costo == null ? null : (parseFloat(costo) || 0),
-            porcentajeIva: parseFloat(producto?.porcentajeIva ?? producto?.PorcentajeIva ?? 0) || 0
+            porcentajeIva: parseFloat(producto?.porcentajeIva ?? 0) || 0
         };
     }
 
@@ -109,12 +109,12 @@
     }
 
     function mapProveedor(proveedor) {
-        const productoIds = proveedor?.productoIds ?? proveedor?.ProductoIds ?? [];
+        const productoIds = proveedor?.productoIds ?? [];
 
         return {
-            id: parseInt(proveedor?.id ?? proveedor?.Id ?? 0, 10) || 0,
-            nombre: `${proveedor?.nombre ?? proveedor?.Nombre ?? ''}`,
-            activo: (proveedor?.activo ?? proveedor?.Activo) !== false,
+            id: parseInt(proveedor?.id ?? 0, 10) || 0,
+            nombre: `${proveedor?.nombre ?? ''}`,
+            activo: proveedor?.activo !== false,
             productoIds: Array.isArray(productoIds)
                 ? productoIds.map(id => parseInt(id, 10) || 0).filter(id => id > 0)
                 : []
@@ -122,16 +122,16 @@
     }
 
     function mapDetalle(detalle) {
-        const cantidad = parseInt(detalle?.cantidad ?? detalle?.Cantidad ?? 0, 10) || 0;
-        const precio = parseFloat(detalle?.precioUnitario ?? detalle?.PrecioUnitario ?? 0) || 0;
-        const subtotal = parseFloat(detalle?.subtotal ?? detalle?.Subtotal ?? 0) || (cantidad * precio);
-        const productoId = parseInt(detalle?.productoId ?? detalle?.ProductoId ?? 0, 10) || 0;
+        const cantidad = parseInt(detalle?.cantidad ?? 0, 10) || 0;
+        const precio = parseFloat(detalle?.precioUnitario ?? 0) || 0;
+        const subtotal = parseFloat(detalle?.subtotal ?? 0) || (cantidad * precio);
+        const productoId = parseInt(detalle?.productoId ?? 0, 10) || 0;
 
         return {
-            id: parseInt(detalle?.id ?? detalle?.Id ?? 0, 10) || 0,
+            id: parseInt(detalle?.id ?? 0, 10) || 0,
             productoId,
-            nombre: `${detalle?.productoNombre ?? detalle?.ProductoNombre ?? ''}`,
-            codigo: `${detalle?.productoCodigo ?? detalle?.ProductoCodigo ?? ''}`,
+            nombre: `${detalle?.productoNombre ?? ''}`,
+            codigo: `${detalle?.productoCodigo ?? ''}`,
             cantidad,
             precio,
             subtotal,
@@ -366,7 +366,7 @@
                     id="oc-opcion-${producto.id}"
                     aria-selected="false"
                     tabindex="-1"
-                    class="oc-option w-full px-4 py-3 text-left hover:bg-slate-100 dark:hover:bg-slate-700 flex justify-between items-center gap-4 transition-colors"
+                    class="oc-option w-full px-4 py-3 text-left dark:hover:bg-slate-700 flex justify-between items-center gap-4 transition-colors"
                     data-id="${producto.id}">
                 <span class="min-w-0">
                     <span class="oc-option__nombre" title="${esc(producto.nombre)}">${esc(producto.nombre)}</span>

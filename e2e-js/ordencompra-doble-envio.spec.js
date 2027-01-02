@@ -50,17 +50,16 @@ ${sinRazor(fragmento('Details_tw.cshtml', /<section id="recepcion-panel"/, '</se
 const CAMBIAR_ESTADO = conDatos(
     sinRazor(fragmento('Details_tw.cshtml', /<form asp-action="CambiarEstado" method="post" id="form-cambiar-estado"/, '</form>'), '/OrdenCompra/CambiarEstado'),
     {
-        'data-oc-estado': 'Enviada',
-        'data-oc-accion': 'Marcar como enviada',
-        'data-oc-aviso': 'La orden OC-1 pasa a Enviada. Esto no se puede volver atrás; si te equivocaste, podés cancelarla.',
+        'data-confirm-title': 'Marcar como enviada',
+        'data-confirm-label': 'Marcar como enviada',
+        'data-confirm-message': 'La orden OC-1 pasa a Enviada. Esto no se puede volver atrás; si te equivocaste, podés cancelarla.',
     })
     .replace(/(<button type="submit" id="btn-cambiar-estado"[^>]*>[\s\S]*?<\/span>)\s*1\s*/, '$1 Marcar como enviada ');
 const CANCELAR = conDatos(
     sinRazor(fragmento('Details_tw.cshtml', /<form asp-action="CambiarEstado" method="post" id="form-cancelar-orden"/, '</form>')
         .replace('@((int)EstadoOrdenCompra.Cancelada)', '5'), '/OrdenCompra/CambiarEstado'),
     {
-        'data-oc-estado': 'Cancelada',
-        'data-oc-aviso': 'La orden OC-1 queda cancelada y no se puede volver atrás. Lo que falta recibir ya no se recibe; lo ya recibido queda en stock.',
+        'data-confirm-message': 'La orden OC-1 queda cancelada y no se puede volver atrás. Lo que falta recibir ya no se recibe; lo ya recibido queda en stock.',
     });
 
 const ELIMINAR = sinRazor(fragmento('Delete_tw.cshtml', /<form asp-action="Delete"/, '</form>'), '/OrdenCompra/Delete/1');

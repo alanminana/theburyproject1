@@ -672,16 +672,9 @@ namespace TheBuryProject.Controllers
         }
 
         /// <summary>El CUIT y la dirección del proveedor, como los muestra su ficha (OC-19: van en la orden impresa).</summary>
-        private static ProveedorImpresionOrden DatosDelProveedorParaImprimir(Proveedor proveedor)
-        {
-            // Con el CUIT provisional de la importación, «pendiente» (como en la ficha del proveedor).
-            var cuit = string.IsNullOrWhiteSpace(proveedor.Cuit) ? null : ValoresProvisionales.CuitParaMostrar(proveedor.Cuit);
-            var partes = new[] { proveedor.Direccion, proveedor.Ciudad, proveedor.Provincia, proveedor.CodigoPostal }
-                .Where(p => !string.IsNullOrWhiteSpace(p))
-                .Select(p => p!.Trim());
-            var direccion = string.Join(", ", partes);
-            return new ProveedorImpresionOrden(cuit, string.IsNullOrEmpty(direccion) ? null : direccion);
-        }
+        private static ProveedorImpresionOrden DatosDelProveedorParaImprimir(Proveedor proveedor) =>
+            new(ProveedorParaImprimir.Cuit(proveedor.Cuit),
+                ProveedorParaImprimir.Direccion(proveedor.Direccion, proveedor.Ciudad, proveedor.Provincia, proveedor.CodigoPostal));
 
         /// <summary>
         /// Después de guardar una orden, su ficha con la vuelta de la que se partió: si se editó desde la misma ficha, la vuelta de esa
