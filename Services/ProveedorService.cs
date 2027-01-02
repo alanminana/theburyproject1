@@ -534,10 +534,13 @@ namespace TheBuryProject.Services
                 query = query.Where(p => p.Activo == valor);
             }
 
-            // Filtros rápidos del listado (S-15): solo los proveedores que pasan el filtro elegido, sobre todas las páginas.
+            // Filtros rápidos del listado (S-15): solo los proveedores que pasan el filtro elegido, sobre todas las páginas. EF.Parameter
+            // manda la lista en un solo parámetro (OPENJSON en SQL Server): con un parámetro por id, una lista larga pasaría el tope de
+            // 2100 parámetros de SQL Server.
             if (idsPermitidos is not null)
             {
-                query = query.Where(p => idsPermitidos.Contains(p.Id));
+                var ids = idsPermitidos.ToArray();
+                query = query.Where(p => EF.Parameter(ids).Contains(p.Id));
             }
 
             return query;
