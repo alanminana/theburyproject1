@@ -1,0 +1,205 @@
+/* ==========================================================================
+   Cuenta corriente del proveedor, pago y adelanto (tanda 7 de Proveedores: S-12 y P-27).
+   Vistas: CuentaPorPagar/EstadoCuenta_tw y Pago_tw. Se carga después de erp-listado.css y cuentaporpagar.css.
+   Solo el armado propio: el período y la impresión. Las piezas son las canónicas (erp-filtros-rapidos, erp-campo, erp-tabla,
+   erp-listado__paginas); la impresión sigue el patrón de venta-detalle.css y ordencompra-module.css (STANDARD §8 bis).
+   ========================================================================== */
+
+/* Lo que va solo al papel: en la pantalla no se dibuja (tampoco lo lee un lector de pantalla). La fila del saldo final lleva
+   !important para ganarle al display: grid !important de las tarjetas (erp-listado.css). */
+.cxp-imprimible .cxp-papel {
+    display: none;
+}
+
+.cxp-tabla > tbody > tr.cxp-papel {
+    display: none !important;
+}
+
+/* ---------- Movimientos: el período, la impresión y la primera fila ---------- */
+.cxp-cuenta__cabeza {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .25rem 1rem;
+}
+
+.cxp-cuenta__periodo-texto {
+    font-weight: 600;
+    color: var(--erp-fg-2);
+}
+
+.cxp-cuenta__herramientas {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem 1.5rem;
+    margin-block: .75rem 1rem;
+}
+
+.cxp-cuenta__periodo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: .75rem 1.25rem;
+}
+
+/* Desde, Hasta y «Ver» en un renglón; en el teléfono bajan de renglón cuando no entran. */
+.cxp-cuenta__fechas {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: .75rem;
+}
+
+.cxp-cuenta__fechas > .erp-campo {
+    flex: 1 1 9.5rem;
+    min-width: 0;
+}
+
+.cxp-cuenta__imprimir {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1rem;
+}
+
+.cxp-cuenta__imprimir > .erp-campo__ayuda {
+    max-width: 24rem;
+}
+
+/* El saldo anterior (o el que viene de la página de antes) se distingue de un movimiento por su peso y su fondo, no solo por el color.
+   El fondo va en la fila: en la tarjeta la cubre entera. */
+.cxp-tabla > tbody > tr.cxp-cuenta__saldo-inicial {
+    background: var(--erp-surface-high);
+}
+
+.cxp-tabla > tbody > tr.cxp-cuenta__saldo-inicial > td {
+    font-weight: 700;
+}
+
+/* En la tarjeta, cada movimiento dice solo el lado que tiene importe («Compras y cargos» o «Pagos y créditos»); la raya es para la tabla. */
+.cxp-tabla:where([data-erp-tarjetas]) > tbody > tr > td.cxp-cuenta__sin-importe {
+    display: none !important;
+}
+
+/* ---------- Impresión (A4): el estado de cuenta y la orden de pago ---------- */
+@media print {
+    @page {
+        size: A4;
+        margin: 15mm;
+    }
+
+    /* La aplicación es una caja con desplazamiento propio: en papel fluye en todas las hojas que haga falta. */
+    body:has(.cxp-imprimible) :is(#sidebar, #erp-columna > header),
+    body:has(.cxp-imprimible) > :not(#erp-app-shell) {
+        display: none !important;
+    }
+
+    body:has(.cxp-imprimible) :is(#erp-app-shell, #erp-columna, #main-content) {
+        display: block;
+        height: auto;
+        overflow: visible;
+        padding: 0 !important;
+    }
+
+    /* Hoja blanca aunque se impriman los fondos (el tema oscuro pinta la página). */
+    html:has(.cxp-imprimible),
+    body:has(.cxp-imprimible),
+    body:has(.cxp-imprimible) :is(#erp-app-shell, #erp-columna, #main-content) {
+        background: var(--pal-white) !important;
+    }
+
+    /* Fuera del papel: la barra del módulo, el encabezado del proveedor con sus pestañas, la ayuda y, en la página, los avisos, los saldos
+       de la pantalla («Le debés» va una vez: en el papel es el saldo final), las herramientas, las páginas y los botones. */
+    body:has(.cxp-imprimible) #main-content > :not(.cxp-imprimible),
+    .cxp-imprimible > .alert-erp,
+    .cxp-imprimible :is(.cxp-pantalla, .erp-encabezado__acciones, nav, form, button, .btn-erp-primary, .btn-erp-secondary, .btn-erp-ghost) {
+        display: none !important;
+    }
+
+    .cxp-imprimible .cxp-papel {
+        display: block;
+    }
+
+    .cxp-tabla > tbody > tr.cxp-papel {
+        display: table-row !important;
+    }
+
+    .cxp-imprimible {
+        font-size: 11pt;
+    }
+
+    .cxp-imprimible :is(*, .badge-erp) {
+        color: var(--pal-black) !important;
+        background: none !important;
+        border-color: var(--pal-neutral-300) !important;
+        box-shadow: none !important;
+    }
+
+    /* Sin subrayado de enlace (erp-legible.css lo pone con .erp-legible .erp-enlace): en papel no se toca. */
+    .cxp-imprimible a,
+    .cxp-imprimible .erp-enlace {
+        text-decoration: none;
+    }
+
+    .cxp-imprimible .erp-seccion {
+        --erp-seccion-pad: 4mm;
+        margin-top: 4mm;
+        padding: 3mm var(--erp-seccion-pad) var(--erp-seccion-pad);
+    }
+
+    .cxp-imprimible .erp-listado__region {
+        overflow: visible;
+    }
+
+    /* Una tabla larga sigue en la hoja siguiente con sus encabezados; una fila no se parte. */
+    .cxp-imprimible .cxp-tabla tr {
+        break-inside: avoid;
+    }
+
+    .cxp-tabla > tbody > tr.cxp-papel > td,
+    .cxp-tabla > tbody > tr.cxp-cuenta__saldo-inicial > td {
+        font-weight: 700;
+        border-top: 1px solid var(--pal-neutral-300);
+    }
+
+    /* El encabezado del papel: qué documento es, de quién y de qué período. */
+    .cxp-papel__cabecera {
+        break-inside: avoid;
+    }
+
+    .cxp-papel__titulo {
+        font-size: 16pt;
+        font-weight: 700;
+    }
+
+    .cxp-papel__nombre {
+        font-size: 13pt;
+        font-weight: 700;
+    }
+
+    /* En su propio renglón, también dentro del encabezado de la orden de pago (que pone el título y el estado en fila). */
+    .cxp-imprimible .cxp-papel__datos {
+        display: flex;
+        flex-wrap: wrap;
+        flex-basis: 100%;
+        gap: 0 1.5em;
+    }
+
+    /* Orden de pago: dos firmas al pie, con su línea. */
+    .cxp-imprimible .cxp-papel__firmas {
+        display: flex;
+        gap: 12mm;
+        margin-top: 22mm;
+        break-inside: avoid;
+    }
+
+    .cxp-papel__firmas > p {
+        flex: 1 1 0;
+        padding-top: 2mm;
+        border-top: 1px solid var(--pal-black);
+        text-align: center;
+    }
+}
