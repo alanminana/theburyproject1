@@ -42,6 +42,29 @@
     }
 }
 
+/* Tanda 7: el proveedor de la fila. Con proveedores.view es un enlace a su ficha, por encima del enlace del número que cubre la fila
+   (como los botones de .erp-listado__acciones). Un nombre largo baja de renglón dentro de su columna, sin ensanchar la tabla. */
+.cxp-listado__proveedor {
+    overflow-wrap: anywhere;
+}
+
+a.cxp-listado__proveedor {
+    position: relative;
+    z-index: 1;
+}
+
+/* La columna por la que va la lista (aria-sort solo en esa): una flecha que no se lee, porque el sentido ya lo dice aria-sort. */
+.cxp-tabla > thead th[aria-sort]::after {
+    content: "\2191";
+    content: "\2191" / "";
+    margin-inline-start: .25rem;
+}
+
+.cxp-tabla > thead th[aria-sort="descending"]::after {
+    content: "\2193";
+    content: "\2193" / "";
+}
+
 /* ---------- Tablas del módulo --------------------------------------------------------------- */
 /* La separación entre los botones de .erp-listado__acciones es la de erp-listado.css (como en Clientes): acá no se repite. */
 

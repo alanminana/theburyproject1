@@ -533,11 +533,14 @@ namespace TheBuryProject.Helpers.Ayuda
                 [
                     new("[data-cxp-resumen-listado]", "Les debés",
                         "Arriba, «Les debés»: lo que les debés a todos los proveedores, menos lo que tenés a favor. Al lado, lo «Vencido» y lo que «Vence en 7 días». La búsqueda cambia la lista, no esas cifras."),
-                    new(Ancla("proveedores-cuentas-vencidos"), "Vencidos", "Tocá «Vencidos» para ver solo lo que ya venció. «Todos» vuelve a la lista entera.",
+                    new(Ancla("proveedores-cuentas-buscar"), "Buscar",
+                        "Escribí el número del comprobante o el nombre del proveedor, por su razón social o su nombre de fantasía: la lista cambia mientras escribís."),
+                    new(Ancla("proveedores-cuentas-vencidos"), "Vencidas",
+                        "«Por pagar» y «Vencidas» dicen cuántos comprobantes hay. Tocá «Vencidas» para ver solo lo que ya venció, primero lo que venció antes. «Todas» vuelve a la lista entera.",
                         AccionPaso.Tocar, Navega: true),
                     new(Ancla("proveedores-cuentas-mas-filtros"), "Más filtros", "Para elegir un proveedor, tocá «Más filtros».", AccionPaso.Tocar),
                     new("#cxp-filtros", "Proveedor, tipo y fechas",
-                        "Elegí el «Proveedor», el «Tipo», el «Estado» o las fechas de vencimiento. «Aplicar filtros» muestra la lista. El recorrido termina acá.",
+                        "Elegí el «Proveedor», el «Tipo», el «Estado» o las fechas de vencimiento, o marcá «Notas de crédito sin usar». «Aplicar filtros» muestra la lista. El recorrido termina acá.",
                         AccionPaso.Completar)
                 ]),
             new("proveedores-cuenta-corriente", "Ver la cuenta corriente de un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
@@ -555,13 +558,14 @@ namespace TheBuryProject.Helpers.Ayuda
                 PermisosTarea: [CuentasVer],
                 Requisito: new("al menos un proveedor", "proveedores-cargar")),
             new("proveedores-antiguedad", "Ver la antigüedad de la deuda", Introduccion, CuentasIndex, [CuentasVer],
-                [VistaCuentas, "Views/CuentaPorPagar/Antiguedad_tw.cshtml"],
+                [VistaCuentas, "Views/Shared/_ModuloSubTabsNav.cshtml", "Views/CuentaPorPagar/Antiguedad_tw.cshtml"],
                 [
-                    new(Ancla("proveedores-antiguedad"), "Antigüedad de deuda", "Tocá «Antigüedad de deuda».", AccionPaso.Tocar),
+                    // Tanda 7: «Por proveedor» es una vista de «Facturas y pagos» (sub-pestaña), ya no un botón del listado.
+                    new(Ancla("modulo-vistas"), "Por proveedor", "Tocá «Por proveedor».", AccionPaso.Tocar),
                     new(Ancla("proveedores-antiguedad-filtro"), "Un proveedor",
                         "Para ver uno solo, elegí el «Proveedor» y tocá «Ver».", AccionPaso.Completar, Pantalla: CuentasAntiguedad),
                     new(Ancla("proveedores-antiguedad-tabla"), "Por antigüedad",
-                        "Las facturas sin pagar de cada proveedor, separadas en «Por vencer», «Vencido 1 a 30 días», «Vencido 31 a 60 días» y «Vencido más de 60 días». Al final, lo que está «A favor sin aplicar», que no se descuenta de los tramos. El recorrido termina acá.",
+                        "Las facturas sin pagar de cada proveedor, separadas en «Por vencer», «Vencido 1 a 30 días», «Vencido 31 a 60 días» y «Vencido más de 60 días». Al final, lo que está «A favor sin usar» (notas de crédito y adelantos), que no se descuenta de los tramos. Tocá un proveedor para ver su cuenta corriente. El recorrido termina acá.",
                         Pantalla: CuentasAntiguedad)
                 ]),
 

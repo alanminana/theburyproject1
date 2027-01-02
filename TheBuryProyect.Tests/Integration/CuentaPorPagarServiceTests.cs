@@ -960,6 +960,196 @@ public class CuentaPorPagarServiceTests : IDisposable
         Assert.Equal(220m, porPagar.SaldoDeuda); // 100 sin pagar + 120 que le quedan a la parcial
     }
 
+    // ── Tanda 7 de Proveedores: el listado de Facturas y «Por proveedor» ─────
+
+    [Fact]
+    public async Task Listado_BuscaPorNumeroORazonSocialONombreDeFantasia_SinDistinguirMayusculas()
+    {
+        // P-21: la búsqueda encuentra el número, como antes, o el proveedor, por razón social o por nombre de fantasía.
+        var distribuidora = await SeedProveedorAsync("Distribuidora Ejemplo S.A.");
+        var fantasia = await SeedProveedorAsync("Comercial Norte S.R.L.");
+        fantasia.NombreFantasia = "La Distribuidora del Norte";
+        var otro = await SeedProveedorAsync("Otro S.A.");
+        await _context.SaveChangesAsync();
+        var porRazon = await NuevoComprobanteAsync(distribuidora.Id, "A-1", 100m);
+        var porFantasia = await NuevoComprobanteAsync(fantasia.Id, "B-2", 200m);
+        var porNumero = await NuevoComprobanteAsync(otro.Id, "DIS-77", 300m);
+
+        async Task<int[]> Buscar(string texto) =>
+            (await _service.ListarComprobantesAsync(new FiltroComprobantesProveedor { Busqueda = texto })).Items.Select(i => i.Id).OrderBy(i => i).ToArray();
+
+        Assert.Equal(new[] { porRazon, porFantasia }, await Buscar("distribuidora"));
+        Assert.Equal(new[] { porRazon, porFantasia }, await Buscar("  DISTRIBUIDORA "));
+        Assert.Equal(new[] { porRazon, porFantasia, porNumero }, await Buscar("dis"));
+        Assert.Equal(new[] { porFantasia }, await Buscar("norte"));
+        Assert.Equal(new[] { porFantasia }, await Buscar("b-2"));
+        Assert.Empty(await Buscar("no existe"));
+    }
+
+    [Fact]
+    public async Task Listado_CadaFiltroRapidoCuentaLoMismoQueTraeLaLista_ConLaBusquedaYLosDemasFiltros()
+    {
+        // P-33: «Por pagar · 12», «Vencidas · 3»: cada cantidad es la de la lista con ese filtro, con el proveedor, el tipo, las fechas
+        // y la búsqueda elegidos, y no cambia con el filtro rápido o el estado que estén elegidos.
+        var a = await SeedProveedorAsync("Alfa");
+        var b = await SeedProveedorAsync("Beta");
+        await NuevoComprobanteAsync(a.Id, "A-VENC", 100m, vencimiento: new DateTime(2026, 11, 1));
+        var parcial = await NuevoComprobanteAsync(a.Id, "A-PARC", 200m, vencimiento: new DateTime(2026, 12, 20));
+        var pagada = await NuevoComprobanteAsync(a.Id, "A-PAG", 300m, vencimiento: new DateTime(2026, 10, 1));
+        await NuevoComprobanteAsync(a.Id, "A-SIN", 50m);
+        var nc = await NuevoComprobanteAsync(a.Id, "A-NC", 40m, TipoComprobanteProveedor.NotaCredito);
+        var anulada = await NuevoComprobanteAsync(a.Id, "A-ANU", 70m, vencimiento: new DateTime(2026, 10, 1));
+        await NuevoComprobanteAsync(b.Id, "B-VENC", 500m, vencimiento: new DateTime(2026, 11, 10));
+        await NuevoComprobanteAsync(b.Id, "B-ND", 60m, TipoComprobanteProveedor.NotaDebito, new DateTime(2026, 12, 1));
+        Assert.True((await _service.RegistrarPagoAsync(Pago(a.Id, 80m, (parcial, 80m)), "t")).Ok);
+        Assert.True((await _service.RegistrarPagoAsync(Pago(a.Id, 300m, (pagada, 300m)), "t")).Ok);
+        Assert.True((await _service.ImputarNotaCreditoAsync(nc, new[] { new ImputacionRequest { ComprobanteId = parcial, Monto = 40m } }, null, "t")).Ok);
+        Assert.True((await _service.AnularComprobanteAsync(anulada, "error", "t")).Ok);
+
+        var sinFiltro = (await _service.ListarComprobantesAsync(new FiltroComprobantesProveedor())).Conteos;
+        // Por pagar: A-VENC, A-PARC, A-SIN, B-VENC y B-ND (no la pagada, la nota de crédito ni la anulada); vencidas: A-VENC y B-VENC.
+        Assert.Equal((5, 2), (sinFiltro.PorPagar, sinFiltro.Vencidas));
+
+        foreach (var base_ in new Func<FiltroComprobantesProveedor>[]
+                 {
+                     () => new(), () => new() { ProveedorId = a.Id }, () => new() { Busqueda = "venc" }, () => new() { Busqueda = "beta" },
+                     () => new() { Tipo = TipoComprobanteProveedor.Factura }, () => new() { VencimientoHasta = new DateTime(2026, 11, 30) }
+                 })
+        {
+            async Task<ListadoComprobantesProveedor> Con(Action<FiltroComprobantesProveedor> cambio)
+            {
+                var filtro = base_();
+                cambio(filtro);
+                return await _service.ListarComprobantesAsync(filtro);
+            }
+
+            var conteos = (await Con(_ => { })).Conteos;
+            Assert.Equal((await Con(f => f.SoloPorPagar = true)).Total, conteos.PorPagar);
+            Assert.Equal((await Con(f => f.SoloVencidos = true)).Total, conteos.Vencidas);
+            // Elegir un filtro rápido, o un estado de «Más filtros», no cambia las cantidades.
+            foreach (var elegido in new Action<FiltroComprobantesProveedor>[]
+                     {
+                         f => f.SoloPorPagar = true, f => f.SoloVencidos = true, f => f.Estado = EstadoComprobanteProveedor.Pagado,
+                         f => f.Estado = EstadoComprobanteProveedor.Anulado, f => f.SoloNotasCreditoSinUsar = true
+                     })
+            {
+                var otro = (await Con(elegido)).Conteos;
+                Assert.Equal((conteos.PorPagar, conteos.Vencidas), (otro.PorPagar, otro.Vencidas));
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Listado_LoQueFaltaPagarVaPorVencimiento_ElMasCercanoPrimeroYSinVencimientoAlFinal_LoDemasPorEmision()
+    {
+        // Tanda 7: «Por pagar» y «Vencidas» (y «Sin pagar» o «Pago parcial») van por vencimiento; «Pagadas» y «Todas», por emisión.
+        var prov = await SeedProveedorAsync();
+        async Task<int> Nueva(string numero, DateTime emision, DateTime? vencimiento)
+        {
+            var r = await _service.RegistrarComprobanteAsync(Factura(prov.Id, numero, 100m, emision, vencimiento), "t");
+            Assert.True(r.Ok, r.Error);
+            return r.Id!.Value;
+        }
+
+        var sinVencimiento = await Nueva("F-SIN", new DateTime(2026, 11, 12), null);
+        var diciembre = await Nueva("F-DIC", new DateTime(2026, 11, 2), new DateTime(2026, 12, 20));
+        var noviembre = await Nueva("F-NOV", new DateTime(2026, 11, 10), new DateTime(2026, 11, 20));
+        var octubre = await Nueva("F-OCT", new DateTime(2026, 9, 20), new DateTime(2026, 10, 1));
+        var septiembre = await Nueva("F-SEP", new DateTime(2026, 9, 25), new DateTime(2026, 9, 30));
+        var pagada = await Nueva("F-PAG", new DateTime(2026, 11, 5), new DateTime(2026, 11, 6));
+        Assert.True((await _service.RegistrarPagoAsync(Pago(prov.Id, 100m, (pagada, 100m)), "t")).Ok);
+
+        async Task<string> Orden(FiltroComprobantesProveedor filtro)
+        {
+            var l = await _service.ListarComprobantesAsync(filtro);
+            return (l.PorVencimiento ? "vencimiento: " : "emisión: ") + string.Join(",", l.Items.Select(i => i.Id));
+        }
+        string Esperado(string orden, params int[] ids) => orden + ": " + string.Join(",", ids);
+
+        Assert.Equal(Esperado("vencimiento", septiembre, octubre, noviembre, diciembre, sinVencimiento),
+            await Orden(new FiltroComprobantesProveedor { SoloPorPagar = true }));
+        Assert.Equal(Esperado("vencimiento", septiembre, octubre), await Orden(new FiltroComprobantesProveedor { SoloVencidos = true }));
+        Assert.Equal(Esperado("vencimiento", septiembre, octubre, noviembre, diciembre, sinVencimiento),
+            await Orden(new FiltroComprobantesProveedor { Estado = EstadoComprobanteProveedor.Pendiente }));
+        // Todas y Pagadas: la emisión más reciente primero, como siempre.
+        Assert.Equal(Esperado("emisión", sinVencimiento, noviembre, pagada, diciembre, septiembre, octubre),
+            await Orden(new FiltroComprobantesProveedor()));
+        Assert.Equal(Esperado("emisión", pagada), await Orden(new FiltroComprobantesProveedor { Estado = EstadoComprobanteProveedor.Pagado }));
+        // El orden sigue en las páginas: la segunda arranca donde terminó la primera.
+        Assert.Equal(Esperado("vencimiento", noviembre, diciembre),
+            await Orden(new FiltroComprobantesProveedor { SoloPorPagar = true, TamanoPagina = 2, Pagina = 2 }));
+    }
+
+    [Fact]
+    public async Task Listado_NotasDeCreditoSinUsar_SoloLasVigentesConSaldo_AunqueVengaConPorPagarOVencidas()
+    {
+        // «Más filtros» › «Notas de crédito sin usar»: las mismas que ofrece «Usar saldo a favor» (ObtenerNotasCreditoConSaldoAsync).
+        var prov = await SeedProveedorAsync();
+        var factura = await NuevoComprobanteAsync(prov.Id, "F-1", 1000m, vencimiento: new DateTime(2026, 11, 1));
+        var sinUsar = await NuevoComprobanteAsync(prov.Id, "NC-1", 100m, TipoComprobanteProveedor.NotaCredito);
+        var enParte = await NuevoComprobanteAsync(prov.Id, "NC-2", 200m, TipoComprobanteProveedor.NotaCredito);
+        var usada = await NuevoComprobanteAsync(prov.Id, "NC-3", 50m, TipoComprobanteProveedor.NotaCredito);
+        var anulada = await NuevoComprobanteAsync(prov.Id, "NC-4", 30m, TipoComprobanteProveedor.NotaCredito);
+        Assert.True((await _service.ImputarNotaCreditoAsync(enParte, new[] { new ImputacionRequest { ComprobanteId = factura, Monto = 80m } }, null, "t")).Ok);
+        Assert.True((await _service.ImputarNotaCreditoAsync(usada, new[] { new ImputacionRequest { ComprobanteId = factura, Monto = 50m } }, null, "t")).Ok);
+        Assert.True((await _service.AnularComprobanteAsync(anulada, "error", "t")).Ok);
+
+        var esperadas = (await _service.ObtenerNotasCreditoConSaldoAsync(prov.Id)).Select(n => n.Id).OrderBy(i => i).ToArray();
+        Assert.Equal(new[] { sinUsar, enParte }, esperadas);
+
+        var notas = await _service.ListarComprobantesAsync(new FiltroComprobantesProveedor { SoloNotasCreditoSinUsar = true });
+        Assert.Equal(esperadas, notas.Items.Select(i => i.Id).OrderBy(i => i));
+        Assert.False(notas.PorVencimiento);
+        // «Por pagar» y «Vencidas» viajan ocultos en el formulario: con las notas elegidas no se aplican (juntos no traerían nada).
+        var conOcultos = new FiltroComprobantesProveedor { SoloNotasCreditoSinUsar = true, SoloPorPagar = true, SoloVencidos = true };
+        Assert.Equal(esperadas, (await _service.ListarComprobantesAsync(conOcultos)).Items.Select(i => i.Id).OrderBy(i => i));
+        Assert.False(conOcultos.SoloPorPagar || conOcultos.SoloVencidos);
+        // Lo mismo con «Anulada» o «Pagada o aplicada» en el estado.
+        var anuladas = new FiltroComprobantesProveedor { Estado = EstadoComprobanteProveedor.Anulado, SoloPorPagar = true };
+        Assert.Equal(anulada, Assert.Single((await _service.ListarComprobantesAsync(anuladas)).Items).Id);
+        // «Pago parcial» con «Vencidas» sí se combinan.
+        var sinPagarVencidas = new FiltroComprobantesProveedor { Estado = EstadoComprobanteProveedor.ParcialmentePagado, SoloVencidos = true };
+        Assert.Equal(factura, Assert.Single((await _service.ListarComprobantesAsync(sinPagarVencidas)).Items).Id);
+    }
+
+    [Fact]
+    public async Task PorProveedor_LoQueEstaAFavorSinUsar_EsLoMismoQueRestaLeDebes_ConAdelantosUsadosEnParte()
+    {
+        // Tanda 7: la columna «A favor sin usar» sale de la misma lectura que «Le debés» (ObtenerDeudaAsync), proveedor por proveedor y
+        // en el total. Los tramos suman las «Facturas sin pagar».
+        var a = await SeedProveedorAsync("A");
+        var b = await SeedProveedorAsync("B");
+        var c = await SeedProveedorAsync("C sin nada a favor");
+        var fa = await NuevoComprobanteAsync(a.Id, "FA", 1000m, vencimiento: new DateTime(2026, 8, 1));
+        await NuevoComprobanteAsync(a.Id, "NCA", 150m, TipoComprobanteProveedor.NotaCredito);
+        var anticipoA = await _service.RegistrarAnticipoAsync(new AnticipoProveedorRequest
+        {
+            ProveedorId = a.Id, Fecha = new DateTime(2026, 11, 2), Monto = 400m, OrigenFondosId = 1, Medio = MedioPagoProveedor.Transferencia
+        }, "t");
+        Assert.True(anticipoA.Ok, anticipoA.Error);
+        Assert.True((await _service.AplicarAnticipoAsync(anticipoA.Id!.Value, new[] { new ImputacionRequest { ComprobanteId = fa, Monto = 250m } }, null, "t")).Ok);
+        Assert.True((await _service.RegistrarAnticipoAsync(new AnticipoProveedorRequest
+        {
+            ProveedorId = b.Id, Fecha = new DateTime(2026, 11, 3), Monto = 90m, OrigenFondosId = 1, Medio = MedioPagoProveedor.Transferencia
+        }, "t")).Ok);
+        await NuevoComprobanteAsync(c.Id, "FC", 300m, vencimiento: new DateTime(2026, 12, 1));
+
+        var todos = await _service.ObtenerAntiguedadAsync();
+        foreach (var proveedor in new[] { a, b, c })
+        {
+            var deuda = await _service.ObtenerDeudaAsync(proveedor.Id);
+            var linea = Assert.Single(todos.Proveedores, l => l.ProveedorId == proveedor.Id);
+            Assert.Equal(deuda.AFavorSinUsar, linea.AFavorSinAplicar);
+            Assert.Equal(deuda.FacturasSinPagar, linea.Total);
+            Assert.Equal(deuda.LeDebes, linea.Total - linea.AFavorSinAplicar);
+            Assert.Equal(linea.AFavorSinAplicar, Assert.Single((await _service.ObtenerAntiguedadAsync(proveedor.Id)).Proveedores).AFavorSinAplicar);
+        }
+        // A: nota 150 + lo que queda del adelanto (400 - 250); B: solo el adelanto; C: nada.
+        Assert.Equal(new[] { 300m, 90m, 0m }, todos.Proveedores.Select(l => l.AFavorSinAplicar));
+        var total = await _service.ObtenerDeudaAsync();
+        Assert.Equal((total.AFavorSinUsar, total.FacturasSinPagar), (todos.AFavorSinAplicar, todos.Total));
+    }
+
     [Fact]
     public async Task Detalle_MuestraLasImputacionesDePagosYNotasDeCredito()
     {

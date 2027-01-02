@@ -1,11 +1,13 @@
 @model TheBuryProject.ViewModels.CuentaPorPagarIndexViewModel
 @using Microsoft.AspNetCore.WebUtilities
 @using TheBuryProject.Models.Enums
-@* Filtros rápidos, conteo, tabla y páginas del listado de cuentas por pagar. Se dibuja con la pantalla y se vuelve a pedir sola al
+@* Filtros rápidos, conteo, tabla y páginas del listado de facturas. Se dibuja con la pantalla y se vuelve a pedir sola al
    buscar (?parcial=true, erp-listado.js). La región trae la cantidad de la búsqueda (data-cxp-cantidad): la copia al resumen
    cuenta-por-pagar-listado.js. «Le debés» no está acá: no depende de la búsqueda (S-02). A 640 px o menos, o si la tabla no entra
    en su lugar, cada fila es una tarjeta (erp-listado.css). Toda la fila abre el comprobante; «Pagar» lleva al pago con ese
-   comprobante ya elegido y la vuelta a este mismo lugar (S-11: returnUrl, sin «parcial»). *@
+   comprobante ya elegido y la vuelta a este mismo lugar (S-11: returnUrl, sin «parcial»). Tanda 7 (P-33): cada filtro rápido con
+   su cantidad, contada en el servidor con la búsqueda y los demás filtros; lo que falta pagar va por vencimiento y lo demás por
+   emisión, y el conteo lo dice. El proveedor abre su ficha solo con proveedores.view (lo decide el controlador). *@
 @{
     var f = Model.Filtro;
     var l = Model.Listado;
@@ -20,6 +22,7 @@
         ["Tipo"] = f.Tipo?.ToString(),
         ["SoloVencidos"] = f.SoloVencidos ? "true" : null,
         ["SoloPorPagar"] = f.SoloPorPagar ? "true" : null,
+        ["SoloNotasCreditoSinUsar"] = f.SoloNotasCreditoSinUsar ? "true" : null,
         ["VencimientoDesde"] = f.VencimientoDesde?.ToString("yyyy-MM-dd"),
         ["VencimientoHasta"] = f.VencimientoHasta?.ToString("yyyy-MM-dd"),
         ["Busqueda"] = string.IsNullOrWhiteSpace(f.Busqueda) ? null : f.Busqueda
@@ -35,16 +38,16 @@
             parametros.Where(p => !string.IsNullOrEmpty(p.Value)).ToDictionary(p => p.Key, p => p.Value));
     }
 
-    // Filtros rápidos por estado. «Por pagar» = con saldo, sin pagar o con pago parcial (SoloPorPagar del servicio);
-    // «Vencidos» = con saldo y vencimiento anterior a hoy (SoloVencidos del servicio).
+    // Filtros rápidos. Las dos colas de trabajo llevan su cantidad: «Por pagar» = con saldo, sin pagar o con pago parcial (SoloPorPagar
+    // del servicio); «Vencidas» = con saldo y vencimiento anterior a hoy (SoloVencidos). «Pagadas» y «Todas», sin cantidad. «Sin pagar» y
+    // «Pago parcial», por separado, y las notas de crédito sin usar y las anuladas van en «Más filtros» (Q-42). Elegir uno quita el estado
+    // y las notas de «Más filtros».
     var rapidos = new (string Texto, EstadoComprobanteProveedor? Estado, bool Vencidos, bool PorPagar)[]
     {
-        ("Todos", null, false, false),
         ("Por pagar", null, false, true),
-        ("Sin pagar", EstadoComprobanteProveedor.Pendiente, false, false),
-        ("Pago parcial", EstadoComprobanteProveedor.ParcialmentePagado, false, false),
-        ("Vencidos", null, true, false),
-        ("Pagadas", EstadoComprobanteProveedor.Pagado, false, false)
+        ("Vencidas", null, true, false),
+        ("Pagadas", EstadoComprobanteProveedor.Pagado, false, false),
+        ("Todas", null, false, false)
     };
 
     // El estado elegido en «Más filtros», con los mismos nombres que su lista (o los de la nota de crédito, si es el tipo elegido).
@@ -57,7 +60,7 @@
 
     // ¿Hay algún filtro? Decide el texto del listado vacío.
     var filtrado = !string.IsNullOrWhiteSpace(f.Busqueda) || f.ProveedorId.HasValue || f.Tipo.HasValue || f.Estado.HasValue
-                   || f.SoloPorPagar || f.SoloVencidos || f.VencimientoDesde.HasValue || f.VencimientoHasta.HasValue;
+                   || f.SoloPorPagar || f.SoloVencidos || f.SoloNotasCreditoSinUsar || f.VencimientoDesde.HasValue || f.VencimientoHasta.HasValue;
     var primero = l.Total == 0 ? 0 : ((l.Pagina - 1) * l.TamanoPagina) + 1;
     var ultimo = Math.Min(l.Pagina * l.TamanoPagina, l.Total);
 }
@@ -67,15 +70,22 @@
         <nav class="erp-filtros-rapidos" aria-label="Filtros rápidos">
             @foreach (var r in rapidos)
             {
-                var actual = f.SoloVencidos == r.Vencidos && f.SoloPorPagar == r.PorPagar && f.Estado == r.Estado;
+                var actual = f.SoloVencidos == r.Vencidos && f.SoloPorPagar == r.PorPagar && f.Estado == r.Estado && !f.SoloNotasCreditoSinUsar;
+                var destino = Enlace(("Estado", r.Estado?.ToString()), ("SoloVencidos", r.Vencidos ? "true" : null), ("SoloPorPagar", r.PorPagar ? "true" : null),
+                    ("SoloNotasCreditoSinUsar", null));
                 if (r.Vencidos)
                 {
-                    <a href="@Enlace(("Estado", r.Estado?.ToString()), ("SoloVencidos", r.Vencidos ? "true" : null), ("SoloPorPagar", r.PorPagar ? "true" : null))" data-ayuda-ancla="proveedores-cuentas-vencidos"
-                       aria-current="@(actual ? "true" : null)">@r.Texto</a>
+                    <a href="@destino" data-ayuda-ancla="proveedores-cuentas-vencidos"
+                       aria-current="@(actual ? "true" : null)">@r.Texto <span class="erp-filtros-rapidos__cantidad">@l.Conteos.Vencidas.ToString("N0")</span></a>
+                }
+                else if (r.PorPagar)
+                {
+                    <a href="@destino"
+                       aria-current="@(actual ? "true" : null)">@r.Texto <span class="erp-filtros-rapidos__cantidad">@l.Conteos.PorPagar.ToString("N0")</span></a>
                 }
                 else
                 {
-                    <a href="@Enlace(("Estado", r.Estado?.ToString()), ("SoloVencidos", r.Vencidos ? "true" : null), ("SoloPorPagar", r.PorPagar ? "true" : null))"
+                    <a href="@destino"
                        aria-current="@(actual ? "true" : null)">@r.Texto</a>
                 }
             }
@@ -99,6 +109,13 @@
                 <strong>@l.Total</strong><text> @(l.Total == 1 ? "comprobante" : "comprobantes")</text>
             }
         </span>
+        @* Por qué está ordenada así: lo que falta pagar, por lo que vence antes; lo demás, por lo último que llegó. *@
+        @if (l.Total > 1)
+        {
+            <span data-cxp-orden>@(l.PorVencimiento
+                ? "Ordenados por vencimiento: primero los que vencen antes y, al final, los que no tienen vencimiento."
+                : "Ordenados por emisión: primero los más nuevos.")</span>
+        }
         @if (!string.IsNullOrWhiteSpace(f.Busqueda))
         {
             <a href="@Enlace(("Busqueda", null))" class="erp-listado__quitar" aria-label="Quitar la búsqueda «@f.Busqueda»">
@@ -136,8 +153,15 @@
         }
         @if (f.SoloVencidos)
         {
-            <a href="@Enlace(("SoloVencidos", null))" class="erp-listado__quitar" aria-label="Quitar el filtro de vencidos">
-                Vencidos
+            <a href="@Enlace(("SoloVencidos", null))" class="erp-listado__quitar" aria-label="Quitar el filtro de vencidas">
+                Vencidas
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (f.SoloNotasCreditoSinUsar)
+        {
+            <a href="@Enlace(("SoloNotasCreditoSinUsar", null))" class="erp-listado__quitar" aria-label="Quitar el filtro de notas de crédito sin usar">
+                Notas de crédito sin usar
                 <span class="material-symbols-outlined" aria-hidden="true">close</span>
             </a>
         }
@@ -163,7 +187,7 @@
             @if (filtrado)
             {
                 <p class="erp-vacio__titulo">Ningún comprobante coincide con los filtros</p>
-                <p>Probá con otro número o quitá los filtros.</p>
+                <p>Probá con otro número o proveedor, o quitá los filtros.</p>
                 <a asp-action="Index" class="btn-erp-secondary">Quitar filtros</a>
             }
             else
@@ -186,8 +210,9 @@
                         <th scope="col" data-col="numero">Comprobante</th>
                         @* «cliente»: el lugar de la contraparte en la tarjeta del teléfono (erp-listado.css). *@
                         <th scope="col" data-col="cliente">Proveedor</th>
-                        <th scope="col" data-col="fecha">Emisión</th>
-                        <th scope="col" data-col="vence">Vencimiento</th>
+                        @* aria-sort solo en la columna por la que va la lista (cuentaporpagar.css le dibuja la flecha). *@
+                        <th scope="col" data-col="fecha" aria-sort="@(l.PorVencimiento ? null : "descending")">Emisión</th>
+                        <th scope="col" data-col="vence" aria-sort="@(l.PorVencimiento ? "ascending" : null)">Vencimiento</th>
                         <th scope="col" data-col="importe" class="erp-tabla__num">Total</th>
                         <th scope="col" data-col="total" class="erp-tabla__num">Saldo</th>
                         <th scope="col" data-col="estado">Estado</th>
@@ -214,7 +239,18 @@
                                    cuentaporpagar.css): la fila conserva el alto de la de Clientes. *@
                                 <span class="erp-listado__dato">@CuentaPorPagarUiHelper.NombreTipo(c.Tipo) <span class="erp-listado__solo-tablet cxp-listado__emision">del @CuentaPorPagarUiHelper.Fecha(c.FechaEmision)</span></span>
                             </td>
-                            <td data-col="cliente"><span class="erp-listado__cliente">@c.ProveedorNombre</span></td>
+                            <td data-col="cliente">
+                                @if (Model.PuedeVerProveedores)
+                                {
+                                    @* Por encima del enlace que cubre la fila (cuentaporpagar.css): abre la ficha, no el comprobante. *@
+                                    <a asp-controller="Proveedor" asp-action="Details" asp-route-id="@c.ProveedorId" asp-route-returnUrl="@aca"
+                                       class="erp-enlace erp-listado__cliente cxp-listado__proveedor" data-cxp-proveedor>@c.ProveedorNombre</a>
+                                }
+                                else
+                                {
+                                    <span class="erp-listado__cliente cxp-listado__proveedor">@c.ProveedorNombre</span>
+                                }
+                            </td>
                             <td data-col="fecha" class="whitespace-nowrap">
                                 <span class="erp-listado__solo-tarjeta">Emitido el </span>@CuentaPorPagarUiHelper.Fecha(c.FechaEmision)
                             </td>
@@ -273,10 +309,17 @@
                                             Ver el comprobante
                                         </a>
                                     }
-                                    <a class="erp-menu__item" asp-action="EstadoCuenta" asp-route-proveedorId="@c.ProveedorId">
+                                    <a class="erp-menu__item" asp-action="EstadoCuenta" asp-route-proveedorId="@c.ProveedorId" asp-route-returnUrl="@aca">
                                         <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
                                         Cuenta corriente del proveedor
                                     </a>
+                                    @if (Model.PuedeVerProveedores)
+                                    {
+                                        <a class="erp-menu__item" asp-controller="Proveedor" asp-action="Details" asp-route-id="@c.ProveedorId" asp-route-returnUrl="@aca">
+                                            <span class="material-symbols-outlined" aria-hidden="true">storefront</span>
+                                            Ficha del proveedor
+                                        </a>
+                                    }
                                 </div>
                             </td>
                         </tr>
