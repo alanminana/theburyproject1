@@ -254,7 +254,7 @@ namespace TheBuryProject.Controllers
                 var proveedor = _mapper.Map<Proveedor>(viewModel);
                 await _proveedorService.CreateAsync(proveedor);
                 // P-10: al guardar, el panel abre la ficha del proveedor nuevo (redirectUrl, modal-form-base.js), que muestra el aviso.
-                var mensaje = $"Cargaste a {proveedor.RazonSocial}.";
+                var mensaje = CuentaPorPagarUiHelper.Frase($"Cargaste a {proveedor.RazonSocial}");
                 TempData["Success"] = mensaje;
                 return Json(new
                 {
@@ -348,7 +348,7 @@ namespace TheBuryProject.Controllers
                 var proveedor = _mapper.Map<Proveedor>(viewModel);
                 await _proveedorService.UpdateAsync(proveedor);
                 // Sin redirectUrl: el panel recarga la pantalla de la que se abrió (el listado o la ficha), que muestra el aviso.
-                var mensaje = $"Guardaste los cambios de {proveedor.RazonSocial}.";
+                var mensaje = CuentaPorPagarUiHelper.Frase($"Guardaste los cambios de {proveedor.RazonSocial}");
                 TempData["Success"] = mensaje;
                 return Json(new { success = true, message = mensaje, entity = new { id = proveedor.Id, cuit = proveedor.Cuit, razonSocial = proveedor.RazonSocial, nombreFantasia = proveedor.NombreFantasia, email = proveedor.Email, telefono = proveedor.Telefono, activo = proveedor.Activo } });
             }
@@ -428,7 +428,7 @@ namespace TheBuryProject.Controllers
                 }
 
                 if (resultado.Cambio)
-                    TempData["Success"] = $"{(activo ? "Reactivaste" : "Desactivaste")} a {resultado.RazonSocial}.";
+                    TempData["Success"] = CuentaPorPagarUiHelper.Frase($"{(activo ? "Reactivaste" : "Desactivaste")} a {resultado.RazonSocial}");
                 else
                     TempData["Warning"] = $"{resultado.RazonSocial} ya estaba {(activo ? "activo" : "inactivo")}: no cambió nada.";
             }
