@@ -185,7 +185,8 @@ namespace TheBuryProject.Services
         /// <summary>
         /// Deja en <paramref name="estado"/> los movimientos del período y de la página pedidos. Como la lista está ordenada por fecha, lo
         /// anterior al período es su principio y lo posterior su final: el período es un tramo seguido y cada saldo es el corrido de la fila
-        /// de antes. Una página fuera de rango se lleva a la primera o a la última (STANDARD §9).
+        /// de antes. Las páginas se cortan desde el final, para que la última (la de entrada) tenga los movimientos más recientes completos;
+        /// una página fuera de rango se lleva a la primera o a la última (STANDARD §9).
         /// </summary>
         private static void RecortarAlPeriodo(EstadoCuentaProveedor estado, List<MovimientoCuentaPorPagar> ordenados, ConsultaEstadoCuenta consulta)
         {
@@ -203,9 +204,10 @@ namespace TheBuryProject.Services
             var periodo = ordenados.GetRange(inicio, fin - inicio);
             var tamano = consulta.TamanoPagina > 0 ? consulta.TamanoPagina : Math.Max(1, periodo.Count);
             var totalPaginas = Math.Max(1, (periodo.Count + tamano - 1) / tamano);
-            var pagina = Math.Clamp(consulta.Pagina, 1, totalPaginas);
-            var primera = (pagina - 1) * tamano;
-            var filas = periodo.Skip(primera).Take(tamano).ToList();
+            var pagina = Math.Clamp(consulta.Pagina ?? totalPaginas, 1, totalPaginas);
+            var despues = periodo.Count - (totalPaginas - pagina) * tamano;
+            var primera = Math.Max(0, despues - tamano);
+            var filas = periodo.GetRange(primera, despues - primera);
 
             estado.Desde = desde;
             estado.Hasta = hasta;

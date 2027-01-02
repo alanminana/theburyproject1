@@ -23,11 +23,13 @@ namespace TheBuryProject.Controllers
         }
 
         // S-12: sin período, los últimos 3 meses; «periodo» = anio o todo, o Desde y Hasta escritos. El saldo anterior y el de cada
-        // página los calcula el servicio. enUnaPagina: el período entero en una página, para imprimirlo completo.
+        // página los calcula el servicio. Sin página, la última: lo más reciente. enUnaPagina: el período entero, para imprimirlo completo.
+        // returnUrl (S-11): «‹ Volver a …» a Facturas o a Por proveedor; la vista la conserva al cambiar de período y de página.
         [HttpGet]
         public async Task<IActionResult> EstadoCuenta(int proveedorId, string? periodo, DateTime? desde, DateTime? hasta,
-            [FromServices] IRelojComercial reloj, int pagina = 1, bool enUnaPagina = false)
+            [FromServices] IRelojComercial reloj, int? pagina = null, bool enUnaPagina = false, string? returnUrl = null)
         {
+            RecordarVuelta(returnUrl);
             var hoy = reloj.InicioDiaComercial.Date;
             var (elegido, inicio, fin) = EstadoCuentaViewModel.ResolverPeriodo(periodo, desde, hasta, hoy);
             var cuenta = await _service.ObtenerEstadoCuentaAsync(proveedorId,

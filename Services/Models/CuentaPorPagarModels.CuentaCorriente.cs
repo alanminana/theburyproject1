@@ -6,8 +6,10 @@ namespace TheBuryProject.Services.Models
     /// Tanda 7 de Proveedores (S-12): qué parte de la cuenta corriente se pide. <paramref name="Desde"/> y <paramref name="Hasta"/> son
     /// días comerciales, los dos incluidos; sin <paramref name="Desde"/> empieza en el primer movimiento y sin <paramref name="Hasta"/>
     /// llega al último (también los fechados después de hoy). <paramref name="TamanoPagina"/> 0 o menos: el período en una sola página.
+    /// Las páginas van en orden de fecha y se cortan desde el final: la última tiene los movimientos más recientes, completa, y la primera
+    /// lo que sobra. Sin <paramref name="Pagina"/>, la última: al entrar se ve lo más reciente, terminando en el saldo de hoy.
     /// </summary>
-    public sealed record ConsultaEstadoCuenta(DateTime? Desde = null, DateTime? Hasta = null, int Pagina = 1, int TamanoPagina = 50);
+    public sealed record ConsultaEstadoCuenta(DateTime? Desde = null, DateTime? Hasta = null, int? Pagina = null, int TamanoPagina = 50);
 
     // Tanda 7 de Proveedores (S-12): lo que la cuenta corriente, el pago y el adelanto suman para el período, las páginas, el saldo
     // anterior y la impresión va en este archivo (un solo escritor en la tanda). Las propiedades de siempre siguen en

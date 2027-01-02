@@ -14,7 +14,8 @@ namespace TheBuryProject.Tests.Integration;
 /// <summary>
 /// Tanda 7 de Proveedores (S-12): la cuenta corriente con período y páginas. Servicio real sobre SQLite en memoria, con un proveedor de
 /// 120 movimientos (100 comprobantes y 20 pagos):
-/// - cada página empieza con el saldo en que terminó la anterior, y la última fila de la última página es el saldo de hoy y «Le debés»;
+/// - cada página empieza con el saldo en que terminó la anterior, y la última fila de la última página (la de entrada, con lo más
+///   reciente) es el saldo de hoy y «Le debés»;
 /// - el saldo anterior más los movimientos del período da el saldo final;
 /// - sin período, la lista es la de siempre: todos los movimientos en una página.
 /// </summary>
@@ -107,8 +108,9 @@ public class CuentaPorPagarCuentaCorrienteServiceTests : IDisposable
 
         Assert.Equal(120, p1!.MovimientosEnPeriodo);
         Assert.Equal(3, p1.TotalPaginas);
-        Assert.Equal([50, 50, 20], new[] { p1.Movimientos.Count, p2!.Movimientos.Count, p3!.Movimientos.Count });
-        Assert.Equal([1, 51, 101], new[] { p1.PrimerMovimientoPagina, p2.PrimerMovimientoPagina, p3.PrimerMovimientoPagina });
+        // Las páginas se cortan desde el final: la última (la de entrada) tiene los 50 más recientes y la primera, lo que sobra.
+        Assert.Equal([20, 50, 50], new[] { p1.Movimientos.Count, p2!.Movimientos.Count, p3!.Movimientos.Count });
+        Assert.Equal([1, 21, 71], new[] { p1.PrimerMovimientoPagina, p2.PrimerMovimientoPagina, p3.PrimerMovimientoPagina });
 
         // La página 2 empieza donde terminó la 1, y la 3 donde terminó la 2.
         Assert.Equal(0m, p1.SaldoInicialPagina);
@@ -123,6 +125,19 @@ public class CuentaPorPagarCuentaCorrienteServiceTests : IDisposable
         Assert.Equal(p3.SaldoNeto, p3.Movimientos[^1].SaldoCorrido);
         Assert.Equal(deuda.LeDebes, p3.Movimientos[^1].SaldoCorrido);
         Assert.All(new[] { p1, p2, p3 }, p => Assert.Equal(79_000m, p.SaldoFinalPeriodo));
+    }
+
+    [Fact]
+    public async Task SinPagina_EsLaUltima_LaDeLoMasReciente()
+    {
+        var prov = await SembrarProveedorCon120MovimientosAsync();
+
+        var entrada = await _service.ObtenerEstadoCuentaAsync(prov, new ConsultaEstadoCuenta(TamanoPagina: 50));
+        var ultima = await _service.ObtenerEstadoCuentaAsync(prov, new ConsultaEstadoCuenta(Pagina: 3, TamanoPagina: 50));
+
+        Assert.Equal(3, entrada!.Pagina);
+        Assert.Equal(ultima!.Movimientos.Select(m => (m.Fecha, m.Descripcion)), entrada.Movimientos.Select(m => (m.Fecha, m.Descripcion)));
+        Assert.Equal(79_000m, entrada.Movimientos[^1].SaldoCorrido);
     }
 
     [Fact]
@@ -200,9 +215,9 @@ public class CuentaPorPagarCuentaCorrienteServiceTests : IDisposable
         var antes = await _service.ObtenerEstadoCuentaAsync(prov, new ConsultaEstadoCuenta(Pagina: -3, TamanoPagina: 50));
 
         Assert.Equal(3, despues!.Pagina);
-        Assert.Equal(20, despues.Movimientos.Count);
+        Assert.Equal(50, despues.Movimientos.Count);
         Assert.Equal(1, antes!.Pagina);
-        Assert.Equal(50, antes.Movimientos.Count);
+        Assert.Equal(20, antes.Movimientos.Count);
     }
 
     [Fact]

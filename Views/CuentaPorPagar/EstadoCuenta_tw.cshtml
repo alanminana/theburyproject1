@@ -2,8 +2,9 @@
 @using TheBuryProject.Services.Models
 @* C10 Cuenta corriente del proveedor: «Le debés» una sola vez, arriba (_LeDebes, S-02: el saldo neto con él) y lo que lo forma; lo que
    queda por pagar, con «Pagar» por fila; lo que está a favor sin usar, con «Usar en facturas» (CXP-20: los adelantos no se repiten en
-   otra lista), y los movimientos del período (S-12: sin elegir, los últimos 3 meses), de a 50 por página. La primera fila es el saldo
-   anterior o el que viene de la página de antes: los calcula el servidor con la misma regla que el saldo de hoy.
+   otra lista), y los movimientos del período (S-12: sin elegir, los últimos 3 meses), de a 50 por página; se entra por la última, la de
+   lo más reciente, que termina en el saldo de hoy. La primera fila es el saldo anterior o el que viene de la página de antes: los calcula
+   el servidor con la misma regla que el saldo de hoy.
    P-27: «Imprimir estado de cuenta» (data-action="print", csp-actions.js) imprime la página que se ve: en el papel, el proveedor con su
    CUIT y su dirección, el período, el saldo anterior, los movimientos y el saldo final (cuentaporpagar-cuenta.css). Con varias páginas,
    la nota lo dice y ofrece ver el período entero en una. Todo lo que abre otra pantalla lleva la vuelta acá (returnUrl, S-11). *@
@@ -13,20 +14,25 @@
     ViewData["Title"] = "Cuenta corriente de " + cuenta.ProveedorNombre;
     var cuit = ValoresProvisionales.CuitParaMostrar(cuenta.ProveedorCuit);
     var aca = Context.Request.DireccionActual();
+    // S-11: la vuelta con que se llegó (Facturas, Por proveedor), ya validada; va en cada cambio de período y de página.
+    var vuelta = Url.Vuelta(ViewData[VueltaAlLugar.Parametro] as string);
+    var vueltaUrl = vuelta?.Url;
 
-    // La dirección de este mismo período (para las páginas y para verlo en una sola), y la de cada botón de período.
+    // La dirección de este mismo período (para las páginas y para verlo en una sola), y la de cada botón de período. Sin página se ve la
+    // última, la de lo más reciente: por eso las páginas la llevan siempre.
     var desdeEscrito = Model.Periodo == PeriodoCuentaCorriente.Otro ? cuenta.Desde?.ToString("yyyy-MM-dd") : null;
     var hastaEscrito = Model.Periodo == PeriodoCuentaCorriente.Otro ? cuenta.Hasta?.ToString("yyyy-MM-dd") : null;
-    string EnEstePeriodo(int pagina = 1, bool enUnaPagina = false) => Url.Action("EstadoCuenta", new
+    string EnEstePeriodo(int? pagina = null, bool enUnaPagina = false) => Url.Action("EstadoCuenta", new
     {
         proveedorId = cuenta.ProveedorId,
         periodo = Model.ValorPeriodo,
         desde = desdeEscrito,
         hasta = hastaEscrito,
-        pagina = pagina > 1 ? pagina : (int?)null,
-        enUnaPagina = enUnaPagina ? "true" : null
+        pagina,
+        enUnaPagina = enUnaPagina ? "true" : null,
+        returnUrl = vueltaUrl
     })!;
-    string Periodo(string? valor) => Url.Action("EstadoCuenta", new { proveedorId = cuenta.ProveedorId, periodo = valor })!;
+    string Periodo(string? valor) => Url.Action("EstadoCuenta", new { proveedorId = cuenta.ProveedorId, periodo = valor, returnUrl = vueltaUrl })!;
     string? Elegido(PeriodoCuentaCorriente p) => Model.Periodo == p ? "true" : null;
 
     var variasPaginas = !Model.EnUnaPagina && cuenta.TotalPaginas > 1;
@@ -45,6 +51,13 @@
 
 <div id="cxp-estado-cuenta" class="erp-legible grid gap-4 cxp-imprimible">
     <partial name="_CxpAlertas" />
+
+    @if (vuelta is not null)
+    {
+        <div class="cxp-pantalla">
+            <partial name="_VolverAlLugar" model="vuelta" />
+        </div>
+    }
 
     @* Solo en el papel: de quién es y qué período es (en la pantalla lo dicen el encabezado del proveedor y «Movimientos»). *@
     <div class="cxp-papel cxp-papel__cabecera">
@@ -260,7 +273,7 @@
         </div>
         @if (cuenta.TieneMovimientos)
         {
-            @* Q-42: nada se aplica al cambiar un campo; el período va en la dirección (STANDARD §9) y cambiarlo vuelve a la página 1. *@
+            @* Q-42: nada se aplica al cambiar un campo; el período va en la dirección (STANDARD §9) y cambiarlo lleva a lo más reciente. *@
             <div class="cxp-cuenta__herramientas cxp-pantalla">
                 <div class="cxp-cuenta__periodo" data-ayuda-ancla="proveedores-ec-periodo">
                     <nav class="erp-filtros-rapidos" aria-label="Período de los movimientos">
@@ -270,6 +283,10 @@
                     </nav>
                     <form asp-action="EstadoCuenta" method="get" class="cxp-cuenta__fechas" aria-label="Otras fechas">
                         <input type="hidden" name="proveedorId" value="@cuenta.ProveedorId" />
+                        @if (vueltaUrl is not null)
+                        {
+                            <input type="hidden" name="returnUrl" value="@vueltaUrl" />
+                        }
                         <div class="erp-campo">
                             <label for="ec-desde">Desde</label>
                             <input id="ec-desde" name="desde" type="date" value="@cuenta.Desde?.ToString("yyyy-MM-dd")" class="input-erp" />
