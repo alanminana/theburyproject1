@@ -1,24 +1,32 @@
-@* Guía «De dónde salió la plata: Tesorería» (CatalogoAyuda: proveedores-tesoreria). Única fuente del texto; también la muestran los diálogos
-   de Tesorería (_AyudaTesoreria) y de Cuentas por pagar. Describe Tesoreria/Index_tw (período con «Este mes», «Mes pasado» u «Otro período»;
-   la lista «Orígenes de fondos») y TesoreriaService (suma los pagos y anticipos no anulados; «Sin origen» para los anteriores). Cargar y
-   cambiar orígenes es otra guía (proveedores-origenes-fondos), que solo ve quien puede configurar Tesorería. La tabla con la caja y el ejemplo vienen de la ayuda vieja _AyudaTesoreria; el ejemplo usa importes
-   fijos ficticios y lo verifica AyudaModulosEjemplosTests contra el servicio real. No lee ni guarda datos. *@
-<p class="lp-lead">Tesorería responde de dónde salió la plata con la que les pagaste a tus proveedores en un período.</p>
+@* Guía «De dónde salió la plata: Pagos hechos» (CatalogoAyuda: proveedores-tesoreria). Única fuente del texto; también la muestran los
+   diálogos de «Pagos hechos» (_AyudaTesoreria) y de Cuentas por pagar. Describe Tesoreria/Index_tw y _PagosHechosResultados (tanda 7 de
+   Proveedores: el período con «Este mes», «Mes pasado» o Desde y Hasta con «Ver»; lo que salió y lo de cada cuenta, que filtra la lista;
+   la lista de pagos y adelantos) y TesoreriaService (ObtenerResumenAsync suma los pagos y adelantos no anulados, «Sin cuenta» para los
+   anteriores; ListarPagosHechosAsync lista los mismos, con los anulados marcados). Crear y cambiar cuentas de pago es otra guía
+   (proveedores-origenes-fondos), que solo ve quien puede configurarlas. El ejemplo usa importes fijos ficticios y lo verifica
+   AyudaModulosEjemplosTests contra el servicio real. No lee ni guarda datos. *@
+<p class="lp-lead">«Pagos hechos» responde de dónde salió la plata con la que les pagaste a tus proveedores en un período, y qué se pagó.</p>
 
 <div class="lp-tarjetas">
-    <article><h4>Qué hace el sistema solo</h4><p>Suma, por origen de fondos, los pagos y anticipos a proveedores que no se anularon en el período elegido.</p></article>
-    <article><h4>Qué hacés vos</h4><p>Crear los orígenes de fondos y elegir uno al registrar cada pago o anticipo en Cuentas por pagar.</p></article>
-    <article><h4>Dónde se ve</h4><p>En <strong>«Cuánto salió de cada origen»</strong>. Los pagos anteriores a Tesorería aparecen como <strong>«Sin origen (pagos anteriores a Tesorería)»</strong>.</p></article>
+    <article><h4>Qué hace el sistema solo</h4><p>Suma, por cuenta de pago, los pagos y adelantos a proveedores que no se anularon en el período elegido, y los lista.</p></article>
+    <article><h4>Qué hacés vos</h4><p>Crear las cuentas de pago y elegir una al registrar cada pago o adelanto.</p></article>
+    <article><h4>Dónde se ve</h4><p>En <strong>«Pagos hechos»</strong>, dentro de Facturas y pagos. Los pagos anteriores a las cuentas de pago aparecen como <strong>«Sin cuenta (pagos anteriores)»</strong>.</p></article>
 </div>
 
 <h3>Elegir el período</h3>
-<p>Tocá <strong>«Este mes»</strong> o <strong>«Mes pasado»</strong>. Para otras fechas, abrí <strong>«Otro período»</strong>, elegí <strong>«Desde»</strong> y <strong>«Hasta»</strong> y tocá <strong>«Ver»</strong>.</p>
+<p>Tocá <strong>«Este mes»</strong> o <strong>«Mes pasado»</strong>. Para otras fechas, elegí <strong>«Desde»</strong> y <strong>«Hasta»</strong> y tocá <strong>«Ver»</strong>: cambiar una fecha sola no cambia nada hasta que tocás «Ver».</p>
+
+<h3>Lo de una cuenta</h3>
+<p>Debajo de lo que salió en el período está lo de cada cuenta. Tocá una para ver solo sus pagos y adelantos; lo que suma la lista es lo mismo que dice la cuenta. <strong>«Todas las cuentas»</strong> vuelve a mostrar todo. Una cuenta desactivada dice «(inactiva)».</p>
+
+<h3>La lista</h3>
+<p>Cada pago y cada adelanto del período, del más nuevo al más viejo, con su número, el proveedor, la cuenta y el importe. Se busca por el proveedor, la referencia o el número. Uno anulado se ve con <strong>«Anulado»</strong> y no suma. Si podés ver las cuentas por pagar, <strong>«Ver»</strong> abre el pago o el adelanto.</p>
 
 <h3>No es la caja ni un banco</h3>
 <div class="lp-scroll">
     <table class="lp-tabla">
-        <caption class="sr-only">Diferencias entre Tesorería y la caja de ventas</caption>
-        <thead><tr><th scope="col"></th><th scope="col">Tesorería</th><th scope="col">Caja de ventas</th></tr></thead>
+        <caption class="sr-only">Diferencias entre las cuentas de pago y la caja de ventas</caption>
+        <thead><tr><th scope="col"></th><th scope="col">Cuentas de pago</th><th scope="col">Caja de ventas</th></tr></thead>
         <tbody>
             <tr><th scope="row">Para qué</th><td>Pagos a proveedores</td><td>Cobros y movimientos de la venta diaria</td></tr>
             <tr><th scope="row">Se abre y se cierra</th><td>No</td><td>Sí, por turno</td></tr>
@@ -28,20 +36,20 @@
 </div>
 <p class="lp-aviso">
     <span class="material-symbols-outlined" aria-hidden="true">warning</span>
-    <span>Elegir un origen de efectivo no descuenta nada de la caja de ventas.</span>
+    <span>Pagar desde una cuenta de efectivo no descuenta nada de la caja de ventas.</span>
 </p>
 
 <h3>Un ejemplo</h3>
-<p class="lp-nota">Ejemplo inventado, con dos orígenes: un banco y el efectivo de la administración.</p>
+<p class="lp-nota">Ejemplo inventado, con dos cuentas: un banco y el efectivo de la administración.</p>
 <div class="lp-scroll">
     <table class="lp-tabla">
-        <caption class="sr-only">Cómo cambia el resumen de Tesorería con un pago, un anticipo y una anulación</caption>
-        <thead><tr><th scope="col">Qué hacés</th><th scope="col">Banco – cuenta corriente</th><th scope="col">Efectivo administración</th><th scope="col">Total del período</th></tr></thead>
+        <caption class="sr-only">Cómo cambia lo que salió con un pago, un adelanto y una anulación</caption>
+        <thead><tr><th scope="col">Qué hacés</th><th scope="col">Banco – cuenta corriente</th><th scope="col">Efectivo administración</th><th scope="col">Salió en el período</th></tr></thead>
         <tbody>
             <tr><th scope="row">1. Pagás $500.000 a un proveedor desde el banco</th><td>$500.000</td><td>$0</td><td>$500.000</td></tr>
-            <tr><th scope="row">2. Entregás un anticipo de $80.000 en efectivo</th><td>$500.000</td><td>$80.000</td><td>$580.000</td></tr>
-            <tr><th scope="row">3. Anulás el anticipo</th><td>$500.000</td><td>$0</td><td>$500.000</td></tr>
+            <tr><th scope="row">2. Le adelantás $80.000 en efectivo</th><td>$500.000</td><td>$80.000</td><td>$580.000</td></tr>
+            <tr><th scope="row">3. Anulás el adelanto</th><td>$500.000</td><td>$0</td><td>$500.000</td></tr>
         </tbody>
     </table>
 </div>
-<p>Los anticipos también cuentan como plata que salió, aunque todavía no estén aplicados a una factura. Lo anulado deja de sumar. La caja de ventas no cambió en ningún paso.</p>
+<p>Los adelantos también cuentan como plata que salió, aunque todavía no se hayan usado en una factura. Lo anulado sigue en la lista, marcado, y deja de sumar. La caja de ventas no cambió en ningún paso.</p>

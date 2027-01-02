@@ -47,8 +47,6 @@ namespace TheBuryProject.Helpers.Ayuda
         private static readonly PantallaAyuda CuentasEstadoCuenta = new("CuentaPorPagar", "EstadoCuenta");
         private static readonly PantallaAyuda CuentasAntiguedad = new("CuentaPorPagar", "Antiguedad");
         private static readonly PantallaAyuda TesoreriaIndex = new("Tesoreria", "Index");
-        private static readonly PantallaAyuda TesoreriaCrear = new("Tesoreria", "Crear");
-        private static readonly PantallaAyuda TesoreriaEditar = new("Tesoreria", "Editar");
 
         private const string Introduccion =
             "Te acompaño sobre la pantalla: vos tocás y escribís, y el recorrido no guarda nada. Salís con Esc cuando quieras.";
@@ -73,8 +71,11 @@ namespace TheBuryProject.Helpers.Ayuda
         private const string VistaPagoEncabezado = "Views/CuentaPorPagar/_PagoEncabezado.cshtml";
         private const string VistaPagoComoPagas = "Views/CuentaPorPagar/_PagoComoPagas.cshtml";
         private const string VistaUsarSaldo = "Views/CuentaPorPagar/_UsarSaldoAFavor.cshtml";
+        // Tanda 7: «Pagos hechos» (Tesoreria/Index) con su lista y, en «Más › Cuentas de pago», la ventana de las cuentas; crear y editar una
+        // cuenta es otra ventana encima (_NuevoOrigenDialogo, la misma que «Crear otra cuenta» del pago).
         private const string VistaTesoreria = "Views/Tesoreria/Index_tw.cshtml";
-        private const string VistaOrigen = "Views/Tesoreria/Form_tw.cshtml";
+        private const string VistaPagosHechos = "Views/Tesoreria/_PagosHechosResultados.cshtml";
+        private const string VistaCuenta = "Views/Tesoreria/_NuevoOrigenDialogo.cshtml";
 
         // Pasos comunes: la ficha y la cuenta corriente de un proveedor se abren desde el listado (necesitan su id).
         private static readonly PasoRecorrido BuscarProveedor =
@@ -109,16 +110,22 @@ namespace TheBuryProject.Helpers.Ayuda
             new(Ancla("proveedores-anular-confirmar"), "Confirmar",
                 "Tocá «Confirmar anulación». Nada se borra: queda como anulado, con tu motivo, y no se deshace. El recorrido termina acá: lo confirmás vos.");
 
-        private static readonly PasoRecorrido BuscarOrigen =
-            new(Ancla("tesoreria-catalogo"), "Orígenes de fondos",
-                "Abajo está la lista de orígenes, con su tipo, si está «Activo» y cuántos movimientos tiene. Buscá el que vas a cambiar.",
-                AccionPaso.Completar);
+        // Las cuentas de pago se abren desde «Más» de «Pagos hechos».
+        private static readonly PasoRecorrido MasDePagosHechos =
+            new(Ancla("tesoreria-mas"), "Más", "Tocá «Más», al lado de la búsqueda.", AccionPaso.Tocar);
 
-        private static readonly PasoRecorrido EditarOrigen =
-            new(Ancla("tesoreria-editar"), "Editar", "Tocá «Editar» en la fila del origen.", AccionPaso.Tocar);
+        private static readonly PasoRecorrido AbrirCuentas =
+            new(Ancla("tesoreria-catalogo"), "Cuentas de pago", "Tocá «Cuentas de pago». Se abre la lista de las cuentas.", AccionPaso.Tocar);
 
-        private static readonly PasoRecorrido GuardarOrigen =
-            new(Ancla("tesoreria-guardar"), "Guardar", "Tocá «Guardar». El recorrido termina acá: guardás vos.", Pantalla: TesoreriaEditar);
+        private static readonly PasoRecorrido BuscarCuenta =
+            new(Ancla("tesoreria-cuentas"), "Las cuentas",
+                "Cada cuenta con su tipo, si está «Activa» y cuántos movimientos tiene. Buscá la que vas a cambiar.");
+
+        private static readonly PasoRecorrido EditarCuenta =
+            new(Ancla("tesoreria-editar"), "Editar", "Tocá «Editar» en la fila de la cuenta. Se abre una ventana con sus datos.", AccionPaso.Tocar);
+
+        private static readonly PasoRecorrido GuardarCuenta =
+            new(Ancla("tesoreria-guardar"), "Guardar", "Tocá «Guardar». El recorrido termina acá: guardás vos.");
 
         public static readonly ModuloAyuda Modulo = new(Clave, "Proveedores y compras", "local_shipping",
             "Cómo cargar un proveedor, hacerle una orden de compra, recibir la mercadería, registrar sus facturas, pagarle y saber de dónde salió la plata.");
@@ -213,8 +220,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         AccionPaso.Completar, Pantalla: CuentasPagarPantalla),
                     new(Ancla("proveedores-pago-medio"), "Medio",
                         "Elegí cómo le pagás: «Efectivo», «Transferencia», «Cheque» u «Otro».", AccionPaso.Completar, Pantalla: CuentasPagarPantalla),
-                    new(Ancla("proveedores-pago-origen"), "Origen de los fondos",
-                        "Elegí la cuenta o caja de Tesorería de la que sale la plata. Si hay una sola, ya viene elegida; si falta la tuya, tocá «Crear otra cuenta». No descuenta nada de la caja de ventas.",
+                    new(Ancla("proveedores-pago-origen"), "Cuenta de donde sale",
+                        "En «Cuenta de donde sale», elegí la cuenta de pago de la que sale la plata. Si hay una sola, ya viene elegida; si falta la tuya, tocá «Crear otra cuenta». No descuenta nada de la caja de ventas.",
                         AccionPaso.Completar, Pantalla: CuentasPagarPantalla),
                     new(Ancla("proveedores-pago-fecha"), "Fecha y referencia",
                         "Revisá la «Fecha del pago». En «Referencia (opcional)» podés anotar el número de transferencia, de recibo o de cheque.",
@@ -224,7 +231,7 @@ namespace TheBuryProject.Helpers.Ayuda
                         Pantalla: CuentasPagarPantalla)
                 ],
                 PermisosTarea: [CuentasPagar],
-                Requisito: new("una factura de proveedor con saldo y un origen de fondos en Tesorería", "proveedores-registrar-comprobante")),
+                Requisito: new("una factura de proveedor con saldo y una cuenta de pago activa", "proveedores-registrar-comprobante")),
 
             // Proveedores, armado como el listado de Clientes: la fila tiene «Ver», «Editar» y, en «Más», «Eliminar proveedor» (o «Desactivar
             // proveedor» si tiene historia y no se puede eliminar); activos
@@ -405,14 +412,14 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("proveedores-anticipo-cuanto"), "Cuánto le adelantás",
                         "Escribí el «Importe del adelanto».", AccionPaso.Completar, Pantalla: CuentasAnticipar),
                     new(Ancla("proveedores-anticipo-como"), "Cómo pagás",
-                        "Elegí el medio, el origen de fondos de Tesorería del que sale el dinero y revisá la «Fecha del adelanto».", AccionPaso.Completar,
+                        "Elegí el medio y la cuenta de pago de la que sale el dinero, y revisá la «Fecha del adelanto».", AccionPaso.Completar,
                         Pantalla: CuentasAnticipar),
                     new(Ancla("proveedores-anticipo-registrar"), "Registrar",
                         "Tocá «Registrar adelanto». Queda como saldo a favor, para usarlo después en sus facturas. El recorrido termina acá: registrás vos.",
                         Pantalla: CuentasAnticipar)
                 ],
                 PermisosTarea: [CuentasVer, CuentasPagar],
-                Requisito: new("un proveedor y un origen de fondos en Tesorería", "proveedores-cargar")),
+                Requisito: new("un proveedor y una cuenta de pago activa", "proveedores-cargar")),
             new("proveedores-aplicar-anticipo", "Usar un adelanto en facturas", Introduccion, ProveedorIndex, [ProveedoresVer],
                 [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaEstadoCuenta, "Views/CuentaPorPagar/Anticipo_tw.cshtml",
                  "Views/CuentaPorPagar/AplicarAnticipo_tw.cshtml", VistaUsarSaldo, VistaImputacion],
@@ -569,58 +576,73 @@ namespace TheBuryProject.Helpers.Ayuda
                         Pantalla: CuentasAntiguedad)
                 ]),
 
-            // Tesorería: el resumen lo ve quien ve Tesorería; los orígenes se cargan con tesoreria.configure.
-            new("tesoreria-consultar", "Ver cuánto salió de cada origen", Introduccion, TesoreriaIndex, [TesoreriaVer], [VistaTesoreria],
+            // «Pagos hechos» (Tesoreria/Index, tanda 7): lo ve quien ve Tesorería; las cuentas de pago se cargan con tesoreria.configure, en
+            // la ventana «Cuentas de pago» de «Más». Las claves tesoreria-* y «origen» de los recorridos quedan como estaban: las citan la
+            // ayuda de cada pantalla y la documentación del manual.
+            new("tesoreria-consultar", "Ver lo que salió de cada cuenta", Introduccion, TesoreriaIndex, [TesoreriaVer], [VistaTesoreria, VistaPagosHechos],
                 [
-                    new(Ancla("tesoreria-egresos"), "Cuánto salió",
-                        "Los pagos y anticipos a proveedores vigentes, por origen de fondos. No incluye la caja de ventas."),
+                    // Primero el período: al entrar es «Este mes», que a principio de mes suele estar vacío; el mes pasado muestra el resto.
                     new(Ancla("tesoreria-mes-pasado"), "El período", "Al entrar ves «Este mes». Tocá «Mes pasado» para ver el anterior.",
                         AccionPaso.Tocar, Navega: true),
+                    new(Ancla("tesoreria-egresos"), "Cuánto salió",
+                        "Lo que se pagó y se adelantó a proveedores en el período, sin lo anulado. No incluye la caja de ventas.", Opcional: true),
+                    new(Ancla("tesoreria-por-cuenta"), "De cada cuenta",
+                        "Debajo, lo que salió de cada cuenta de pago. Tocá una para ver solo sus pagos y adelantos; «Todas las cuentas» vuelve a mostrar todo.",
+                        Opcional: true),
+                    new(Ancla("tesoreria-lista"), "Los pagos y adelantos",
+                        "Cada pago y cada adelanto del período, con su número, el proveedor, la cuenta y el importe. Uno anulado se ve marcado y no suma.",
+                        Opcional: true),
                     new(Ancla("tesoreria-otro-periodo"), "Otro período",
-                        "Para otras fechas, tocá «Otro período», escribí «Desde» y «Hasta» y tocá «Ver». El recorrido termina acá.", AccionPaso.Completar)
+                        "Para otras fechas, escribí «Desde» y «Hasta» y tocá «Ver». El recorrido termina acá.", AccionPaso.Completar)
                 ]),
-            new("tesoreria-nuevo-origen", "Cargar un origen de fondos", Introduccion, TesoreriaIndex, [TesoreriaVer], [VistaTesoreria, VistaOrigen],
+            new("tesoreria-nuevo-origen", "Crear una cuenta de pago", Introduccion, TesoreriaIndex, [TesoreriaVer], [VistaTesoreria, VistaCuenta],
                 [
-                    new(Ancla("tesoreria-nuevo"), "Nuevo origen", "Tocá «Nuevo origen de fondos».", AccionPaso.Tocar),
+                    MasDePagosHechos,
+                    AbrirCuentas,
+                    new(Ancla("tesoreria-nuevo"), "Nueva cuenta", "Tocá «Nueva cuenta». Se abre una ventana para sus datos.", AccionPaso.Tocar),
                     new(Ancla("tesoreria-datos"), "Los datos",
-                        "Escribí el «Nombre» como aparece al registrar un pago, elegí el «Tipo» y escribí un «Código» corto que no repita otro.",
-                        AccionPaso.Completar, Pantalla: TesoreriaCrear),
+                        "Escribí el «Nombre» como aparece al registrar un pago y elegí el «Tipo». El «Código» se completa solo con el nombre y lo podés cambiar.",
+                        AccionPaso.Completar),
                     new(Ancla("tesoreria-guardar"), "Guardar",
-                        "Tocá «Guardar». El origen queda disponible para pagos y anticipos. El recorrido termina acá: guardás vos.",
-                        Pantalla: TesoreriaCrear)
+                        "Tocá «Guardar». La cuenta queda disponible para pagos y adelantos. El recorrido termina acá: guardás vos.")
                 ],
                 PermisosTarea: [TesoreriaConfigurar]),
-            new("tesoreria-editar-origen", "Cambiar un origen de fondos", Introduccion, TesoreriaIndex, [TesoreriaVer], [VistaTesoreria, VistaOrigen],
+            new("tesoreria-editar-origen", "Cambiar una cuenta de pago", Introduccion, TesoreriaIndex, [TesoreriaVer], [VistaTesoreria, VistaCuenta],
                 [
-                    BuscarOrigen,
-                    EditarOrigen,
+                    MasDePagosHechos,
+                    AbrirCuentas,
+                    BuscarCuenta,
+                    EditarCuenta,
                     new(Ancla("tesoreria-datos"), "Los datos",
-                        "Cambiá el «Nombre», el «Tipo» o el «Código». Los cambios se ven en los próximos pagos y anticipos.", AccionPaso.Completar,
-                        Pantalla: TesoreriaEditar),
-                    GuardarOrigen
+                        "Cambiá el «Nombre», el «Tipo» o el «Código». Los pagos ya hechos con esta cuenta también se ven con el nombre nuevo.",
+                        AccionPaso.Completar),
+                    GuardarCuenta
                 ],
                 PermisosTarea: [TesoreriaConfigurar],
-                Requisito: new("al menos un origen de fondos", "tesoreria-nuevo-origen")),
-            new("tesoreria-desactivar-origen", "Desactivar un origen de fondos", Introduccion, TesoreriaIndex, [TesoreriaVer],
-                [VistaTesoreria, VistaOrigen],
+                Requisito: new("al menos una cuenta de pago", "tesoreria-nuevo-origen")),
+            new("tesoreria-desactivar-origen", "Desactivar una cuenta de pago", Introduccion, TesoreriaIndex, [TesoreriaVer],
+                [VistaTesoreria, VistaCuenta],
                 [
-                    BuscarOrigen,
-                    EditarOrigen,
-                    new(Ancla("tesoreria-activo"), "Activo",
-                        "Desmarcá «Activo»: deja de ofrecerse para nuevos pagos y anticipos, y lo que ya se pagó con él queda.", AccionPaso.Completar,
-                        Pantalla: TesoreriaEditar),
-                    GuardarOrigen
+                    MasDePagosHechos,
+                    AbrirCuentas,
+                    BuscarCuenta,
+                    EditarCuenta,
+                    new(Ancla("tesoreria-activo"), "Activa",
+                        "Desmarcá «Activa»: deja de ofrecerse para nuevos pagos y adelantos, y lo que ya se pagó con ella queda.", AccionPaso.Completar),
+                    GuardarCuenta
                 ],
                 PermisosTarea: [TesoreriaConfigurar],
-                Requisito: new("al menos un origen de fondos activo", "tesoreria-nuevo-origen")),
-            new("tesoreria-eliminar-origen", "Eliminar un origen de fondos", Introduccion, TesoreriaIndex, [TesoreriaVer], [VistaTesoreria],
+                Requisito: new("al menos una cuenta de pago activa", "tesoreria-nuevo-origen")),
+            new("tesoreria-eliminar-origen", "Eliminar una cuenta de pago", Introduccion, TesoreriaIndex, [TesoreriaVer], [VistaTesoreria],
                 [
-                    BuscarOrigen,
+                    MasDePagosHechos,
+                    AbrirCuentas,
+                    BuscarCuenta,
                     new(Ancla("tesoreria-eliminar"), "Eliminar",
-                        "Tocá «Eliminar» en la fila y confirmá. Solo lo tienen los orígenes sin movimientos: uno con movimientos se desactiva. El recorrido termina acá: lo confirmás vos.")
+                        "Tocá «Eliminar» en la fila y confirmá. Solo lo tienen las cuentas sin movimientos: una con movimientos se desactiva. El recorrido termina acá: lo confirmás vos.")
                 ],
                 PermisosTarea: [TesoreriaConfigurar],
-                Requisito: new("un origen de fondos sin movimientos", "tesoreria-nuevo-origen"))
+                Requisito: new("una cuenta de pago sin movimientos", "tesoreria-nuevo-origen"))
         ];
 
         public static readonly IReadOnlyList<GuiaAyuda> Guias =
@@ -716,26 +738,29 @@ namespace TheBuryProject.Helpers.Ayuda
                 ["Views/CuentaPorPagar/Index_tw.cshtml", "Views/CuentaPorPagar/EstadoCuenta_tw.cshtml", "Views/CuentaPorPagar/Antiguedad_tw.cshtml",
                  "Services/CuentaPorPagarService.cs"],
                 OtrosRecorridos: ["proveedores-cuenta-corriente", "proveedores-antiguedad"]),
-            new("proveedores-tesoreria", Clave, "De dónde salió la plata: Tesorería",
-                "Cuánto salió de cada origen de fondos en un período, y en qué se diferencia Tesorería de la caja de ventas.",
-                ["tesoreria", "origen", "origen de fondos", "banco", "efectivo", "egresos", "periodo", "de donde salio", "resumen"],
+            new("proveedores-tesoreria", Clave, "De dónde salió la plata: Pagos hechos",
+                "Cuánto salió de cada cuenta de pago en un período, la lista de pagos y adelantos, y en qué se diferencia de la caja de ventas.",
+                ["pagos hechos", "tesoreria", "cuenta de pago", "origen de fondos", "banco", "efectivo", "egresos", "periodo", "de donde salio",
+                 "resumen", "adelantos"],
                 [TesoreriaVer],
                 [TesoreriaIndex],
                 "~/Views/Ayuda/Guias/Proveedores/_Tesoreria.cshtml",
                 "tesoreria-consultar",
                 [],
-                ["Views/Tesoreria/Index_tw.cshtml", "Services/TesoreriaService.cs (ObtenerResumenAsync)",
+                ["Views/Tesoreria/Index_tw.cshtml", "Views/Tesoreria/_PagosHechosResultados.cshtml",
+                 "Services/TesoreriaService.cs (ObtenerResumenAsync, ListarPagosHechosAsync)",
                  "TheBuryProyect.Tests/Integration/AyudaModulosEjemplosTests.cs (el ejemplo)"]),
             // Aparte de la anterior: quien solo ve Tesorería no tiene los botones de configurar (CuentaPorPagarHttpTests lo comprueba en el HTML).
-            new("proveedores-origenes-fondos", Clave, "Cargar o cambiar un origen de fondos",
+            new("proveedores-origenes-fondos", Clave, "Crear o cambiar una cuenta de pago",
                 "Crear la cuenta o la caja de la que sale la plata para pagar, cambiarla, desactivarla o eliminarla.",
-                ["origen de fondos", "nuevo origen", "banco", "cuenta bancaria", "efectivo", "codigo", "desactivar", "eliminar", "tesoreria"],
+                ["cuenta de pago", "cuentas de pago", "origen de fondos", "nueva cuenta", "banco", "cuenta bancaria", "efectivo", "codigo",
+                 "desactivar", "eliminar", "tesoreria"],
                 [TesoreriaConfigurar],
-                [TesoreriaIndex, TesoreriaCrear, TesoreriaEditar],
+                [TesoreriaIndex],
                 "~/Views/Ayuda/Guias/Proveedores/_OrigenesDeFondos.cshtml",
                 "tesoreria-nuevo-origen",
                 [],
-                ["Views/Tesoreria/Index_tw.cshtml", "Views/Tesoreria/Form_tw.cshtml", "Controllers/TesoreriaController.cs",
+                ["Views/Tesoreria/Index_tw.cshtml", "Views/Tesoreria/_NuevoOrigenDialogo.cshtml", "Controllers/TesoreriaController.cs",
                  "Services/TesoreriaService.cs (GuardarOrigenAsync, EliminarOrigenAsync)"],
                 OtrosRecorridos: ["tesoreria-editar-origen", "tesoreria-desactivar-origen", "tesoreria-eliminar-origen"])
         ];

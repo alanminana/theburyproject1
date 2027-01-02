@@ -1,19 +1,20 @@
-@* Guía «Cargar o cambiar un origen de fondos» (CatalogoAyuda: proveedores-origenes-fondos). Única fuente del texto; también la muestra el
-   diálogo de Tesorería (_AyudaTesoreria). Describe Tesoreria/Index_tw («Orígenes de fondos»: «Nuevo origen de fondos», «Editar» y, sin
-   movimientos, «Eliminar», con tesoreria.configure), Form_tw (nombre, tipo, código, «Opciones avanzadas», «Activo») y
-   TesoreriaService.GuardarOrigenAsync / EliminarOrigenAsync. Solo la ve quien puede configurar Tesorería. No usa importes. *@
-<p class="lp-lead">Un origen de fondos es la cuenta o la caja de la que sale la plata para pagarles a los proveedores: un banco, el efectivo de la administración. Cada pago y cada anticipo dice de qué origen salió.</p>
+@* Guía «Crear o cambiar una cuenta de pago» (CatalogoAyuda: proveedores-origenes-fondos; la cuenta de pago es el origen de fondos del
+   servidor). Única fuente del texto; también la muestra el diálogo de «Pagos hechos» (_AyudaTesoreria). Describe Tesoreria/Index_tw
+   («Más › Cuentas de pago»: la lista, «Nueva cuenta», «Editar» y, sin movimientos, «Eliminar», con tesoreria.configure), la ventana
+   _NuevoOrigenDialogo (nombre, tipo, código, «Opciones avanzadas», «Activa») y TesoreriaService.GuardarOrigenAsync / EliminarOrigenAsync.
+   Solo la ve quien puede configurar las cuentas de pago. No usa importes. *@
+<p class="lp-lead">Una cuenta de pago es la cuenta o la caja de la que sale la plata para pagarles a los proveedores: un banco, el efectivo de la administración. Cada pago y cada adelanto dice de qué cuenta salió.</p>
 
 <ol class="lp-pasos">
-    <li>En Tesorería, en <strong>«Orígenes de fondos»</strong>, tocá <strong>«Nuevo origen de fondos»</strong>.</li>
-    <li>Escribí el <strong>«Nombre»</strong>, elegí el tipo (<strong>«Efectivo»</strong>, <strong>«Cuenta bancaria»</strong> u <strong>«Otro»</strong>) y un <strong>«Código»</strong> corto que no repita otro, como BNA-CC.</li>
-    <li>Tocá <strong>«Guardar»</strong>. Volvés a Tesorería con el período que estabas mirando.</li>
+    <li>En «Pagos hechos», tocá <strong>«Más»</strong> y <strong>«Cuentas de pago»</strong>: se abre la lista de las cuentas.</li>
+    <li>Tocá <strong>«Nueva cuenta»</strong>. Escribí el <strong>«Nombre»</strong> y elegí el tipo (<strong>«Efectivo»</strong>, <strong>«Cuenta bancaria»</strong> u <strong>«Otro»</strong>). El <strong>«Código»</strong> se completa solo con el nombre; lo podés cambiar, sin repetir otro.</li>
+    <li>Tocá <strong>«Guardar»</strong>. Volvés a la lista de las cuentas, con la nueva.</li>
 </ol>
 
-<h3>Cambiarlo o dejar de usarlo</h3>
-<p>Con <strong>«Editar»</strong> lo cambiás; sacale la marca <strong>«Activo»</strong> para que deje de ofrecerse en los pagos y anticipos nuevos. <strong>«Eliminar»</strong> solo aparece en un origen sin movimientos: uno que ya se usó se desactiva y conserva su historia.</p>
+<h3>Cambiarla o dejar de usarla</h3>
+<p>Con <strong>«Editar»</strong> la cambiás; sacale la marca <strong>«Activa»</strong> para que deje de ofrecerse en los pagos y adelantos nuevos. Si ya se usó, la ventana avisa que cambiar el nombre o el tipo cambia cómo se ven esos pagos. <strong>«Eliminar»</strong> solo aparece en una cuenta sin movimientos: una que ya se usó se desactiva y conserva su historia.</p>
 
 <p class="lp-aviso">
     <span class="material-symbols-outlined" aria-hidden="true">info</span>
-    <span>Sin ningún origen activo no se puede registrar un pago ni un anticipo: el sistema pide decir de dónde sale la plata.</span>
+    <span>Sin ninguna cuenta activa no se puede registrar un pago ni un adelanto: el sistema pide decir de dónde sale la plata. Desde el pago también se puede crear una con «Crear otra cuenta».</span>
 </p>

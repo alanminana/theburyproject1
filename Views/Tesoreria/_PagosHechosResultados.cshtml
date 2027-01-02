@@ -1,0 +1,222 @@
+@model TheBuryProject.ViewModels.PagosHechosViewModel
+@using Microsoft.AspNetCore.WebUtilities
+@using TheBuryProject.Services.Models
+@* «Pagos hechos» (P-22): el conteo con lo que suma, un botón por filtro, la lista de pagos y adelantos del período y las páginas, con el
+   formato del listado de Clientes. Se dibuja con la pantalla y se vuelve a pedir sola al buscar (?parcial=true, erp-listado.js). Los
+   anulados se ven marcados y no suman (el criterio del resumen). «Ver» y el número abren el pago o el adelanto solo con
+   cuentasporpagar.view, y el proveedor abre su ficha solo con proveedores.view: lo decide el controller. A 640 px o menos, o si la
+   tabla no entra en su lugar, cada fila es una tarjeta (erp-listado.css y cuentaporpagar.css). *@
+@{
+    var f = Model.Filtro;
+    var l = Model.Lista;
+    var hoy = Reloj.HoyComercial().Date;
+    var desde = l.Desde.Date;
+    var hasta = l.Hasta.Date;
+    var periodo = TesoreriaUiHelper.Periodo(desde, hasta, hoy);
+
+    string Enlace(params (string Clave, string? Valor)[] cambios)
+    {
+        var parametros = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["desde"] = desde.ToString("yyyy-MM-dd"),
+            ["hasta"] = hasta.ToString("yyyy-MM-dd"),
+            ["cuenta"] = f.Cuenta?.ToString(),
+            ["busqueda"] = string.IsNullOrWhiteSpace(f.Busqueda) ? null : f.Busqueda,
+            ["pagina"] = l.Pagina > 1 ? l.Pagina.ToString() : null
+        };
+        foreach (var (clave, valor) in cambios)
+        {
+            parametros[clave] = valor;
+        }
+        return QueryHelpers.AddQueryString(Url.Action("Index", "Tesoreria")!,
+            parametros.Where(p => !string.IsNullOrEmpty(p.Value)).ToDictionary(p => p.Key, p => p.Value));
+    }
+    // Quitar un filtro o cambiar de página: sin la página de ahora.
+    string Sin(params (string Clave, string? Valor)[] cambios) => Enlace(cambios.Append(("pagina", null)).ToArray());
+    // «Ver» lleva la vuelta a este mismo lugar (S-11), con el período, la cuenta, la búsqueda y la página.
+    var aca = Enlace();
+
+    // El nombre de la cuenta elegida: del resumen (con «(eliminada)» si ya no está) o de las cuentas.
+    string? NombreCuentaElegida() => f.Cuenta switch
+    {
+        null => null,
+        PagosHechosFiltro.SinCuenta => PagoHechoItem.NombreSinCuenta,
+        int id => Model.Resumen.Origenes.FirstOrDefault(o => o.OrigenFondosId == id)?.Nombre
+                  ?? Model.Cuentas.FirstOrDefault(c => c.Id == id)?.Nombre
+                  ?? l.Items.FirstOrDefault(i => i.OrigenFondosId == id)?.CuentaNombre
+                  ?? "la elegida"
+    };
+    var primero = l.Total == 0 ? 0 : ((l.Pagina - 1) * l.TamanoPagina) + 1;
+    var ultimo = Math.Min(l.Pagina * l.TamanoPagina, l.Total);
+    var palabra = l.Total == 1 ? "movimiento" : "movimientos";
+}
+
+<div id="tes-resultados" data-tes-cantidad="@l.Total">
+    @* El conteo siempre a la vista, con lo que suma (sin los anulados), y cada filtro como un botón que lo quita (como Clientes). *@
+    <p id="tes-conteo" class="erp-listado__aplicados erp-listado__conteo" role="status">
+        <span>
+            @if (l.Total == 0)
+            {
+                <text>0 movimientos</text>
+            }
+            else
+            {
+                @if (l.TotalPaginas > 1)
+                {
+                    <strong>@primero–@ultimo</strong><text> de </text><strong>@l.Total</strong><text> @palabra</text>
+                }
+                else
+                {
+                    <strong>@l.Total</strong><text> @palabra</text>
+                }
+                <text> · suman </text><strong data-tes-suma>@CuentaPorPagarUiHelper.Moneda(l.Suma)</strong>
+                @if (l.Anulados > 0)
+                {
+                    <text> · @(l.Anulados == 1 ? "1 anulado no suma" : $"{l.Anulados} anulados no suman")</text>
+                }
+            }
+        </span>
+        @if (NombreCuentaElegida() is { } cuenta)
+        {
+            <a href="@Sin(("cuenta", null))" class="erp-listado__quitar" aria-label="Quitar el filtro de la cuenta @cuenta">
+                Cuenta: @cuenta
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (!string.IsNullOrWhiteSpace(f.Busqueda))
+        {
+            <a href="@Sin(("busqueda", null))" class="erp-listado__quitar" aria-label="Quitar la búsqueda «@f.Busqueda»">
+                «@f.Busqueda»
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+    </p>
+
+    @if (!l.Items.Any())
+    {
+        <div class="erp-vacio" data-cxp-vacio data-ayuda-ancla="tesoreria-vacio">
+            @if (Model.Filtrado)
+            {
+                <p class="erp-vacio__titulo">Ningún pago ni adelanto coincide @periodo</p>
+                <p>Probá con otro proveedor, otra referencia u otra cuenta, o quitá los filtros.</p>
+                <a href="@Sin(("cuenta", null), ("busqueda", null))" class="btn-erp-secondary">Quitar filtros</a>
+            }
+            else
+            {
+                <p class="erp-vacio__titulo">No hubo pagos ni adelantos @periodo</p>
+                <p>Elegí otro período arriba o mirá el mes pasado.@(Model.PuedeRegistrarPagos ? " Lo que pagues a un proveedor aparece acá." : "")</p>
+                <div class="tes-vacio__acciones">
+                    <a href="@Enlace(("desde", new DateTime(hoy.Year, hoy.Month, 1).AddMonths(-1).ToString("yyyy-MM-dd")), ("hasta", new DateTime(hoy.Year, hoy.Month, 1).AddDays(-1).ToString("yyyy-MM-dd")), ("pagina", null))" class="btn-erp-secondary">Ver el mes pasado</a>
+                    @if (Model.PuedeRegistrarPagos)
+                    {
+                        <a asp-controller="CuentaPorPagar" asp-action="Pagar" asp-route-returnUrl="@aca" class="btn-erp-primary">
+                            <span class="material-symbols-outlined" aria-hidden="true">payments</span>
+                            Registrar pago
+                        </a>
+                    }
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="erp-listado__region" role="region" aria-label="Pagos y adelantos" aria-describedby="tes-conteo" tabindex="0" data-ayuda-ancla="tesoreria-lista">
+            <table class="erp-tabla erp-listado__tabla cxp-tabla" data-erp-cards>
+                <caption class="sr-only">Pagos y adelantos a proveedores @periodo</caption>
+                <thead>
+                    <tr>
+                        <th scope="col" data-col="fecha">Fecha</th>
+                        <th scope="col" data-col="numero">Qué</th>
+                        @* «cliente»: el lugar de la contraparte en la tarjeta del teléfono (erp-listado.css). *@
+                        <th scope="col" data-col="cliente">Proveedor</th>
+                        <th scope="col" data-col="cuenta">Cuenta</th>
+                        <th scope="col" data-col="total" class="erp-tabla__num">Importe</th>
+                        @if (Model.PuedeVerDetalle)
+                        {
+                            <th scope="col" data-card="actions"><span class="sr-only">Acciones</span></th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var m in l.Items)
+                    {
+                        var numero = m.EsAdelanto ? CuentaPorPagarUiHelper.NumeroAdelanto(m.Id) : CuentaPorPagarUiHelper.NumeroPago(m.Id);
+                        var accion = m.EsAdelanto ? "Anticipo" : "Pago";
+                        var detalle = m.Referencia is { Length: > 0 } referencia
+                            ? $"{CuentaPorPagarUiHelper.NombreMedio(m.Medio)} · {referencia}"
+                            : CuentaPorPagarUiHelper.NombreMedio(m.Medio);
+                        <tr class="@(m.Anulado ? "tes-pagos__anulado" : null)">
+                            <td data-col="fecha" class="whitespace-nowrap">@CuentaPorPagarUiHelper.Fecha(m.Fecha)</td>
+                            <td data-col="numero">
+                                @if (Model.PuedeVerDetalle)
+                                {
+                                    <a class="erp-listado__numero" data-ayuda-ancla="tesoreria-numero" asp-controller="CuentaPorPagar" asp-action="@accion" asp-route-id="@m.Id" asp-route-returnUrl="@aca">@numero</a>
+                                }
+                                else
+                                {
+                                    <span class="erp-listado__cliente">@numero</span>
+                                }
+                                @if (m.Anulado)
+                                {
+                                    <span class="badge-erp badge-erp-neutral">Anulado</span>
+                                }
+                                <span class="erp-listado__dato">@detalle</span>
+                                @* Entre 640 y 1280 px la columna «Fecha» se esconde (erp-listado.css) y la fecha va acá. *@
+                                <span class="erp-listado__dato erp-listado__solo-tablet">@CuentaPorPagarUiHelper.Fecha(m.Fecha)</span>
+                            </td>
+                            <td data-col="cliente">
+                                @if (Model.PuedeVerProveedor)
+                                {
+                                    <a class="erp-listado__cliente erp-enlace tes-pagos__proveedor" asp-controller="Proveedor" asp-action="Details" asp-route-id="@m.ProveedorId">@m.ProveedorNombre</a>
+                                }
+                                else
+                                {
+                                    <span class="erp-listado__cliente">@m.ProveedorNombre</span>
+                                }
+                            </td>
+                            <td data-col="cuenta">@(m.CuentaNombre ?? PagoHechoItem.NombreSinCuenta)</td>
+                            <td data-col="total" class="erp-tabla__num">
+                                @if (m.Anulado)
+                                {
+                                    <span class="erp-listado__dato">@CuentaPorPagarUiHelper.Moneda(m.Monto)</span>
+                                    <span class="erp-listado__dato">no suma</span>
+                                }
+                                else
+                                {
+                                    <span class="erp-listado__total">@CuentaPorPagarUiHelper.Moneda(m.Monto)</span>
+                                }
+                            </td>
+                            @if (Model.PuedeVerDetalle)
+                            {
+                                <td class="erp-listado__acciones">
+                                    <a asp-controller="CuentaPorPagar" asp-action="@accion" asp-route-id="@m.Id" asp-route-returnUrl="@aca" class="btn-erp-secondary btn-erp-sm">Ver<span class="sr-only"> el @(m.EsAdelanto ? "adelanto" : "pago") n.º @m.Id</span></a>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (l.TotalPaginas > 1)
+        {
+            <nav class="erp-listado__paginas" aria-label="Páginas de pagos y adelantos">
+                @if (l.Pagina > 1)
+                {
+                    <a class="btn-erp-ghost" rel="prev" href="@Enlace(("pagina", (l.Pagina - 1).ToString()))">
+                        <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+                        Anterior
+                    </a>
+                }
+                <span>Página @l.Pagina de @l.TotalPaginas</span>
+                @if (l.Pagina < l.TotalPaginas)
+                {
+                    <a class="btn-erp-ghost" rel="next" href="@Enlace(("pagina", (l.Pagina + 1).ToString()))">
+                        Siguiente
+                        <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+                    </a>
+                }
+            </nav>
+        }
+    }
+</div>

@@ -1,6 +1,6 @@
-@* Ayuda «¿Cómo funciona?» de Tesorería (resumen y alta o edición de un origen): las guías de Proveedores y compras del centro de ayuda que
-   el usuario puede ver. El ejemplo con importes de la ayuda vieja está en la guía de Tesorería (lo verifica AyudaModulosEjemplosTests). *@
-<partial name="~/Views/Ayuda/_DialogoGuias.cshtml" model="@(new AyudaDialogoViewModel("ayuda-tesoreria", "¿Cómo funciona Tesorería?",
+@* Ayuda «¿Cómo funciona?» de «Pagos hechos» (lo que salió, la lista y las cuentas de pago): las guías de Proveedores y compras del centro
+   de ayuda que el usuario puede ver. El ejemplo con importes está en la guía proveedores-tesoreria (lo verifica AyudaModulosEjemplosTests). *@
+<partial name="~/Views/Ayuda/_DialogoGuias.cshtml" model="@(new AyudaDialogoViewModel("ayuda-tesoreria", "¿Cómo funciona Pagos hechos?",
     [new("proveedores-tesoreria", "Lo que salió"),
-     new("proveedores-origenes-fondos", "Orígenes de fondos"),
+     new("proveedores-origenes-fondos", "Cuentas de pago"),
      new("proveedores-registrar-pago", "Pagarle a un proveedor")]))" />
