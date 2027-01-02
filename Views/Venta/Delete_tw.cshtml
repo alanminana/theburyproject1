@@ -2,9 +2,12 @@
 @* Existe la acción, pero ninguna pantalla lleva acá: se llega por dirección directa. *@
 @{
     ViewData["Title"] = $"Eliminar {Model.Numero}";
+    // «‹ Volver a …» (Shared/_Volver): al detalle de la venta (la madre por defecto sería Ventas).
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Details", new { id = Model.Id })!, "Volver al detalle");
 }
 
 <div class="erp-legible venta-detalle venta-detalle--angosto">
+    <partial name="_Volver" />
     @if (TempData["Error"] is string errorMsg)
     {
         <div class="alert-erp alert-erp-error" role="alert">
@@ -15,9 +18,6 @@
 
     <section class="erp-seccion venta-detalle__plegable" aria-labelledby="eliminar-titulo">
         <div class="venta-detalle__cabecera">
-            <a asp-action="Details" asp-route-id="@Model.Id" class="venta-detalle__volver">
-                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> <span class="erp-enlace">Volver al detalle</span>
-            </a>
             <h1 id="eliminar-titulo" class="erp-encabezado__titulo">Eliminar la venta <span class="whitespace-nowrap">@Model.Numero</span></h1>
         </div>
 

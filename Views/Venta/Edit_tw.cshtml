@@ -1,9 +1,12 @@
 @model TheBuryProject.ViewModels.VentaViewModel
 @{
     ViewData["Title"] = "Completar venta";
+    // «‹ Volver a …» (Shared/_Volver): al detalle de la venta, de donde se abre «Completar venta» y adonde lleva «Salir sin guardar».
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Details", new { id = Model.Id })!, "Volver a la venta");
 }
 
 <div id="venta-edit-page">
+    <partial name="_Volver" />
     <partial name="_VentaWizardForm" model="Model" />
     <partial name="_ConfirmacionImportes" model="Model" />
 </div>

@@ -140,6 +140,12 @@
     }
     var documentos = Contenido(await Component.InvokeAsync("DocumentosOperacion", new { ventaId = Model.Id, ofrecerPresupuesto = tieneCredito }));
     var costoServicios = Contenido(await Component.InvokeAsync("VentaCostoServicios", new { ventaId = Model.Id }));
+
+    // «‹ Volver a …» (Shared/_Volver): desde «Por entregar» vuelve ahí; si no, a la pantalla de origen o a Ventas.
+    if (Context.Request.Query["volverA"] == "envios")
+    {
+        ViewData["Volver"] = new VolverAlLugar(Url.Action("Index", "Venta", new { Vista = "PorEntregar" })!, "Volver a Por entregar");
+    }
 }
 
 @functions {
@@ -256,6 +262,7 @@
 }
 
 <div id="venta-details-page" class="erp-legible venta-detalle" data-moneda-cotizacion="@(Model.CotizacionOperacion?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")">
+    <partial name="_Volver" />
 
     @* Avisos: informan lo que se registró, en su moneda (no los convierte la preferencia). Quedan a la vista: no se cierran solos. *@
     @if (TempData["Success"] is string exito)
@@ -344,18 +351,6 @@
     }
 
     <header class="erp-seccion venta-detalle__cabecera">
-        @if (Context.Request.Query["volverA"] == "envios")
-        {
-            <a href="@Url.Action("Index", "Venta", new { Vista = "PorEntregar" })" class="venta-detalle__volver">
-                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> <span class="erp-enlace">Volver a Por entregar</span>
-            </a>
-        }
-        else
-        {
-            <a asp-action="Index" class="venta-detalle__volver">
-                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> <span class="erp-enlace">Ventas</span>
-            </a>
-        }
         <div class="erp-encabezado__texto">
             <h1 class="erp-encabezado__titulo"><span class="whitespace-nowrap">Venta @Model.Numero ·</span> @Model.ClienteNombre</h1>
             <span data-venta-estado-badge class="@VentaEstadoUi.Clase(Model)">@VentaEstadoUi.Texto(Model)</span>

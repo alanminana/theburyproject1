@@ -14,9 +14,12 @@
     }
     ViewData["TiposFactura"] = ViewBag.TiposFactura as Microsoft.AspNetCore.Mvc.Rendering.SelectList;
     ViewData["IdPrefix"] = "facturar-";
+    // «‹ Volver a …» (Shared/_Volver): al detalle de la venta (la madre por defecto sería Ventas).
+    ViewData["Volver"] = new VolverAlLugar(Url.Action("Details", new { id = Model.VentaId })!, "Volver al detalle");
 }
 
 <div class="erp-legible venta-detalle venta-detalle--angosto" data-facturar-panel>
+    <partial name="_Volver" />
     @if (TempData["Error"] is string errorMsg)
     {
         <div class="alert-erp alert-erp-error" role="alert">
@@ -45,9 +48,6 @@
         <input type="hidden" asp-for="Total" />
 
         <div class="venta-detalle__cabecera">
-            <a asp-action="Details" asp-route-id="@Model.VentaId" class="venta-detalle__volver">
-                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> <span class="erp-enlace">Volver al detalle</span>
-            </a>
             <h1 id="facturar-titulo" class="erp-encabezado__titulo">Facturar la venta <span class="whitespace-nowrap">@(venta?.Numero ?? $"#{Model.VentaId}")</span>@(string.IsNullOrWhiteSpace(venta?.ClienteNombre) ? "" : $" · {venta.ClienteNombre}")</h1>
         </div>
 

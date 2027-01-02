@@ -6,12 +6,12 @@
     var inv = CultureInfo.InvariantCulture;
     var volverHref = Model.VentaId is { } v ? Url.Action("Details", "Venta", new { id = v }) : $"/Credito/ReciboDolares/{Model.PagoCuotaId}";
     var cubierta = Model.PendientePesos <= 0m;
+    // «‹ Volver a …» (Shared/_Volver): a la venta o al recibo de la cuota que se está cobrando, como «Cancelar».
+    ViewData["Volver"] = new VolverAlLugar(volverHref!, "Volver a la operación");
 }
 
 <div class="caja-page-shell space-y-4" data-moneda-fija data-dolares-billete>
-    <a href="@volverHref" class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition no-underline">
-        <span class="material-symbols-outlined" style="font-size:18px" aria-hidden="true">arrow_back</span>Volver a la operación
-    </a>
+    <partial name="_Volver" />
 
     <div class="page-head">
         <div class="min-w-0">
