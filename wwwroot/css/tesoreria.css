@@ -86,6 +86,11 @@
     padding-inline-end: 1.5rem;
 }
 
+/* El pie fijo queda encima de las filas que pasan por debajo: las acciones de la fila tienen z-index 1 (erp-listado.css). */
+.erp-dialogo.tes-cuentas > .erp-dialogo__pie {
+    z-index: 2;
+}
+
 .tes-cuentas__nueva {
     display: flex;
     justify-content: flex-end;
