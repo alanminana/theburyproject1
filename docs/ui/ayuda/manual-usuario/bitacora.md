@@ -523,4 +523,5 @@ Qué se hizo en la ayuda del ERP, en orden de fecha, con su evidencia. Matriz: [
   - con la base vacía (:5392), 6 llegan al final y 28 avisan qué falta, cada uno con su requisito.
 - **Capturas:** ninguna de Proveedores quedó desactualizada (`npm run ayuda:capturas:revisar`).
 - **Matriz:** el resumen de Proveedores decía 30 tareas y tenía 33; con las dos de imprimir son 35.
+- **Después de la revisión:** la lista de «Pagos hechos», la búsqueda y tocar una cuenta piden poder ver las cuentas por pagar. La guía «De dónde salió la plata» lo dice en una nota. El recorrido «Ver lo que salió de cada cuenta» ya tenía esos dos pasos como opcionales y sigue llegando al final.
 - **Pruebas:** `AyudaRotulosTests`, `AyudaCatalogoTests` y el harness `e2e-js` completo.

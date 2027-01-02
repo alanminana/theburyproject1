@@ -6158,6 +6158,15 @@ Tanda 7 del plan (`docs/ux-ui/modulos/proveedores/plan.md` §9): Facturas y pago
   - Sin datos, 6 llegan al final y 28 avisan qué falta, con su requisito.
 - Capturas en `D:\tmp\ux-proveedores-2\capturas\t7\` (no versionadas).
 
+**Revisión propia antes de integrar** (dos revisores: C# y Razor/JS). Sin hallazgos críticos, altos ni medios en C#; uno medio y cuatro bajos en Razor/JS. Se corrigieron todos:
+
+- **Pagos hechos sigue el diagnóstico**: la lista de pagos y adelantos, la búsqueda y el filtro por cuenta piden además `cuentasporpagar.view` (S-09: «son datos de Cuentas por pagar»). Sin ese permiso se ve lo que salió y lo de cada cuenta, para leer, con un aviso en lugar de la lista; la búsqueda y la cuenta de la dirección se ignoran. «Registrar pago» pide ver y pagar, como `CuentaPorPagar/Pagar`.
+- **La búsqueda en vivo** deja lo buscado en el período, cada cuenta y las vueltas de «Cuentas de pago» (`[data-tes-busqueda]`, `cuenta-por-pagar-listado.js`). Sin resultados, la cuenta elegida conserva su nombre.
+- **«Cancelar» después de un rechazo** al editar una cuenta vuelve a lo guardado, no a lo rechazado (`data-tes-guardado`).
+- **El foco**: «Cuentas de pago» abierta al cargar lo devuelve a «Más» al cerrarse (`data-dialogo-volver`, `shared-ui.js`).
+- **Estado de cuenta**: una anulación hecha el 31/12 a las 22 quedaba en el 01/01 (el día UTC) y fuera del período. Ahora cuenta en el día comercial.
+- Validación de las correcciones: 1295 pruebas .NET de lo tocado (ninguna falla; la nueva del día de la anulación falla sin la corrección), el harness completo (735 de 735), los 5 recorridos de Tesorería a 1366 y a 390, y la QA visual de Pagos hechos con y sin el detalle a 390 y a 1366, con axe sin violaciones (`capturas\t7-revision\`). Sin el detalle se probó con Gerente y `tesoreria.view` agregado solo en la base de QA, y se quitó después.
+
 **Quedan.**
 
 - La aceptación del propietario y un lector de pantalla real.
