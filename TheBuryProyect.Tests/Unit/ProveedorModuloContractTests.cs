@@ -105,8 +105,11 @@ public class ProveedorModuloContractTests
         // El vacío ofrece el alta solo con el permiso.
         Assert.True(resultados.IndexOf("@if (User.TienePermiso(\"proveedores\", \"create\"))", StringComparison.Ordinal)
                     < resultados.IndexOf("data-proveedor-modal=\"create\"", StringComparison.Ordinal));
-        // El botón Editar de la ficha vive en el encabezado común del proveedor, con el mismo permiso.
-        Assert.DoesNotContain("data-proveedor-modal=\"edit\"", details);
+        // El botón Editar de la ficha vive en el encabezado común del proveedor, con el mismo permiso. En la ficha, solo «Agregar
+        // productos» (S-01) abre el panel, en su sección, y también dentro de la condición del permiso.
+        Assert.True(details.IndexOf("@if (puedeEditar)", StringComparison.Ordinal) is var editaFicha && editaFicha >= 0
+                    && editaFicha < details.IndexOf("data-proveedor-modal=\"edit\"", StringComparison.Ordinal));
+        Assert.Contains("data-proveedor-modal-seccion=\"productos\"", details);
         var contexto = Leer("Views", "Shared", "_ProveedorContexto.cshtml");
         Assert.Contains("Model.MostrarEditar && User.TienePermiso(\"proveedores\", \"update\")", contexto);
         Assert.True(contexto.IndexOf("@if (puedeEditar)", StringComparison.Ordinal)

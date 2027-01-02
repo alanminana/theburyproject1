@@ -7,6 +7,7 @@ using TheBuryProject.Filters;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Constants;
 using TheBuryProject.Models.Entities;
+using TheBuryProject.Services;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.ViewModels;
 
@@ -131,7 +132,8 @@ namespace TheBuryProject.Controllers
         }
 
         // GET: Proveedor/Details/5
-        public async Task<IActionResult> Details(int? id)
+        // S-01: las órdenes de compra y el reloj, solo para las cifras y lo pendiente de la ficha (por eso en la acción y no en el constructor).
+        public async Task<IActionResult> Details(int? id, [FromServices] IOrdenCompraService ordenesCompra, [FromServices] IRelojComercial reloj)
         {
             if (id == null) return NotFound();
 
@@ -142,10 +144,12 @@ namespace TheBuryProject.Controllers
 
                 var viewModel = _mapper.Map<ProveedorViewModel>(proveedor);
                 OcultarIndicadoresSinPermiso(viewModel);
-                // D11 A, S-02: «Le debés» es el saldo neto de la cuenta corriente, el mismo de Cuentas por pagar › Cuenta corriente, con
-                // su desglose. Sin cuentasporpagar.view el dato ni se consulta.
-                if (User.TienePermiso("cuentasporpagar", "view"))
-                    viewModel.Deuda = await _cuentaPorPagarService.ObtenerDeudaAsync(proveedor.Id);
+                // S-01 (PRV-13, PRV-15): las cifras del encabezado y «Pendiente con este proveedor», leídas una vez; el encabezado las
+                // recibe ya armadas. D11 A, S-02: «Le debés» es el saldo neto de la cuenta corriente, el mismo de Cuentas por pagar ›
+                // Cuenta corriente, con su desglose. Sin cuentasporpagar.view la deuda ni se consulta; sin ordenescompra.view, las órdenes.
+                viewModel.Cifras = await ProveedorCifrasViewModel.CargarAsync(User, proveedor.Id, PestanaProveedor.Resumen,
+                    reloj.HoyComercial(), _cuentaPorPagarService, _proveedorService, ordenesCompra);
+                viewModel.Deuda = viewModel.Cifras.Deuda;
                 await CargarAsociacionesAsync(viewModel);
                 return View("Details_tw", viewModel);
             }

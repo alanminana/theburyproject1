@@ -87,6 +87,13 @@ namespace TheBuryProject.ViewModels
         public DeudaConProveedor? Deuda { get; set; }
 
         /// <summary>
+        /// S-01 (PRV-13, PRV-15): las cifras del encabezado común y «Pendiente con este proveedor», leídas una vez en la ficha; cada
+        /// parte solo con el permiso de su módulo (sin él, ni se consulta). Null fuera de la ficha.
+        /// </summary>
+        [BindNever]
+        public ProveedorCifrasViewModel? Cifras { get; set; }
+
+        /// <summary>
         /// S-13: la fila del listado ofrece «Eliminar proveedor» solo si la baja lo aceptaría (sin órdenes de compra, cheques vigentes
         /// ni saldos; <c>IProveedorService.MotivosParaNoEliminarAsync</c>). Lo calcula el listado y solo con proveedores.delete.
         /// </summary>

@@ -1,5 +1,47 @@
-/* proveedor-ficha.css — Proveedores: la ficha y el encabezado común de un proveedor (_ProveedorContexto). Se carga después de
-   proveedor-module.css (_ProveedorModuleStyles). Sin tamaños propios: la escala de lectura está en erp-legible.css. */
+/* proveedor-ficha.css — Proveedores: la ficha y el encabezado común de un proveedor (_ProveedorContexto). En la ficha se carga después de
+   proveedor-module.css (_ProveedorModuleStyles); en Órdenes de compra y Cuenta corriente lo carga el encabezado. Sin tamaños propios: la
+   escala de lectura está en erp-legible.css. */
+
+/* ---------- Encabezado común: contacto, cifras y pestañas (S-01, PRV-15) ---- */
+.proveedor-contexto__datos a {
+    overflow-wrap: anywhere;
+}
+
+/* «Le debés», «Vencido» y «Órdenes abiertas», antes de las pestañas. Tantas columnas como entren; en el teléfono, una debajo de otra. */
+.proveedor-cifras {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+    gap: .75rem;
+    margin-top: 1rem;
+}
+
+.proveedor-cifra {
+    display: flex;
+    flex-direction: column;
+    gap: .625rem;
+    min-width: 0;
+    padding: .875rem 1rem;
+    background: var(--pal-neutral-875);
+    border: 1px solid var(--erp-linea);
+    border-radius: .75rem;
+}
+
+.proveedor-cifra .erp-total__otra + .erp-total__otra {
+    margin-top: -.125rem;
+}
+
+/* Lo vencido se distingue también por el color; el texto ya dice en cuántas facturas. */
+.proveedor-cifra--alerta .erp-total__importe {
+    color: var(--pal-danger-300);
+}
+
+.proveedor-cifra__acciones {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1rem;
+    margin-top: auto;
+}
 
 /* ---------- Ficha ---------------------------------------------------------- */
 .proveedor-ficha {
@@ -17,9 +59,26 @@
     margin-bottom: 0;
 }
 
+.proveedor-ficha__cuerpo {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+}
+
+.proveedor-ficha__cuerpo > * {
+    min-width: 0;
+}
+
+/* «Pendiente con este proveedor» y, al costado en una pantalla ancha, los números de sus órdenes y sus cheques. */
 .proveedor-ficha__resumen {
     display: grid;
     gap: 1.25rem 2.5rem;
+}
+
+.proveedor-ficha__numeros {
+    display: grid;
+    align-content: start;
+    gap: 1rem;
 }
 
 .proveedor-ficha__principal {
@@ -32,18 +91,9 @@
     max-width: 34rem;
 }
 
-.proveedor-ficha__datos {
-    align-content: center;
-}
-
 /* erp-datos anula el margen que deja el título de la sección: se devuelve. */
 .proveedor-ficha .erp-seccion__titulo + .erp-datos {
     margin-top: .875rem;
-}
-
-/* Datos del proveedor: columnas que entran un email entero. */
-.proveedor-ficha__info > .erp-datos {
-    grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
 }
 
 .proveedor-ficha__aclaracion {
@@ -53,15 +103,43 @@
     color: var(--erp-fg-2);
 }
 
-.proveedor-ficha__cuerpo {
-    display: grid;
-    gap: 1rem;
+.proveedor-pendiente__lista {
+    margin-top: .5rem;
 }
 
-.proveedor-ficha__lateral {
-    display: grid;
-    align-content: start;
-    gap: 1rem;
+.proveedor-pendiente__item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+    padding-block: .625rem;
+}
+
+.proveedor-pendiente__item + .proveedor-pendiente__item {
+    border-top: 1px solid var(--erp-linea);
+}
+
+.proveedor-pendiente__texto {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .125rem .75rem;
+    min-width: 0;
+    flex: 1 1 18rem;
+}
+
+.proveedor-pendiente__detalle {
+    color: var(--erp-fg-2);
+    font-variant-numeric: tabular-nums;
+}
+
+.proveedor-pendiente__item--vencida .proveedor-pendiente__detalle {
+    color: var(--pal-danger-300);
+}
+
+.proveedor-pendiente__todo {
+    margin-top: .75rem;
 }
 
 .proveedor-ficha__subtitulo {
@@ -87,20 +165,10 @@
     color: var(--erp-fg-2);
 }
 
-.proveedor-ficha__etiquetas {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .5rem;
-}
-
-.proveedor-ficha__etiquetas > li {
-    padding: .25rem .75rem;
-    font-size: var(--erp-fs-apoyo);
-    font-weight: 600;
-    color: var(--erp-fg-1);
-    background: var(--pal-neutral-800);
-    border: 1px solid var(--pal-neutral-600);
-    border-radius: 999px;
+/* Aviso de Calidad de datos (P-09): el botón que abre la edición en su sección, a continuación del dato que falta. */
+.proveedor-calidad__cargar {
+    margin-inline-start: .5rem;
+    vertical-align: middle;
 }
 
 /* Productos: la tabla del listado, de borde a borde en la sección (.erp-seccion > .erp-listado__region, erp-listado.css). */
@@ -114,11 +182,26 @@
     align-items: center;
     justify-content: space-between;
     gap: .5rem 1rem;
-    padding-bottom: 1rem;
 }
 
 .proveedor-ficha__productos-encabezado > * {
     margin-top: 0;
+}
+
+.proveedor-ficha__productos-titulo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem .75rem;
+}
+
+.proveedor-ficha__productos-titulo > * {
+    margin-top: 0;
+}
+
+/* Categorías y marcas, en un renglón entre el título y la tabla. */
+.proveedor-ficha .proveedor-ficha__compra {
+    margin-block: .875rem 1rem;
 }
 
 /* Tarjeta (erp-listado.css): el producto arriba a todo el ancho; la marca y el stock debajo, y el costo abajo a la derecha. */
@@ -140,49 +223,54 @@
     color: var(--pal-danger-300);
 }
 
-/* Tablet: categorías y marcas, una al lado de la otra. */
-@media (640px <= width < 1024px) {
-    .proveedor-ficha__lateral {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
 @media (width >= 1024px) {
-    /* El dato principal a la izquierda con ancho propio; los demás datos, en columnas a su derecha. */
-    .proveedor-ficha__resumen {
-        grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
-        align-items: center;
-    }
-
-    /* Sin dato principal (sin permiso de órdenes ni de cuenta corriente), los datos usan todo el ancho. */
-    .proveedor-ficha__resumen > .proveedor-ficha__datos:first-child {
-        grid-column: 1 / -1;
-    }
-
-    .proveedor-ficha__cuerpo {
-        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    }
-
-    .proveedor-ficha__productos {
-        grid-column: 1 / -1;
+    /* Lo pendiente a la izquierda, con el ancho; los números a su derecha. */
+    .proveedor-ficha__resumen:has(> .proveedor-pendiente + .proveedor-ficha__numeros) {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
     }
 }
 
 @media (width < 640px) {
-    /* Teléfono: los datos del resumen, de a dos; «Qué le compramos» en su renglón. */
-    .proveedor-ficha__datos {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* P-13: las pestañas de la ficha no quedan ocultas detrás de un desplazamiento («Resumen» siempre a la vista): si no entran en
+       un renglón van de a dos, con el nombre largo en dos renglones, como la barra del módulo (modulo-tabs.css). */
+    .proveedor-contexto .modulo-tabs {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+        overflow: visible;
     }
 
-    .proveedor-ficha__datos > [data-prov-indicador="compra"] {
-        grid-column: 1 / -1;
+    .proveedor-contexto .modulo-tab {
+        justify-content: flex-start;
+        padding: .5rem .625rem;
+        text-align: start;
+        white-space: normal;
+    }
+
+    /* Las cifras, una debajo de otra y separadas por una línea, sin tarjetas dentro de la tarjeta. */
+    .proveedor-cifras {
+        gap: 0;
+        margin-top: .75rem;
+    }
+
+    .proveedor-cifra {
+        gap: .5rem;
+        padding: .75rem 0;
+        background: none;
+        border: 0;
+        border-top: 1px solid var(--erp-linea);
+        border-radius: 0;
+    }
+
+    .proveedor-ficha__datos {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .erp-seccion.proveedor-ficha__productos {
         padding-top: 1rem;
     }
 
-    .proveedor-ficha__productos-encabezado {
+    .proveedor-ficha__productos-encabezado,
+    .proveedor-ficha .proveedor-ficha__compra {
         padding-inline: 1rem;
     }
 

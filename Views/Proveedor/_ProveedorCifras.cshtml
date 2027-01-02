@@ -1,0 +1,126 @@
+@model ProveedorCifrasViewModel
+@* Las cifras del encabezado común del proveedor (S-01, PRV-15), antes de las pestañas: «Le debés», «Vencido» y «Órdenes abiertas». Cada
+   una solo si se leyó su dato (ProveedorCifrasViewModel.CargarAsync lo lee con el permiso de su módulo) y cada acción con su permiso. En la
+   cuenta corriente «Le debés» no va acá: está en sus saldos, justo debajo (no se repite la misma cifra dos veces en la pantalla).
+   Sin <section> adentro: el encabezado es una sola sección. *@
+@{
+    var registraPagos = User.TienePermiso("cuentasporpagar", "view") && User.TienePermiso("cuentasporpagar", "pay");
+    var vuelta = Context.Request.DireccionActual();
+    var deuda = Model.Deuda;
+    var leDebes = deuda is not null && Model.Pestana != PestanaProveedor.Cuenta;
+    var ordenes = Model.Ordenes;
+}
+
+@if (deuda is not null || ordenes is not null)
+{
+    <div class="proveedor-cifras" data-proveedor-cifras>
+        @if (leDebes)
+        {
+            <div class="proveedor-cifra" data-prov-indicador="saldo">
+                @* La misma cifra, el mismo nombre y el mismo desglose que la cuenta corriente y el pago (parcial compartida). *@
+                <dl class="erp-datos">
+                    <partial name="~/Views/CuentaPorPagar/_LeDebes.cshtml" model="new LeDebesViewModel(deuda!)" />
+                </dl>
+                @if (Model.UsarAFavor is { } usar)
+                {
+                    <p class="proveedor-cifra__acciones">
+                        <a asp-controller="CuentaPorPagar"
+                           asp-action="@(usar.Accion == AccionPendienteProveedor.UsarNotaCredito ? "ImputarNotaCredito" : "AplicarAnticipo")"
+                           asp-route-id="@usar.Id" asp-route-returnUrl="@vuelta" class="btn-erp-secondary btn-erp-sm no-underline">
+                            Usar<span class="sr-only"> en sus facturas @usar.Nombre</span>
+                        </a>
+                    </p>
+                }
+            </div>
+        }
+
+        @if (deuda is not null)
+        {
+            var vencido = deuda.Vencido;
+            <div class="proveedor-cifra@(vencido > 0m ? " proveedor-cifra--alerta" : "")" data-prov-indicador="vencido">
+                <dl class="erp-datos">
+                    <div class="erp-total">
+                        <dt class="erp-total__etiqueta">Vencido</dt>
+                        <dd class="erp-total__importe">@CuentaPorPagarUiHelper.Moneda(vencido)</dd>
+                        @if (vencido > 0m)
+                        {
+                            <dd class="erp-total__otra">@(Model.VencidasCantidad == 1 ? "En 1 factura." : $"En {Model.VencidasCantidad} facturas.")</dd>
+                        }
+                        else
+                        {
+                            <dd class="erp-total__otra">No hay facturas vencidas.</dd>
+                        }
+                        @if (deuda.VenceEn7Dias > 0m)
+                        {
+                            <dd class="erp-total__otra">Vence en los próximos 7 días: @CuentaPorPagarUiHelper.Moneda(deuda.VenceEn7Dias).</dd>
+                        }
+                    </div>
+                </dl>
+                <p class="proveedor-cifra__acciones">
+                    @if (registraPagos && vencido > 0m)
+                    {
+                        @* Con una sola factura vencida, el pago la trae ya elegida; con varias, el pago tiene «Marcar las vencidas». *@
+                        <a asp-controller="CuentaPorPagar" asp-action="Pagar" asp-route-proveedorId="@Model.ProveedorId"
+                           asp-route-comprobanteId="@Model.UnicaVencidaId" asp-route-returnUrl="@vuelta"
+                           class="btn-erp-secondary btn-erp-sm no-underline">Pagar lo vencido</a>
+                    }
+                    @* PRV-16: la antigüedad de la deuda sale de «Más» y queda junto a lo vencido. *@
+                    <a asp-controller="CuentaPorPagar" asp-action="Antiguedad" asp-route-proveedorId="@Model.ProveedorId" asp-route-returnUrl="@vuelta"
+                       class="erp-enlace">Antigüedad de deuda</a>
+                </p>
+            </div>
+        }
+
+        @if (ordenes is not null)
+        {
+            var borradores = ordenes.Abiertas - ordenes.EsperandoMercaderia;
+            var esperando = ordenes.EsperandoMercaderia == 1 ? "1 esperando mercadería" : $"{ordenes.EsperandoMercaderia:N0} esperando mercadería";
+            var enBorrador = borradores switch { 0 => ".", 1 => " y 1 en borrador.", _ => $" y {borradores:N0} en borrador." };
+            var proxima = Model.Proxima;
+            var llega = proxima?.FechaEntregaEstimada is not { } entrega ? "sin fecha de entrega"
+                : proxima.EntregaVencida ? $"tenía que llegar el {CuentaPorPagarUiHelper.Fecha(entrega)}"
+                : $"llega el {CuentaPorPagarUiHelper.Fecha(entrega)}";
+            var unica = Model.UnicaRecibible;
+            <div class="proveedor-cifra" data-prov-indicador="abiertas">
+                <dl class="erp-datos">
+                    <div class="erp-total">
+                        <dt class="erp-total__etiqueta">Órdenes abiertas</dt>
+                        <dd class="erp-total__importe">@ordenes.Abiertas.ToString("N0")</dd>
+                        @if (ordenes.Abiertas == 0)
+                        {
+                            <dd class="erp-total__otra">No hay órdenes esperando mercadería.</dd>
+                        }
+                        else
+                        {
+                            <dd class="erp-total__otra">@(esperando + enBorrador)</dd>
+                        }
+                        @if (proxima is not null)
+                        {
+                            <dd class="erp-total__otra">@proxima.Numero · @llega</dd>
+                        }
+                    </div>
+                </dl>
+                @if (unica is not null)
+                {
+                    <p class="proveedor-cifra__acciones">
+                        @* La recepción está en la ficha de la orden: ordencompra-details.js la abre con #recibir. *@
+                        <a asp-controller="OrdenCompra" asp-action="Details" asp-route-id="@unica.Id" asp-route-returnUrl="@vuelta" asp-fragment="recibir"
+                           class="btn-erp-secondary btn-erp-sm no-underline">
+                            Recibir<span class="sr-only"> la orden @unica.Numero</span>
+                        </a>
+                    </p>
+                }
+                else if (Model.Recibibles > 1 && Model.Pestana != PestanaProveedor.Ordenes)
+                {
+                    <p class="proveedor-cifra__acciones">
+                        @* Con varias, se elige cuál en la pestaña de órdenes. *@
+                        <a asp-controller="OrdenCompra" asp-action="Index" asp-route-ProveedorId="@Model.ProveedorId" asp-route-FichaProveedor="true"
+                           class="btn-erp-secondary btn-erp-sm no-underline">
+                            Recibir<span class="sr-only">: elegí la orden en Órdenes de compra</span>
+                        </a>
+                    </p>
+                }
+            </div>
+        }
+    </div>
+}
