@@ -46,6 +46,9 @@ namespace TheBuryProject.Helpers
             ["cliente/details"] = "Volver al cliente",
             ["venta/details"] = "Volver a la venta",
             ["credito/details"] = "Volver al crédito",
+            ["credito/cuotasvencidas"] = "Volver a Cuotas vencidas",
+            ["documentocliente/index"] = "Volver a Documentación",
+            ["documentocliente/details"] = "Volver al documento",
             ["cotizacion/detalles"] = "Volver a la cotización",
             ["devolucion/detalles"] = "Volver a la devolución",
             ["ticket/details"] = "Volver al ticket",
@@ -60,6 +63,14 @@ namespace TheBuryProject.Helpers
             ["cambiosprecios/index"] = "Volver a Cambios por lotes",
             ["configuracion/index"] = "Volver a Configuración",
             ["seguridad/index"] = "Volver a Seguridad",
+            ["seguridad/index?tab=usuarios"] = "Volver a Usuarios",
+            ["seguridad/index?tab=roles"] = "Volver a Roles",
+            ["seguridad/roldetails"] = "Volver al rol",
+            ["usuarios/details"] = "Volver al usuario",
+            ["catalogo/index?tab=alertas"] = "Volver a Alertas",
+            ["catalogo/index?tab=movimientos"] = "Volver a Movimientos",
+            ["catalogo/index?tab=categorias"] = "Volver a Categorías",
+            ["catalogo/index?tab=marcas"] = "Volver a Marcas",
             ["ticket/index"] = "Volver a Tickets",
             ["ayuda/index"] = "Volver al centro de ayuda",
             ["home/index"] = "Volver al inicio",
@@ -85,10 +96,28 @@ namespace TheBuryProject.Helpers
             if (segmentos.Length == 0)
                 return "Volver";
             var accion = segmentos.Length > 1 ? segmentos[1] : "Index";
+            // Una pantalla con pestañas por ?tab= (Seguridad, Inventario) se nombra por la pestaña, si está en el catálogo.
+            if (Pestana(url ?? string.Empty) is { } tab &&Textos.TryGetValue($"{segmentos[0]}/{accion}?tab={tab}", out var porPestana))
+                return porPestana;
             if (Textos.TryGetValue($"{segmentos[0]}/{accion}", out var texto))
                 return texto;
             var titulo = NavegacionModulos.TituloDe(segmentos[0], accion) ?? NavegacionConfiguracion.TituloDe(segmentos[0], accion);
             return titulo is null ? "Volver" : $"Volver a {titulo}";
+        }
+
+        private static string? Pestana(string url)
+        {
+            var inicio = url.IndexOf('?');
+            if (inicio < 0)
+                return null;
+            var consulta = url[(inicio + 1)..].Split('#')[0];
+            foreach (var par in consulta.Split('&', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var igual = par.IndexOf('=');
+                if (igual > 0 && par[..igual].Equals("tab", StringComparison.OrdinalIgnoreCase))
+                    return Uri.UnescapeDataString(par[(igual + 1)..]).ToLowerInvariant();
+            }
+            return null;
         }
 
         /// <summary>

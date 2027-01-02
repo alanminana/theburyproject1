@@ -41,6 +41,21 @@ la historia del proyecto. Este documento define reglas; el código real (Foundat
   breadcrumb o dato de contexto adicional (estado operativo, eyebrow, etc.) se justifica
   únicamente si comunica algo que la barra global no cubre — y aun así, evaluar primero si
   puede integrarse sin un card propio antes de sumar una superficie nueva.
+- **«‹ Volver a …»** (decisión del propietario, 2027-01-02). Toda pantalla con layout dibuja `<partial name="_Volver" />`
+  una sola vez, como primer elemento de su contenedor: arriba a la izquierda, en su propio renglón y antes de los avisos,
+  de la miga y del título. Nunca va entre las acciones del encabezado.
+  - Es un botón con contorno, de 16 px y 40 px de alto (44 en táctil), que nombra el destino («Volver a la venta»,
+    «Volver a Clientes»). Es un `<a href>` real, nunca `history.back()`, que después de guardar vuelve al formulario vacío.
+  - En una pantalla principal (una entrada del menú, una pestaña, una sub-pestaña o una sección de Configuración) aparece
+    solo si se llegó desde otra pantalla con `returnUrl`. En fichas, formularios y pantallas secundarias aparece siempre.
+  - El destino lo resuelve el servidor (`Url.Resolver` en `Helpers/VueltaAlLugar.cs`), en este orden:
+    1. `ViewData["Volver"]`, cuando la pantalla sabe más (p. ej. «Volver a la orden OC-…»);
+    2. el `returnUrl` local;
+    3. la pantalla madre: la pestaña del módulo que el usuario puede ver.
+  - `ViewData["SinVolver"] = true` solo con la razón escrita y una excepción en la prueba. Los listados pasan
+    `returnUrl=@Context.Request.DireccionActual()` en los enlaces de fila, para volver con la búsqueda y la página.
+  - Configuración lo dibuja en `_EncabezadoConfiguracion` y Mercado Libre en su layout. Nadie más dibuja un
+    `arrow_back` de vuelta; `VolverEnTodasLasPantallasTests` lo controla.
 - Acciones condicionadas por permiso (`User.TienePermiso`) se resuelven en el servidor,
   no se ocultan solo con CSS.
 - Acciones no disponibles no se muestran si un estado disabled no aporta explicación (ver
@@ -446,7 +461,8 @@ navegador real. No hacer push sin autorización explícita.
 - Cada pestaña declara el mismo permiso que exige su controller; el módulo aparece si el usuario puede abrir al menos una
   y enlaza la primera permitida. La autorización real sigue en el servidor.
 - La barra la dibuja `_Layout` en las pantallas principales. Esas pantallas no repiten título, miga ni botones que
-  lleven a otra pestaña. Formularios y detalles usan miga.
+  lleven a otra pestaña. Formularios y detalles usan miga, y todas llevan «‹ Volver a …» arriba a la izquierda (§4). En
+  las principales aparece solo si se llegó desde otra pantalla (`NavegacionModulos.EsPantallaPrincipal`).
 - Las pantallas de un mismo proveedor usan `_ProveedorContexto` (ocultan la barra con `ViewData["SinBarraModulo"]`).
 - Acciones frecuentes visibles; las secundarias en un menú «Más» (`details[data-modulo-mas]`).
 - Ayuda: el botón «¿Cómo funciona?» del encabezado está siempre visible con sesión. Abre el `<dialog data-erp-ayuda>` de

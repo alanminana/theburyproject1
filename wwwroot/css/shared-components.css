@@ -366,6 +366,12 @@
     flex: none;
     font-size: 1.25rem;
 }
+/* En papel no hay adónde volver. */
+@media print {
+    .erp-volver {
+        display: none;
+    }
+}
 
 /* Ancho completo en contextos móviles */
 .btn-erp-block {
