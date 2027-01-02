@@ -38,7 +38,8 @@ namespace TheBuryProject.Controllers
 
         [HttpGet]
         [PermisoRequerido(Modulo = "documentos", Accion = "view")]
-        public async Task<IActionResult> Index(DocumentoFiltro filtro)
+        // parcial=true: solo la región de resultados, para la búsqueda en vivo (erp-listado.js).
+        public async Task<IActionResult> Index(DocumentoFiltro filtro, bool parcial = false)
         {
             var (items, total) = await _documentos.BuscarAsync(filtro);
             ViewBag.Tipos = await _config.ListarTiposAsync();
@@ -47,7 +48,7 @@ namespace TheBuryProject.Controllers
             ViewBag.ConteoVistas = await _documentos.ContarPorVistaAsync(filtro);
             // Los accesos a documentos con descuentos se ocultan sin ventas.discount; el 403 de ServirPdfAsync no depende de esto.
             ViewBag.DocumentosRestringidos = await _descuentoVisibilidad.DocumentosRestringidosAsync(items.Select(d => d.Id).ToList());
-            return View(items);
+            return parcial ? PartialView("_DocumentosResultados", items) : View(items);
         }
 
         /// <summary>Visualiza el PDF del documento histórico (no cuenta como reimpresión).</summary>

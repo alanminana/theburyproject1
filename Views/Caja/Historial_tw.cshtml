@@ -17,12 +17,24 @@
     // Fase 4.8: arqueo de dólares billete, independiente del de pesos (solo si algún cierre del período tuvo dólares).
     var hayDolares = cierres.Any(c => c.ArqueoDolaresEsperado.HasValue);
     var cierresDifUsd = cierres.Count(c => CajaConstants.HayDiferenciaDolares(c.ArqueoDolaresDiferencia));
-    string ChipUsd(decimal d) => !CajaConstants.HayDiferenciaDolares(d) ? "chip-ok" : (d > 0 ? "chip-warn" : "chip-bad");
+    string BadgeUsd(decimal d) => !CajaConstants.HayDiferenciaDolares(d) ? "badge-erp-success" : (d > 0 ? "badge-erp-warning" : "badge-erp-danger");
     string SignoUsd(decimal d) => !CajaConstants.HayDiferenciaDolares(d) ? "" : (d > 0 ? "+ " : "− ");
 
-    var filtroCajaActivo = ViewBag.CajaId != null || fechaDesde.HasValue || fechaHasta.HasValue;
-    var filtroCajaExpanded = ((bool)filtroCajaActivo) ? "true" : "false";
-    var filtroCajaHidden   = ((bool)filtroCajaActivo) ? "false" : "true";
+    // Filtros aplicados: la caja elegida sale de la lista (SetHistorialFiltersAsync la marca) y las fechas, del ViewBag.
+    var cajaElegida = cajas?.FirstOrDefault(i => i.Selected && !string.IsNullOrEmpty(i.Value));
+    var filtrosAplicados = (cajaElegida != null ? 1 : 0) + (fechaDesde.HasValue ? 1 : 0) + (fechaHasta.HasValue ? 1 : 0);
+    // La ficha del cierre vuelve a esta lista con sus filtros (returnUrl).
+    var aca = Context.Request.DireccionActual();
+
+    // Los filtros vigentes menos uno: el enlace que lo quita.
+    Dictionary<string, string> RutaSin(string? excluido)
+    {
+        var d = new Dictionary<string, string>();
+        if (cajaElegida != null && excluido != "cajaId") d["cajaId"] = cajaElegida.Value;
+        if (fechaDesde.HasValue && excluido != "fechaDesde") d["fechaDesde"] = fechaDesde.Value.ToString("yyyy-MM-dd");
+        if (fechaHasta.HasValue && excluido != "fechaHasta") d["fechaHasta"] = fechaHasta.Value.ToString("yyyy-MM-dd");
+        return d;
+    }
 }
 
 <div class="caja-page-shell" style="padding-bottom:1.5rem">
@@ -75,98 +87,94 @@
         </div>
     </div>
 
-    <!-- Filtros -->
-    <div class="card card-pad" style="margin-top:1rem">
-        <button type="button"
-                id="btn-toggle-filtros"
-                data-expanded="@filtroCajaExpanded"
-                aria-controls="filtros-body"
-                class="flex items-center justify-between w-full"
-                style="background:none;border:0;cursor:pointer;color:inherit;font:inherit;padding:0">
-            <span class="font-medium text-white flex items-center gap-2">
-                <span class="material-symbols-outlined" style="font-size:19px;color:var(--erp-fg-2, var(--pal-neutral-350))">filter_alt</span>Filtros
-            </span>
-            <span class="material-symbols-outlined muted filter-panel-erp__toggle-icon">expand_more</span>
-        </button>
-        <div id="filtros-body" class="filter-panel-erp__body" data-hidden="@filtroCajaHidden">
-        <div class="filter-panel-erp__inner">
-            <form asp-action="Historial" method="get" class="caja-historial-filter-form">
-                <div>
-                    <label class="label" for="f-caja">Caja</label>
-                    <select id="f-caja" name="cajaId" class="field">
-                        <option value="">Todas las cajas</option>
-                        @if (cajas != null)
-                        {
-                            @foreach (var item in cajas)
-                            {
-                                <option value="@item.Value" selected="@item.Selected">@item.Text</option>
-                            }
-                        }
-                    </select>
-                </div>
-                <div>
-                    <label class="label" for="f-desde">Desde</label>
-                    <input id="f-desde" type="date" name="fechaDesde"
-                           value="@(fechaDesde?.ToString("yyyy-MM-dd"))"
-                           class="field" />
-                </div>
-                <div>
-                    <label class="label" for="f-hasta">Hasta</label>
-                    <input id="f-hasta" type="date" name="fechaHasta"
-                           value="@(fechaHasta?.ToString("yyyy-MM-dd"))"
-                           class="field" />
-                </div>
-                <button type="submit" class="btn btn-primary btn-block">
-                    <span class="material-symbols-outlined">search</span>Filtrar
-                </button>
-                <a asp-action="Historial" class="btn btn-ghost btn-block" style="text-decoration:none">
-                    <span class="material-symbols-outlined">backspace</span>Limpiar
-                </a>
-            </form>
-        </div>@* /filter-panel-erp__inner *@
-        </div>
-    </div>
-
-    <!-- Tabla desktop -->
-    <div class="card hide-mobile"
-         data-oc-scroll
-         style="overflow:hidden;margin-top:1rem;--oc-scroll-min-width:54rem;--oc-scroll-fade-light:color-mix(in srgb, var(--pal-neutral-50) 98%, transparent);--oc-scroll-fade-dark:color-mix(in srgb, var(--pal-neutral-925) 95%, transparent)">
-        <div data-oc-scroll-hint
-             class="caja-page-scroll-hint caja-historial-scroll-hint flex items-center justify-between gap-3 rounded-lg border border-slate-700 bg-slate-800/60 px-3 py-2 text-xs text-slate-300"
-             style="margin:.75rem .75rem 0"
-             hidden>
-            <div class="flex items-center gap-2 font-semibold">
-                <span class="material-symbols-outlined text-base text-primary" aria-hidden="true">swipe</span>
-                <span id="caja-historial-scroll-hint">Deslizá la tabla para revisar montos, diferencias y acciones</span>
+    <!-- Cierres: el formato del listado de Clientes (erp-listado.css). Sin búsqueda por texto: la caja y las fechas van en
+         «Más filtros» y se aplican con el formulario (GET, los mismos nombres de siempre). Sin páginas: la consulta trae el período. -->
+    <div class="erp-legible erp-listado caja-listado" style="margin-top:1rem">
+        <section class="card-erp-panel" aria-labelledby="historial-lista-titulo">
+            <div class="erp-listado__barra erp-listado__barra--busqueda">
+                <h2 id="historial-lista-titulo" class="caja-listado__titulo">Cierres</h2>
+                <form asp-action="Historial" method="get" class="caja-listado__filtros-form" role="search" aria-label="Filtrar cierres">
+                    <button type="button" class="btn-erp-ghost" data-ayuda-ancla="caja-historial-filtros" popovertarget="historial-filtros">
+                        <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+                        <span class="erp-listado__texto-largo">Más filtros</span><span class="erp-listado__texto-corto">Filtros</span>@(filtrosAplicados > 0 ? $" ({filtrosAplicados})" : "")
+                    </button>
+                    <div id="historial-filtros" class="erp-menu erp-listado__filtros" popover="auto" role="group" aria-label="Más filtros">
+                        <div class="erp-campos">
+                            <div class="erp-campo">
+                                <label for="f-caja">Caja</label>
+                                <select id="f-caja" name="cajaId" class="select-erp">
+                                    <option value="">Todas las cajas</option>
+                                    @if (cajas != null)
+                                    {
+                                        @foreach (var item in cajas)
+                                        {
+                                            <option value="@item.Value" selected="@item.Selected">@item.Text</option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+                            <div class="erp-campo">
+                                <label for="f-desde">Desde</label>
+                                <input id="f-desde" type="date" name="fechaDesde" value="@(fechaDesde?.ToString("yyyy-MM-dd"))" class="input-erp" />
+                            </div>
+                            <div class="erp-campo">
+                                <label for="f-hasta">Hasta</label>
+                                <input id="f-hasta" type="date" name="fechaHasta" value="@(fechaHasta?.ToString("yyyy-MM-dd"))" class="input-erp" />
+                            </div>
+                        </div>
+                        <div class="erp-listado__filtros-pie">
+                            <button type="submit" class="btn-erp-primary">Aplicar filtros</button>
+                        </div>
+                    </div>
+                </form>
             </div>
-            <span class="rounded-full bg-slate-800 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">Scroll horizontal</span>
-        </div>
-        <div class="relative" data-oc-scroll-shell>
-            <div data-oc-scroll-fade="left" class="pointer-events-none absolute inset-y-0 left-0 z-10 w-5" hidden></div>
-            <div data-oc-scroll-fade="right" class="pointer-events-none absolute inset-y-0 right-0 z-10 w-8" hidden></div>
-            <div class="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                 data-oc-scroll-region
-                 role="region"
-                 aria-label="Tabla del historial de cierres"
-                 aria-describedby="caja-historial-scroll-hint"
-                 tabindex="0">
-                @if (cierres.Any())
+
+            @* El conteo siempre a la vista y cada filtro aplicado como un botón que lo quita (como Clientes). *@
+            <p id="historial-conteo" class="erp-listado__aplicados erp-listado__conteo" role="status">
+                <span><strong>@cierres.Count</strong> @(cierres.Count == 1 ? "cierre" : "cierres")@(hayDolares ? $" · {cierresDifUsd} con diferencia en dólares (se arquean aparte; no suman a las diferencias en pesos)" : "")</span>
+                @if (cajaElegida != null)
                 {
-                    <table data-oc-scroll-table class="tbl">
+                    <a asp-action="Historial" asp-all-route-data="@RutaSin("cajaId")" class="erp-listado__quitar" aria-label="Quitar el filtro de caja @cajaElegida.Text">
+                        @cajaElegida.Text
+                        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                    </a>
+                }
+                @if (fechaDesde.HasValue)
+                {
+                    <a asp-action="Historial" asp-all-route-data="@RutaSin("fechaDesde")" class="erp-listado__quitar" aria-label="Quitar el filtro desde el @fechaDesde.Value.ToString("dd/MM/yyyy")">
+                        Desde @fechaDesde.Value.ToString("dd/MM/yyyy")
+                        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                    </a>
+                }
+                @if (fechaHasta.HasValue)
+                {
+                    <a asp-action="Historial" asp-all-route-data="@RutaSin("fechaHasta")" class="erp-listado__quitar" aria-label="Quitar el filtro hasta el @fechaHasta.Value.ToString("dd/MM/yyyy")">
+                        Hasta @fechaHasta.Value.ToString("dd/MM/yyyy")
+                        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                    </a>
+                }
+            </p>
+
+            @if (cierres.Any())
+            {
+                <div class="erp-listado__region" role="region" aria-labelledby="historial-lista-titulo" aria-describedby="historial-conteo" tabindex="0">
+                    <table class="erp-tabla erp-listado__tabla" data-erp-cards>
+                        <caption class="sr-only">Cierres de caja</caption>
                         <thead>
                             <tr>
-                                <th>Cierre</th>
-                                <th>Caja</th>
-                                <th>Responsable</th>
-                                <th>Fecha cierre</th>
-                                <th style="text-align:right">Esperado</th>
-                                <th style="text-align:right">Contado</th>
-                                <th style="text-align:right">Diferencia</th>
+                                <th scope="col" data-col="numero">Cierre</th>
+                                <th scope="col" data-col="fecha">Fecha de cierre</th>
+                                @* «cliente»: el lugar de la caja en la tarjeta del teléfono (erp-listado.css). *@
+                                <th scope="col" data-col="cliente">Caja</th>
+                                <th scope="col" data-col="esperado" class="erp-tabla__num">Esperado</th>
+                                <th scope="col" data-col="contado" class="erp-tabla__num">Contado</th>
+                                @* «estado»: la diferencia es lo que dice cómo salió el cierre; en la tarjeta va arriba a la derecha. *@
+                                <th scope="col" data-col="estado" class="erp-tabla__num">Diferencia</th>
                                 @if (hayDolares)
                                 {
-                                    <th style="text-align:right">Dólares billete</th>
+                                    <th scope="col" data-col="dolares" class="erp-tabla__num">Dólares billete</th>
                                 }
-                                <th><span class="sr-only">Acciones</span></th>
+                                <th scope="col" data-card="actions"><span class="sr-only">Acciones</span></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -178,120 +186,75 @@
                                 var dif = cierre.Diferencia;
                                 var esSobrante = cierre.TieneDiferencia && dif > 0;
                                 var esFaltante = cierre.TieneDiferencia && dif < 0;
-                                var chipClass = esSobrante ? "chip-warn" : (esFaltante ? "chip-bad" : "chip-ok");
+                                var badgeClass = esSobrante ? "badge-erp-warning" : (esFaltante ? "badge-erp-danger" : "badge-erp-success");
                                 var difSign = esSobrante ? "+ " : (esFaltante ? "− " : "");
+                                var fecha = cierre.FechaCierre.AHoraComercial().ToString("dd/MM · HH:mm");
+                                var detalle = Url.Action("DetallesCierre", new { id = cierre.Id, returnUrl = aca });
                                 <tr>
-                                    <td class="mono muted-2">#@cierre.Id</td>
-                                    <td style="color:var(--pal-neutral-200)">@cajaNombre</td>
-                                    <td>
-                                        <div style="color:var(--pal-neutral-200);font-size:.875rem">@userCierre</div>
-                                        @if (userApertura != userCierre)
-                                        {
-                                            <div class="muted-2" style="font-size:.75rem">Apertura: @userApertura</div>
-                                        }
+                                    <td data-col="numero">
+                                        <a class="erp-listado__numero" href="@detalle" title="Ver el cierre #@cierre.Id">Cierre #@cierre.Id</a>
+                                        @* Entre el teléfono y la tableta la columna de la fecha se esconde y la fecha va acá. *@
+                                        <span class="erp-listado__dato erp-listado__solo-tablet">@fecha</span>
                                     </td>
-                                    <td class="num muted">@cierre.FechaCierre.AHoraComercial().ToString("dd/MM · HH:mm")</td>
-                                    <td class="num" style="text-align:right">$ @cierre.MontoEsperadoSistema.ToString("N2")</td>
-                                    <td class="num" style="text-align:right">$ @cierre.MontoTotalReal.ToString("N2")</td>
-                                    <td style="text-align:right">
-                                        <span class="chip @chipClass num">@difSign$ @Math.Abs(dif).ToString("N2")</span>
+                                    <td data-col="fecha" class="whitespace-nowrap"><span class="erp-listado__solo-tarjeta">Cerrado el </span>@fecha</td>
+                                    <td data-col="cliente">
+                                        <span class="erp-listado__cliente">@cajaNombre</span>
+                                        <span class="erp-listado__dato">Cerró @userCierre@(userApertura != userCierre ? $" · abrió {userApertura}" : "")</span>
+                                    </td>
+                                    <td data-col="esperado" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Esperado </span>$ @cierre.MontoEsperadoSistema.ToString("N2")</td>
+                                    <td data-col="contado" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Contado </span>$ @cierre.MontoTotalReal.ToString("N2")</td>
+                                    <td data-col="estado" class="erp-tabla__num">
+                                        <span class="badge-erp @badgeClass">@difSign$ @Math.Abs(dif).ToString("N2")</span>
                                         @if (cierre.TieneDiferencia && cierre.MontoEsperadoSistema > 0)
                                         {
-                                            <div class="muted-2" style="font-size:.7rem;margin-top:.15rem" title="Diferencia sobre el esperado del turno">@(Math.Abs(dif) / cierre.MontoEsperadoSistema * 100m > 999m ? ">999" : (Math.Abs(dif) / cierre.MontoEsperadoSistema * 100m).ToString("F1")) % del esperado</div>
+                                            <span class="erp-listado__dato" title="Diferencia sobre el esperado del turno">@(Math.Abs(dif) / cierre.MontoEsperadoSistema * 100m > 999m ? ">999" : (Math.Abs(dif) / cierre.MontoEsperadoSistema * 100m).ToString("F1")) % del esperado</span>
                                         }
                                     </td>
                                     @if (hayDolares)
                                     {
-                                        <td style="text-align:right" data-arqueo-dolares>
+                                        <td data-col="dolares" class="erp-tabla__num" data-arqueo-dolares>
                                             @if (cierre.ArqueoDolaresEsperado is { } espUsd)
                                             {
                                                 var difUsd = cierre.ArqueoDolaresDiferencia ?? 0m;
-                                                <div class="num" style="color:var(--pal-neutral-200)">US$ @((cierre.ArqueoDolaresContado ?? 0m).ToString("N2"))</div>
-                                                <div class="muted-2" style="font-size:.7rem">esperado US$ @espUsd.ToString("N2")</div>
+                                                <span><span class="erp-listado__solo-tarjeta">Dólares </span>US$ @((cierre.ArqueoDolaresContado ?? 0m).ToString("N2"))</span>
+                                                <span class="erp-listado__dato">esperado US$ @espUsd.ToString("N2")</span>
                                                 @if (CajaConstants.HayDiferenciaDolares(difUsd))
                                                 {
-                                                    <span class="chip @ChipUsd(difUsd) num" style="margin-top:.15rem">@SignoUsd(difUsd)US$ @Math.Abs(difUsd).ToString("N2")</span>
+                                                    <span class="badge-erp @BadgeUsd(difUsd)">@SignoUsd(difUsd)US$ @Math.Abs(difUsd).ToString("N2")</span>
                                                 }
                                             }
                                             else
                                             {
-                                                <span class="muted-2" title="El turno no tuvo dólares billete">—</span>
+                                                <span class="erp-listado__solo-tabla" title="El turno no tuvo dólares billete">—</span>
                                             }
                                         </td>
                                     }
-                                    <td style="text-align:right">
-                                        <a asp-action="DetallesCierre" asp-route-id="@cierre.Id"
-                                           class="btn btn-ghost btn-sm" data-ayuda-ancla="caja-historial-ver" style="text-decoration:none">Ver detalle</a>
+                                    <td class="erp-listado__acciones">
+                                        <a class="btn-erp-secondary btn-erp-sm no-underline" href="@detalle" data-ayuda-ancla="caja-historial-ver"
+                                           aria-label="Ver el cierre #@cierre.Id">Ver</a>
                                     </td>
                                 </tr>
                             }
                         </tbody>
                     </table>
-                }
-                else
-                {
-                    <div class="empty">
-                        <div class="empty-ic"><span class="material-symbols-outlined">history_toggle_off</span></div>
-                        <h3 aria-level="2">Sin cierres</h3>
-                        <p>No se encontraron cierres en el período seleccionado.</p>
-                    </div>
-                }
-            </div>
-        </div>
-        @if (cierres.Any())
-        {
-            <div class="text-xs muted-2 flex items-center justify-between"
-                 style="border-top:1px solid var(--pal-neutral-800);padding:.625rem 1rem">
-                <span>@cierres.Count cierre@(cierres.Count == 1 ? "" : "s")@(hayDolares ? $" · {cierresDifUsd} con diferencia en dólares (se arquean aparte; no suman a las diferencias en pesos)" : "")</span>
-            </div>
-        }
-    </div>
-
-    <!-- Mobile cards -->
-    <div class="m-card" style="margin-top:1rem">
-        @if (cierres.Any())
-        {
-            @foreach (var cierre in cierres)
-            {
-                var cajaNombreM = cierre.AperturaCaja?.Caja?.Nombre ?? "—";
-                var difM = cierre.Diferencia;
-                var chipClassM = !cierre.TieneDiferencia ? "chip-ok" : (difM > 0 ? "chip-warn" : "chip-bad");
-                var difSignM = !cierre.TieneDiferencia ? "" : (difM > 0 ? "+ " : "− ");
-                <a asp-action="DetallesCierre" asp-route-id="@cierre.Id"
-                   class="card card-pad block" data-ayuda-ancla="caja-historial-ver" style="text-decoration:none;margin-bottom:.625rem">
-                    <div class="flex items-center justify-between">
-                        <div>
-                            <div style="color:var(--pal-neutral-200);font-weight:500">@cajaNombreM</div>
-                            <div class="mono muted-2" style="font-size:.75rem">@cierre.FechaCierre.AHoraComercial().ToString("dd/MM · HH:mm")</div>
-                        </div>
-                        <span class="chip @chipClassM num">@difSignM$ @Math.Abs(difM).ToString("N2")</span>
-                    </div>
-                    <div class="flex justify-between muted" style="margin-top:.5rem;font-size:.75rem">
-                        <span>Esperado $ @cierre.MontoEsperadoSistema.ToString("N2")</span>
-                        <span>Contado $ @cierre.MontoTotalReal.ToString("N2")</span>
-                    </div>
-                    @if (cierre.ArqueoDolaresEsperado is { } espUsdM)
-                    {
-                        var difUsdM = cierre.ArqueoDolaresDiferencia ?? 0m;
-                        <div class="flex justify-between items-center muted" style="margin-top:.35rem;font-size:.75rem" data-arqueo-dolares>
-                            <span>Dólares: esperado US$ @espUsdM.ToString("N2") · contado US$ @((cierre.ArqueoDolaresContado ?? 0m).ToString("N2"))</span>
-                            @if (CajaConstants.HayDiferenciaDolares(difUsdM))
-                            {
-                                <span class="chip @ChipUsd(difUsdM) num">@SignoUsd(difUsdM)US$ @Math.Abs(difUsdM).ToString("N2")</span>
-                            }
-                        </div>
-                    }
-                </a>
+                </div>
             }
-        }
-        else
-        {
-            <div class="empty">
-                <div class="empty-ic"><span class="material-symbols-outlined">history_toggle_off</span></div>
-                <h3 aria-level="2">Sin cierres</h3>
-                <p>No se encontraron cierres en el período seleccionado.</p>
-            </div>
-        }
+            else
+            {
+                <div class="erp-vacio">
+                    <span class="material-symbols-outlined" aria-hidden="true">history_toggle_off</span>
+                    <h3 class="erp-vacio__titulo">Sin cierres</h3>
+                    <p>No se encontraron cierres en el período seleccionado.</p>
+                    @if (filtrosAplicados > 0)
+                    {
+                        <a asp-action="Historial" class="btn-erp-secondary no-underline">
+                            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                            Quitar filtros
+                        </a>
+                    }
+                </div>
+            }
+        </section>
     </div>
 
     <!-- Top sobrantes / faltantes -->
@@ -340,11 +303,6 @@
 <partial name="_AyudaCaja" />
 
 @section Styles {
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
     <partial name="_CajaModuleStyles" />
-}
-
-@section Scripts {
-    <script src="~/js/module-index.js" asp-append-version="true"></script>
-    <script src="~/js/horizontal-scroll-affordance.js" asp-append-version="true"></script>
-    <script src="~/js/caja-historial.js" asp-append-version="true"></script>
 }
