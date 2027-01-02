@@ -350,8 +350,8 @@
                                         <span class="erp-listado__dato">@m.Detalle</span>
                                     }
                                 </td>
-                                <td data-col="debe" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Compras y cargos </span>@(m.Debe == 0m ? "—" : CuentaPorPagarUiHelper.Moneda(m.Debe))</td>
-                                <td data-col="haber" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Pagos y créditos </span>@(m.Haber == 0m ? "—" : CuentaPorPagarUiHelper.Moneda(m.Haber))</td>
+                                <td data-col="debe" class="erp-tabla__num @(m.Debe == 0m ? "cxp-cuenta__sin-importe" : null)"><span class="erp-listado__solo-tarjeta">Compras y cargos </span>@(m.Debe == 0m ? "—" : CuentaPorPagarUiHelper.Moneda(m.Debe))</td>
+                                <td data-col="haber" class="erp-tabla__num @(m.Haber == 0m ? "cxp-cuenta__sin-importe" : null)"><span class="erp-listado__solo-tarjeta">Pagos y créditos </span>@(m.Haber == 0m ? "—" : CuentaPorPagarUiHelper.Moneda(m.Haber))</td>
                                 <td data-col="total" class="erp-tabla__num">
                                     <span class="erp-listado__dato erp-listado__solo-tarjeta">Saldo</span>
                                     <span class="erp-listado__total">@CuentaPorPagarUiHelper.Moneda(m.SaldoCorrido)</span>
@@ -372,7 +372,7 @@
             </div>
             @if (cuenta.MovimientosEnPeriodo == 0)
             {
-                <p class="erp-campo__ayuda mt-3" data-cxp-vacio-periodo>No hubo movimientos en este período: el saldo sigue siendo el anterior. Para verlos todos, tocá «Todo».</p>
+                <p class="erp-campo__ayuda mt-3" data-cxp-vacio-periodo>No hubo movimientos en este período: el saldo sigue siendo el anterior.<span class="cxp-pantalla"> Para verlos todos, tocá «Todo».</span></p>
             }
             @if (variasPaginas)
             {

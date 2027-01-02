@@ -44,7 +44,8 @@ namespace TheBuryProject.Controllers
                 Pendientes = await _service.ObtenerPendientesAsync(proveedorId),
                 // CXP-20: los adelantos ya están en los movimientos; aparte, solo lo que queda a favor, para usarlo.
                 NotasCreditoAFavor = await _service.ObtenerNotasCreditoConSaldoAsync(proveedorId),
-                AdelantosAFavor = await _service.ObtenerAnticiposConSaldoAsync(proveedorId),
+                // Del más viejo al más nuevo, como las notas de crédito de arriba (la lista del servicio viene del más nuevo).
+                AdelantosAFavor = (await _service.ObtenerAnticiposConSaldoAsync(proveedorId)).OrderBy(a => a.Fecha).ThenBy(a => a.Id).ToList(),
                 PuedeRegistrarComprobantes = User.TienePermiso("cuentasporpagar", "createinvoice"),
                 PuedeRegistrarPagos = User.TienePermiso("cuentasporpagar", "pay"),
                 Deuda = await _service.ObtenerDeudaAsync(proveedorId)
