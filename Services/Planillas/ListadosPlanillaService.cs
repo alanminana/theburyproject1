@@ -27,6 +27,14 @@ namespace TheBuryProject.Services.Planillas
         public decimal? PuntajeMinimo { get; set; }
         public string? NivelRiesgoFiltro { get; set; }
 
+        // Proveedores: los filtros rápidos del listado (S-15). Cada uno exige su permiso, como en el listado: sin él, PlanillasController
+        // lo borra antes de usar el filtro y la deuda o las órdenes ni se consultan.
+        /// <summary>Solo los proveedores con facturas vencidas sin pagar (<c>cuentasporpagar.view</c>).</summary>
+        public bool? ConDeudaVencida { get; set; }
+
+        /// <summary>Solo los proveedores con órdenes ya mandadas que todavía no llegaron (<c>ordenescompra.view</c>).</summary>
+        public bool? ConOrdenesEsperando { get; set; }
+
         // Catálogo (productos y listas de precios).
         public int? CategoriaId { get; set; }
         public int? MarcaId { get; set; }
@@ -50,6 +58,11 @@ namespace TheBuryProject.Services.Planillas
                 if (!string.IsNullOrWhiteSpace(TipoDocumento)) partes.Add("por tipo de documento");
                 if (ConCreditosActivos == true) partes.Add("con créditos activos");
                 if (PuntajeMinimo.HasValue || !string.IsNullOrWhiteSpace(NivelRiesgoFiltro)) partes.Add("por calificación");
+            }
+            if (entidad == EntidadMaestra.Proveedor)
+            {
+                if (ConDeudaVencida == true) partes.Add("con deuda vencida");
+                if (ConOrdenesEsperando == true) partes.Add("con órdenes esperando");
             }
             if (entidad == EntidadMaestra.Producto)
             {
@@ -89,6 +102,11 @@ namespace TheBuryProject.Services.Planillas
                 Poner(nameof(PuntajeMinimo), Numero(PuntajeMinimo));
                 Poner(nameof(NivelRiesgoFiltro), NivelRiesgoFiltro);
             }
+            if (entidad == EntidadMaestra.Proveedor)
+            {
+                Poner(nameof(ConDeudaVencida), Si(ConDeudaVencida == true));
+                Poner(nameof(ConOrdenesEsperando), Si(ConOrdenesEsperando == true));
+            }
             if (entidad == EntidadMaestra.Producto)
             {
                 Poner(nameof(CategoriaId), Entero(CategoriaId));
@@ -118,14 +136,17 @@ namespace TheBuryProject.Services.Planillas
 
         private readonly IClienteService _clientes;
         private readonly IProveedorService _proveedores;
+        private readonly ICuentaPorPagarService _cuentas;
         private readonly ICatalogoService _catalogo;
         private readonly ICatalogLookupService _lookup;
 
         public ListadosPlanillaService(
-            IClienteService clientes, IProveedorService proveedores, ICatalogoService catalogo, ICatalogLookupService lookup)
+            IClienteService clientes, IProveedorService proveedores, ICuentaPorPagarService cuentas, ICatalogoService catalogo,
+            ICatalogLookupService lookup)
         {
             _clientes = clientes;
             _proveedores = proveedores;
+            _cuentas = cuentas;
             _catalogo = catalogo;
             _lookup = lookup;
         }
@@ -364,8 +385,29 @@ namespace TheBuryProject.Services.Planillas
         private async Task<IReadOnlyList<Proveedor>> ProveedoresAsync(FiltroPlanilla f)
         {
             // SearchAsync filtra «solo activos» o nada (el listado pagina con el mismo filtro); «inactivos» se completa acá.
-            var proveedores = await _proveedores.SearchAsync(f.SearchTerm, f.Activo == true, f.OrderBy, f.OrderDirection ?? "asc");
+            var proveedores = await _proveedores.SearchAsync(f.SearchTerm, f.Activo == true, f.OrderBy, f.OrderDirection ?? "asc",
+                await ProveedoresDeLosFiltrosRapidosAsync(f));
             return f.Activo == false ? proveedores.Where(p => !p.Activo).ToList() : proveedores.ToList();
+        }
+
+        /// <summary>
+        /// Los proveedores que pasan los filtros rápidos del listado (los dos juntos, si vienen los dos); null sin filtro rápido. La
+        /// misma regla que el listado (ProveedorController.Index): deuda vencida es <c>Vencido &gt; 0</c> y esperando es alguna orden
+        /// ya mandada sin recibir. Cada dato se lee solo si su filtro viene (sin el permiso, PlanillasController ya lo borró).
+        /// </summary>
+        private async Task<IReadOnlyCollection<int>?> ProveedoresDeLosFiltrosRapidosAsync(FiltroPlanilla f)
+        {
+            var conVencido = f.ConDeudaVencida == true
+                ? (await _cuentas.ObtenerDeudaPorProveedorAsync(null)).Where(d => d.Value.Vencido > 0m).Select(d => d.Key).ToHashSet()
+                : null;
+            var esperando = f.ConOrdenesEsperando == true
+                ? (await _proveedores.ObtenerOrdenesAbiertasAsync(null)).Where(o => o.Value.EsperandoMercaderia > 0).Select(o => o.Key).ToHashSet()
+                : null;
+            if (conVencido is null)
+                return esperando;
+            if (esperando is not null)
+                conVencido.IntersectWith(esperando);
+            return conVencido;
         }
 
         private static FiltrosCatalogo Catalogo(FiltroPlanilla f) => new()

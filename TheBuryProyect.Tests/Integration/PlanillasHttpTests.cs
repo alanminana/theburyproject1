@@ -15,6 +15,7 @@ using TheBuryProject.Services;
 using TheBuryProject.Services.CalidadDatos;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Planillas;
+using TheBuryProject.Tests.Helpers;
 using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Tests.Integration;
@@ -471,6 +472,103 @@ public partial class PlanillasHttpTests : IClassFixture<CustomWebApplicationFact
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/Planillas/Descargar?entidad=Cliente&SearchTerm=Bajarqa&formato=Csv")).StatusCode);
         Assert.True(await LeerAsync(db => db.SeguridadEventosAuditoria.AnyAsync(e =>
             e.Modulo == "clientes" && e.Accion == "export" && e.Detalle!.Contains("Descargó la planilla para «Subir planilla»"))));
+    }
+
+    // ---- Proveedores: los filtros rápidos del listado (S-15) -----------------------------------------------------------
+
+    /// <summary>
+    /// Cinco proveedores con la misma marca en la razón social: con deuda vencida, con una orden esperando mercadería, con las dos
+    /// cosas, sin nada y con solo un borrador (no espera nada).
+    /// </summary>
+    private async Task<(int Vencido, int Esperando, int LasDos, int Nada, int Borrador)> ProveedoresConFiltrosRapidosAsync(string marca)
+    {
+        var vencido = await ProveedorAsync($"{marca} Vencido");
+        var esperando = await ProveedorAsync($"{marca} Esperando");
+        var lasDos = await ProveedorAsync($"{marca} Las dos");
+        var nada = await ProveedorAsync($"{marca} Nada");
+        var borrador = await ProveedorAsync($"{marca} Borrador");
+        var hoy = DateTime.UtcNow.Date;
+        await CambiarAsync(db =>
+        {
+            foreach (var p in new[] { vencido, lasDos })
+                db.ComprobantesProveedor.Add(new ComprobanteProveedor
+                {
+                    ProveedorId = p.Id, Tipo = TipoComprobanteProveedor.Factura, NumeroComprobante = $"FC-{marca}-{p.Id}",
+                    FechaEmision = hoy.AddDays(-40), FechaVencimiento = hoy.AddDays(-10), ImporteNeto = 100m, ImporteIva = 0m,
+                    ImporteTotal = 100m, SaldoPendiente = 100m, Estado = EstadoComprobanteProveedor.Pendiente
+                });
+            foreach (var (p, estado) in new[] { (esperando, EstadoOrdenCompra.Enviada), (lasDos, EstadoOrdenCompra.Confirmada), (borrador, EstadoOrdenCompra.Borrador) })
+                db.OrdenesCompra.Add(new OrdenCompra
+                {
+                    Numero = $"OC-{marca}-{p.Id}", ProveedorId = p.Id, Estado = estado, FechaEmision = DateTime.UtcNow, Total = 100m
+                });
+            return Task.CompletedTask;
+        });
+        return (vencido.Id, esperando.Id, lasDos.Id, nada.Id, borrador.Id);
+    }
+
+    private static async Task<List<int>> BajarProveedoresAsync(HttpClient client, string marca, string filtro)
+    {
+        var respuesta = await client.GetAsync($"/Planillas/Bajar?entidad=Proveedor&SearchTerm={marca}&formato=Csv{filtro}");
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        return LeerCsv(await respuesta.Content.ReadAsByteArrayAsync()).Filas.Select(f => int.Parse(f[0])).Order().ToList();
+    }
+
+    [Fact]
+    public async Task BajarProveedores_ConCadaFiltroRapido_TraeLoMismoQueElListado_YLoNombraEnLaAuditoria()
+    {
+        await _factory.SembrarPermisosAsync();
+        const string marca = "Rapidoqa";
+        var (vencido, esperando, lasDos, nada, borrador) = await ProveedoresConFiltrosRapidosAsync(marca);
+        using var client = await _factory.ClienteConPermisosAsync(
+            "proveedores.view", "proveedores.export", "cuentasporpagar.view", "ordenescompra.view");
+
+        Assert.Equal(new[] { vencido, esperando, lasDos, nada, borrador }.Order(), await BajarProveedoresAsync(client, marca, ""));
+        Assert.Equal(new[] { vencido, lasDos }.Order(), await BajarProveedoresAsync(client, marca, "&ConDeudaVencida=true"));
+        // Con el nombre como lo escribe el listado (planillas-menu.js lo copia de su dirección).
+        Assert.Equal(new[] { esperando, lasDos }.Order(), await BajarProveedoresAsync(client, marca, "&conOrdenesEsperando=true"));
+        Assert.Equal([lasDos], await BajarProveedoresAsync(client, marca, "&ConDeudaVencida=true&ConOrdenesEsperando=true"));
+
+        // La auditoría dice el filtro en palabras, sin lo buscado.
+        var detalles = await LeerAsync(db => db.SeguridadEventosAuditoria.AsNoTracking()
+            .Where(e => e.Modulo == "proveedores" && e.Accion == "export" && e.Detalle!.Contains("Bajó la lista")).Select(e => e.Detalle!).ToListAsync());
+        Assert.Contains(detalles, d => d.Contains("con deuda vencida") && d.Contains("con órdenes esperando"));
+        Assert.Contains(detalles, d => d.Contains("con deuda vencida") && !d.Contains("con órdenes esperando"));
+        Assert.All(detalles, d => Assert.DoesNotContain(marca, d));
+
+        // El menú del listado lleva el filtro rápido a «Exportar» y se lo deja copiar a planillas-menu.js al cambiar la dirección.
+        var listado = await PaginaAsync(client, $"/Proveedor?searchTerm={marca}&conDeudaVencida=true");
+        var exportar = Exportar(listado, EntidadMaestra.Proveedor);
+        Assert.Equal("/Planillas/Bajar", exportar?.Accion);
+        Assert.Equal("true", exportar?.Parametros.GetValueOrDefault("conDeudaVencida"));
+        var permitidos = Regex.Match(Menu(listado, EntidadMaestra.Proveedor) ?? "", "data-planillas-filtro=\"([^\"]*)\"").Groups[1].Value.Split(' ');
+        Assert.Contains("ConDeudaVencida", permitidos);
+        Assert.Contains("ConOrdenesEsperando", permitidos);
+    }
+
+    [Fact]
+    public async Task BajarProveedores_SinElPermisoDeCadaDato_SuFiltroRapidoSeIgnora()
+    {
+        await _factory.SembrarPermisosAsync();
+        const string marca = "Rapidosinqa";
+        var (vencido, esperando, lasDos, nada, borrador) = await ProveedoresConFiltrosRapidosAsync(marca);
+        var todos = new[] { vencido, esperando, lasDos, nada, borrador }.Order().ToList();
+        const string losDos = "&ConDeudaVencida=true&ConOrdenesEsperando=true";
+
+        // Sin ver la cuenta corriente ni las órdenes: baja todo, como el listado, que ignora los dos.
+        var (usuario, soloProveedores) = await _factory.UsuarioConPermisosAsync("proveedores.view", "proveedores.export");
+        using (soloProveedores)
+            Assert.Equal(todos, await BajarProveedoresAsync(soloProveedores, marca, losDos));
+        // Con uno solo de los permisos, rige solo ese filtro.
+        using (var conCuenta = await _factory.ClienteConPermisosAsync("proveedores.view", "proveedores.export", "cuentasporpagar.view"))
+            Assert.Equal(new[] { vencido, lasDos }.Order(), await BajarProveedoresAsync(conCuenta, marca, losDos));
+        using (var conOrdenes = await _factory.ClienteConPermisosAsync("proveedores.view", "proveedores.export", "ordenescompra.view"))
+            Assert.Equal(new[] { esperando, lasDos }.Order(), await BajarProveedoresAsync(conOrdenes, marca, losDos));
+
+        // Lo ignorado no figura en la auditoría como si se hubiera filtrado.
+        var detalle = await LeerAsync(db => db.SeguridadEventosAuditoria.AsNoTracking()
+            .Where(e => e.Modulo == "proveedores" && e.Accion == "export" && e.UsuarioId == usuario.Id).Select(e => e.Detalle!).SingleAsync());
+        Assert.Contains("(con una búsqueda, solo activos)", detalle);
     }
 
     // ---- Subir planilla: cambiar lo que ya existe -----------------------------------------------------------------------
