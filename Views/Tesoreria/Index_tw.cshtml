@@ -176,8 +176,9 @@
 </div>
 
 @* «Cuentas de pago» (TES-03, 05 y 06): de dónde sale el dinero. Sin tesoreria.configure, solo para consultar. *@
-<dialog id="@PagosHechosViewModel.DialogoCuentas" class="erp-dialogo erp-legible tes-cuentas" aria-labelledby="tes-cuentas-titulo"
-        data-dialogo-al-cargar="@(Model.AbrirCuentas ? "" : null)" data-ayuda-ancla="tesoreria-cuentas">
+@* Razor no omite un atributo data-* nulo: data-dialogo-al-cargar va escrito solo cuando se pide la ventana. *@
+<dialog id="@PagosHechosViewModel.DialogoCuentas" class="erp-dialogo erp-legible tes-cuentas" aria-labelledby="tes-cuentas-titulo"@(Model.AbrirCuentas ? " data-dialogo-al-cargar" : "")
+        data-ayuda-ancla="tesoreria-cuentas">
     <div class="erp-dialogo__cabecera">
         <h2 id="tes-cuentas-titulo" class="erp-dialogo__titulo">Cuentas de pago</h2>
         <button type="button" class="btn-erp-icon" data-dialogo-cerrar aria-label="Cerrar">

@@ -57,6 +57,7 @@ public class TesoreriaPagosHechosHttpTests : IClassFixture<CustomWebApplicationF
         Assert.Contains("<span class=\"badge-erp badge-erp-neutral\">Anulado</span>", html);
         Assert.Contains("1 anulado no suma", html);
         Assert.Contains("Registro administrativo: no mueve la Caja de ventas.", html);
+        Assert.DoesNotContain("data-dialogo-al-cargar", html); // la ventana de las cuentas se abre solo si se pide
         // Sin cuentasporpagar.view ni proveedores.view: ningún enlace al pago, al adelanto ni a la ficha, y sin «Ver».
         Assert.DoesNotContain("/CuentaPorPagar/Pago/", html);
         Assert.DoesNotContain("/CuentaPorPagar/Anticipo/", html);
@@ -161,7 +162,7 @@ public class TesoreriaPagosHechosHttpTests : IClassFixture<CustomWebApplicationF
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/Tesoreria/Editar/987654")).StatusCode);
 
         var nueva = await HtmlAsync(client, "/Tesoreria?cuentas=nueva");
-        Assert.Matches(@"<dialog id=""tes-cuentas"" class=""erp-dialogo erp-legible tes-cuentas"" aria-labelledby=""tes-cuentas-titulo""\s+data-dialogo-al-cargar=""""", nueva);
+        Assert.Matches(@"<dialog id=""tes-cuentas"" class=""erp-dialogo erp-legible tes-cuentas"" aria-labelledby=""tes-cuentas-titulo"" data-dialogo-al-cargar\s", nueva);
         Assert.Contains("<dialog id=\"tes-nueva-cuenta\" class=\"erp-dialogo erp-legible\" aria-labelledby=\"tes-nueva-cuenta-titulo\" data-tes-nueva-cuenta-pagina data-tes-nueva-cuenta-al-cargar>", nueva);
         Assert.Single(Regex.Matches(nueva, "data-tes-nueva-cuenta-al-cargar"));
 
@@ -181,7 +182,7 @@ public class TesoreriaPagosHechosHttpTests : IClassFixture<CustomWebApplicationF
 
         var html = await HtmlAsync(soloVer, $"/Tesoreria?cuentas=editar&id={_datos.Banco}");
 
-        Assert.Matches(@"<dialog id=""tes-cuentas""[^>]*data-dialogo-al-cargar=""""", html);
+        Assert.Matches(@"<dialog id=""tes-cuentas""[^>]*data-dialogo-al-cargar[\s>]", html);
         Assert.Contains("<span class=\"erp-listado__cliente\">Banco pagos hechos</span>", html);
         Assert.Contains("<span class=\"badge-erp badge-erp-neutral\">Inactiva</span>", html);
         Assert.DoesNotContain("data-tes-nueva-cuenta", html);
@@ -203,7 +204,7 @@ public class TesoreriaPagosHechosHttpTests : IClassFixture<CustomWebApplicationF
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
         var html = WebUtility.HtmlDecode(await resp.Content.ReadAsStringAsync());
         Assert.Contains("Salió en marzo de 2003", html);
-        Assert.Matches(@"<dialog id=""tes-cuentas""[^>]*data-dialogo-al-cargar=""""", html);
+        Assert.Matches(@"<dialog id=""tes-cuentas""[^>]*data-dialogo-al-cargar[\s>]", html);
         Assert.Contains("<dialog id=\"tes-nueva-cuenta\" class=\"erp-dialogo erp-legible\" aria-labelledby=\"tes-nueva-cuenta-titulo\" data-tes-nueva-cuenta-pagina data-tes-nueva-cuenta-al-cargar>", html);
         Assert.Contains("value=\"Repetida a propósito\"", html);
         Assert.Contains("<p id=\"tes-nueva-cuenta-codigo-error\" class=\"erp-campo__error\">Ya existe una cuenta de pago con el código PH-BCO.</p>", html);
@@ -224,7 +225,7 @@ public class TesoreriaPagosHechosHttpTests : IClassFixture<CustomWebApplicationF
             ("Activo", "true"), ("returnUrl", vuelta));
         Assert.Equal(vuelta, DestinoRedireccion(crear));
         var lista = await HtmlAsync(client, vuelta);
-        Assert.Matches(@"<dialog id=""tes-cuentas""[^>]*data-dialogo-al-cargar=""""[\s\S]*Cuenta de pago creada\.[\s\S]*</dialog>", lista);
+        Assert.Matches(@"<dialog id=""tes-cuentas""[^>]*data-dialogo-al-cargar[\s>][\s\S]*Cuenta de pago creada\.[\s\S]*</dialog>", lista);
 
         int id;
         await using (var ctx = await NuevoContextoAsync())
