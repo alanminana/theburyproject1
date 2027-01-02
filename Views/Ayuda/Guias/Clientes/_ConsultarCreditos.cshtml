@@ -1,13 +1,13 @@
 @* Guía «Consultar la cartera de créditos» (CatalogoAyuda: clientes-creditos-consultar). Única fuente del texto. Describe Views/Credito/Index_tw.cshtml
-   (filtros «Buscar», «Crédito», «Estado», «Fechas», «Monto», «Solo vencidas», «Aplicar», «Limpiar»; pestañas «Cartera» y «En mora»; «Ver cuotas en
-   mora»; tarjeta por cliente), Views/Credito/_PanelClientePartial.cshtml («Ver cuotas», «Ver detalle del crédito») y Views/Credito/Details_tw.cshtml
+   (búsqueda que filtra mientras se escribe; «Más filtros» con «Número de crédito», «Estado», fechas, monto y «Solo con cuotas vencidas», y
+   «Aplicar filtros»; el conteo con un botón por filtro aplicado; vistas «Cartera» y «En mora»; «Ver cuotas en mora»; tarjeta por cliente), Views/Credito/_PanelClientePartial.cshtml («Ver cuotas», «Ver detalle del crédito») y Views/Credito/Details_tw.cshtml
    («Plan de cuotas», «Consultar» punitorios, «Resumen financiero», «Ver ficha del cliente», «Imprimir»). Views/Credito/CuotasVencidas_tw.cshtml
    no tiene enlace en el menú (usabilidad.md). Solo consulta: creditos.view. *@
 <p class="lp-lead">Ver los créditos de los clientes, cuánto deben y qué cuotas están vencidas.</p>
 
 <ol class="lp-pasos">
     <li>Entrá a <strong>«Créditos»</strong>. La pestaña <strong>«Cartera»</strong> muestra una tarjeta por cliente con el <strong>«Saldo pendiente»</strong> y las cuotas <strong>«Vencidas»</strong>.</li>
-    <li>Para buscar, escribí en <strong>«Buscar»</strong> el cliente, el documento o el número de crédito. También podés filtrar por <strong>«Estado»</strong>, <strong>«Fechas»</strong>, <strong>«Monto»</strong> o <strong>«Solo vencidas»</strong>. Tocá <strong>«Aplicar»</strong>; <strong>«Limpiar»</strong> quita los filtros.</li>
+    <li>Para buscar, escribí arriba el cliente, el documento o el número de crédito: la lista cambia mientras escribís. En <strong>«Más filtros»</strong> podés elegir el <strong>«Número de crédito»</strong>, el <strong>«Estado»</strong>, las fechas, el monto o <strong>«Solo con cuotas vencidas»</strong>, y tocar <strong>«Aplicar filtros»</strong>. Cada filtro aplicado se ve arriba de la lista, con una cruz para quitarlo.</li>
     <li>Tocá la tarjeta del cliente para abrirla. En cada crédito, <strong>«Ver cuotas»</strong> muestra sus cuotas y <strong>«Ver detalle del crédito»</strong> abre el crédito.</li>
     <li>La pestaña <strong>«En mora»</strong>, o el botón <strong>«Ver cuotas en mora»</strong>, lista los créditos con cuotas vencidas y cuánto deben.</li>
 </ol>

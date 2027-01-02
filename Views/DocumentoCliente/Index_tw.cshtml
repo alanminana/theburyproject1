@@ -4,11 +4,13 @@
 @{
     ViewData["Title"] = "Documentación de clientes";
     ViewData["MetaDescription"] = "Gestión de documentos adjuntos de clientes: DNI, recibos, contratos y archivos en el ERP TheBuryProject.";
+    // Armado como el listado de Clientes: las pestañas del módulo van en la tarjeta del listado (no en la barra del layout).
+    ViewData["SinBarraModulo"] = true;
+    var barra = NavegacionModulos.Barra(User, "DocumentoCliente", "Index");
 
     var returnUrl = ViewData["ReturnUrl"] as string;
     var returnToVentaId = Model.ReturnToVentaId;
     var documentos = Model.Documentos?.ToList() ?? new List<DocumentoClienteViewModel>();
-    var totalEnPagina = documentos.Count;
     var modoAgrupado = !Model.ClienteId.HasValue;
     // DEF-01: el diálogo de rechazo solo hace falta con «Rechazar documentos».
     var puedeRechazarDocs = User.TienePermiso("clientes", "rejectdocs");
@@ -20,13 +22,54 @@
         : Model.ClienteId.HasValue
             ? new VolverAlLugar(Url.Action("Details", "Cliente", new { id = Model.ClienteId })!, "Volver a la ficha del cliente")
             : Url.Vuelta(returnUrl);
+
+    // Lo que va en «Más filtros»: el cliente, el tipo, el estado y las dos casillas.
+    var enPanel = new[] { Model.ClienteId.HasValue, Model.TipoDocumento.HasValue, Model.Estado.HasValue, Model.SoloPendientes, Model.SoloVencidos }
+        .Count(x => x);
+    var filtrado = enPanel > 0;
+    var clientesLista = ViewBag.Clientes as SelectList;
+    var tiposLista = ViewBag.TiposDocumento as SelectList;
+    var estadosLista = ViewBag.Estados as SelectList;
+    var invariante = System.Globalization.CultureInfo.InvariantCulture;
+    var clienteElegido = Model.ClienteId.HasValue
+        ? clientesLista?.FirstOrDefault(i => i.Value == Model.ClienteId.Value.ToString(invariante))?.Text
+          ?? Model.UploadModel?.ClienteNombre
+        : null;
+    var tipoElegido = Model.TipoDocumento.HasValue
+        ? tiposLista?.FirstOrDefault(i => i.Value == Model.TipoDocumento.Value.ToString(invariante))?.Text
+        : null;
+    var estadoElegido = Model.Estado.HasValue
+        ? estadosLista?.FirstOrDefault(i => i.Value == ((int)Model.Estado.Value).ToString(invariante))?.Text
+        : null;
+
+    // Enlace que quita un filtro: los vigentes menos ese, con la venta de la que se vino (mismos nombres que el formulario).
+    string SinFiltro(string campo)
+    {
+        var ruta = new Microsoft.AspNetCore.Routing.RouteValueDictionary();
+        if (Model.ClienteId.HasValue && campo != "ClienteId") ruta["ClienteId"] = Model.ClienteId.Value;
+        if (Model.TipoDocumento.HasValue && campo != "TipoDocumento") ruta["TipoDocumento"] = Model.TipoDocumento.Value;
+        if (Model.Estado.HasValue && campo != "Estado") ruta["Estado"] = (int)Model.Estado.Value;
+        if (Model.SoloPendientes && campo != "SoloPendientes") ruta["SoloPendientes"] = "true";
+        if (Model.SoloVencidos && campo != "SoloVencidos") ruta["SoloVencidos"] = "true";
+        if (returnToVentaId.HasValue) ruta["ReturnToVentaId"] = returnToVentaId.Value;
+        return Url.Action("Index", ruta)!;
+    }
+
+    var desde = Model.TotalResultados == 0 ? 0 : (Model.PageNumber - 1) * Model.PageSize + 1;
+    var hasta = Math.Min(Model.PageNumber * Model.PageSize, Model.TotalResultados);
+    // Una fila de la vista plana vuelve al mismo lugar de la lista (filtros y página).
+    var aca = Context.Request.DireccionActual();
 }
 
 @section Styles {
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
     <partial name="_DocumentoClienteModuleStyles" />
 }
 
-<div class="erp-page-shell space-y-6 documento-page">
+@* documento-page: el alcance del CSS del módulo, también para los diálogos por cliente, que quedan fuera del listado (erp-legible)
+   para conservar su aspecto. *@
+<div class="documento-page">
+<div class="erp-legible erp-listado documento-listado">
     <partial name="_Volver" />
 
     <h1 class="sr-only">Documentación de clientes</h1>
@@ -62,135 +105,6 @@
         </div>
     }
 
-    <form id="filterForm"
-          data-documento-filter-form
-          method="get"
-          asp-action="Index"
-          role="search"
-          aria-label="Buscar y filtrar documentación de clientes">
-        <input type="hidden" name="ReturnToVentaId" value="@returnToVentaId" />
-
-        <div class="filter-panel-erp">
-            <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                    <h2 class="text-base font-bold text-white">Filtros y estado</h2>
-                </div>
-
-                <span class="inline-flex items-center gap-2 rounded-full bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-300">
-                    <span class="material-symbols-outlined text-sm" aria-hidden="true">tune</span>
-                    @Model.TotalResultados resultado@(Model.TotalResultados == 1 ? "" : "s")
-                </span>
-            </div>
-
-            <div class="grid grid-cols-1 gap-4 md:grid-cols-12">
-                <div class="md:col-span-3">
-                    <label for="clienteFilter" class="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-400">
-                        Cliente
-                    </label>
-
-                    <select name="ClienteId"
-                            id="clienteFilter"
-                            aria-label="Filtrar por cliente"
-                            class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white transition-colors focus:border-primary focus:ring-2 focus:ring-primary/50">
-                        <option value="">Todos los clientes</option>
-
-                        @if (ViewBag.Clientes != null)
-                        {
-                            foreach (var c in (SelectList)ViewBag.Clientes)
-                            {
-                                <option value="@c.Value" selected="@(Model.ClienteId?.ToString() == c.Value ? "selected" : null)">
-                                    @c.Text
-                                </option>
-                            }
-                        }
-                    </select>
-                </div>
-
-                <div class="md:col-span-3">
-                    <label for="tipoDocumentoFilter" class="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-400">
-                        Tipo de documento
-                    </label>
-
-                    <select name="TipoDocumento"
-                            id="tipoDocumentoFilter"
-                            aria-label="Tipo de documento"
-                            class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white transition-colors focus:border-primary focus:ring-2 focus:ring-primary/50">
-                        <option value="">Todos los tipos</option>
-
-                        @if (ViewBag.TiposDocumento != null)
-                        {
-                            foreach (var tipo in (SelectList)ViewBag.TiposDocumento)
-                            {
-                                <option value="@tipo.Value" selected="@(Model.TipoDocumento?.ToString() == tipo.Value ? "selected" : null)">
-                                    @tipo.Text
-                                </option>
-                            }
-                        }
-                    </select>
-                </div>
-
-                <div class="md:col-span-2">
-                    <label for="estadoDocumentoFilter" class="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-400">
-                        Estado
-                    </label>
-
-                    <select name="Estado"
-                            id="estadoDocumentoFilter"
-                            aria-label="Estado del documento"
-                            class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white transition-colors focus:border-primary focus:ring-2 focus:ring-primary/50">
-                        <option value="">Todos los estados</option>
-
-                        @if (ViewBag.Estados != null)
-                        {
-                            foreach (var e in (SelectList)ViewBag.Estados)
-                            {
-                                <option value="@e.Value" selected="@(((int?)Model.Estado)?.ToString() == e.Value ? "selected" : null)">
-                                    @e.Text
-                                </option>
-                            }
-                        }
-                    </select>
-                </div>
-
-                <div class="flex flex-col gap-2 rounded-xl border border-slate-700 bg-slate-950/40 px-4 py-3 md:col-span-2">
-                    <label class="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-300">
-                        <input type="checkbox"
-                               name="SoloPendientes"
-                               value="true"
-                               checked="@(Model.SoloPendientes ? "checked" : null)"
-                               class="rounded border-slate-600 text-primary focus:ring-primary/50" />
-                        Pendientes
-                    </label>
-
-                    <label class="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-300">
-                        <input type="checkbox"
-                               name="SoloVencidos"
-                               value="true"
-                               checked="@(Model.SoloVencidos ? "checked" : null)"
-                               class="rounded border-slate-600 text-primary focus:ring-primary/50" />
-                        Vencidos
-                    </label>
-                </div>
-
-                <div class="documento-index-filter-actions flex items-end gap-2 md:col-span-2">
-                    @* Buscar es secundario, como en los otros listados: la acción principal de la pantalla es «Subir documento». *@
-                    <button type="submit" class="btn-erp-secondary flex-1">
-                        Buscar
-                    </button>
-
-                    <a asp-action="Index"
-                       id="btnLimpiar"
-                       class="btn-erp-secondary no-underline"
-                       title="Limpiar filtros"
-                       aria-label="Limpiar filtros">
-                        <span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>
-                        <span class="md:hidden">Limpiar filtros</span>
-                    </a>
-                </div>
-            </div>
-        </div>
-    </form>
-
     @if (ViewBag.DocumentacionPendiente != null)
     {
         var docPendiente = ViewBag.DocumentacionPendiente as List<string>;
@@ -213,147 +127,210 @@
         }
     }
 
-    @* ===================================================================
-       VISTA AGRUPADA POR CLIENTE
-       =================================================================== *@
-    @if (modoAgrupado)
-    {
-        <div class="card-erp-panel documento-card-panel overflow-hidden">
-            <div class="border-b px-4 py-4 border-slate-800 sm:px-6">
-                <div class="flex flex-wrap items-center gap-3">
-                    <h2 class="text-base font-bold text-white flex-1">Legajo documental — por cliente</h2>
+    <section class="card-erp-panel documento-card-panel" aria-labelledby="documentos-titulo">
+        <h2 id="documentos-titulo" class="sr-only">@(modoAgrupado ? "Legajo documental por cliente" : "Legajo documental")</h2>
 
-                    <span class="inline-flex items-center gap-2 rounded-full bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-300">
-                        <span class="material-symbols-outlined text-sm" aria-hidden="true">people</span>
-                        @Model.ClientesAgrupados.Count en página
-                    </span>
-
-                    @if (puedeSubirDocs)
-                    {
-                    <button type="button"
-                            data-documento-open-upload
-                            class="btn-erp-primary">
-                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">cloud_upload</span>
-                        Subir documento
-                    </button>
-                    }
-                </div>
+        @if (barra is not null)
+        {
+            <div class="modulo-cabeza erp-listado__cabeza">
+                <partial name="_ModuloTabsNav" model="barra" />
             </div>
+        }
 
-            @if (Model.ClientesAgrupados.Any())
+        <div class="erp-listado__barra erp-listado__barra--busqueda">
+            @* Sin búsqueda por texto (la suma el rediseño de Clientes, S-13): los filtros que había, en «Más filtros». *@
+            <form id="filterForm"
+                  data-documento-filter-form
+                  method="get"
+                  asp-action="Index"
+                  class="erp-listado__buscar"
+                  role="search"
+                  aria-label="Buscar y filtrar documentación de clientes">
+                <input type="hidden" name="ReturnToVentaId" value="@returnToVentaId" />
+
+                <button type="button" class="btn-erp-ghost" popovertarget="documentos-filtros">
+                    <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+                    <span class="erp-listado__texto-largo">Más filtros</span><span class="erp-listado__texto-corto">Filtros</span>@(enPanel > 0 ? $" ({enPanel})" : "")
+                </button>
+
+                <div id="documentos-filtros" class="erp-menu erp-listado__filtros" popover="auto" role="group" aria-label="Más filtros">
+                    <div class="erp-campos">
+                        <div class="erp-campo">
+                            <label for="clienteFilter">Cliente</label>
+                            <select name="ClienteId" id="clienteFilter" class="select-erp">
+                                <option value="">Todos los clientes</option>
+                                @if (clientesLista != null)
+                                {
+                                    foreach (var c in clientesLista)
+                                    {
+                                        <option value="@c.Value" selected="@(Model.ClienteId?.ToString(invariante) == c.Value)">@c.Text</option>
+                                    }
+                                }
+                            </select>
+                        </div>
+                        <div class="erp-campo">
+                            <label for="tipoDocumentoFilter">Tipo de documento</label>
+                            <select name="TipoDocumento" id="tipoDocumentoFilter" class="select-erp">
+                                <option value="">Todos los tipos</option>
+                                @if (tiposLista != null)
+                                {
+                                    foreach (var tipo in tiposLista)
+                                    {
+                                        <option value="@tipo.Value" selected="@(Model.TipoDocumento?.ToString(invariante) == tipo.Value)">@tipo.Text</option>
+                                    }
+                                }
+                            </select>
+                        </div>
+                        <div class="erp-campo">
+                            <label for="estadoDocumentoFilter">Estado</label>
+                            <select name="Estado" id="estadoDocumentoFilter" class="select-erp">
+                                <option value="">Todos los estados</option>
+                                @if (estadosLista != null)
+                                {
+                                    foreach (var e in estadosLista)
+                                    {
+                                        <option value="@e.Value" selected="@(((int?)Model.Estado)?.ToString(invariante) == e.Value)">@e.Text</option>
+                                    }
+                                }
+                            </select>
+                        </div>
+                        <label class="erp-opcion">
+                            <input type="checkbox" name="SoloPendientes" value="true" checked="@Model.SoloPendientes" />
+                            Pendientes
+                        </label>
+                        <label class="erp-opcion">
+                            <input type="checkbox" name="SoloVencidos" value="true" checked="@Model.SoloVencidos" />
+                            Vencidos
+                        </label>
+                    </div>
+                    <div class="erp-listado__filtros-pie">
+                        <button type="submit" class="btn-erp-primary">Aplicar filtros</button>
+                    </div>
+                </div>
+            </form>
+
+            @if (puedeSubirDocs)
             {
-                <div class="documento-table-scroll">
-                    <table class="documento-responsive-table documento-responsive-table--grouped documento-responsive-table--cards w-full border-collapse text-left">
+                <button type="button" data-documento-open-upload class="btn-erp-primary erp-listado__nueva">
+                    <span class="material-symbols-outlined" aria-hidden="true">cloud_upload</span>
+                    Subir documento
+                </button>
+            }
+        </div>
+
+        <p id="documentos-conteo" class="erp-listado__aplicados erp-listado__conteo" role="status">
+            <span>
+                @if (Model.TotalResultados == 0)
+                {
+                    <text>@(modoAgrupado ? "0 clientes" : "0 documentos")</text>
+                }
+                else
+                {
+                    <strong>@desde.ToString("N0")–@hasta.ToString("N0")</strong><text> de </text><strong>@Model.TotalResultados.ToString("N0")</strong>
+                    <text> @(modoAgrupado ? (Model.TotalResultados == 1 ? "cliente con documentos" : "clientes con documentos") : (Model.TotalResultados == 1 ? "documento" : "documentos"))</text>
+                }
+            </span>
+            @if (Model.ClienteId.HasValue)
+            {
+                <a href="@SinFiltro("ClienteId")" class="erp-listado__quitar" aria-label="Quitar el filtro del cliente: ver todos los clientes">
+                    @(clienteElegido ?? "Un cliente")
+                    <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                </a>
+            }
+            @if (Model.TipoDocumento.HasValue)
+            {
+                <a href="@SinFiltro("TipoDocumento")" class="erp-listado__quitar" aria-label="Quitar el filtro de tipo de documento">
+                    @(tipoElegido ?? "Un tipo")
+                    <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                </a>
+            }
+            @if (Model.Estado.HasValue)
+            {
+                <a href="@SinFiltro("Estado")" class="erp-listado__quitar" aria-label="Quitar el filtro de estado">
+                    @(estadoElegido ?? Model.Estado.Value.ToString())
+                    <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                </a>
+            }
+            @if (Model.SoloPendientes)
+            {
+                <a href="@SinFiltro("SoloPendientes")" class="erp-listado__quitar" aria-label="Quitar el filtro de pendientes">
+                    Pendientes
+                    <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                </a>
+            }
+            @if (Model.SoloVencidos)
+            {
+                <a href="@SinFiltro("SoloVencidos")" class="erp-listado__quitar" aria-label="Quitar el filtro de vencidos">
+                    Vencidos
+                    <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                </a>
+            }
+        </p>
+
+        @* ===================================================================
+           VISTA AGRUPADA POR CLIENTE (la arma el servicio, paginada por cliente)
+           =================================================================== *@
+        @if (modoAgrupado)
+        {
+            if (Model.ClientesAgrupados.Any())
+            {
+                <div class="erp-listado__region" role="region" aria-label="Clientes con documentos" aria-describedby="documentos-conteo" tabindex="0">
+                    <table class="erp-tabla erp-listado__tabla documento-listado__tabla" data-erp-cards>
+                        <caption class="sr-only">Clientes con documentos</caption>
                         <thead>
-                            <tr class="border-b border-slate-800 bg-slate-800/50">
-                                <th class="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Cliente</th>
-                                <th class="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Identificación</th>
-                                <th class="px-6 py-4 text-center text-[11px] font-bold uppercase tracking-wider text-slate-500">Docs</th>
-                                <th class="px-6 py-4 text-center text-[11px] font-bold uppercase tracking-wider text-slate-500">Pendientes</th>
-                                <th class="px-6 py-4 text-center text-[11px] font-bold uppercase tracking-wider text-slate-500">Verificados</th>
-                                <th class="px-6 py-4 text-center text-[11px] font-bold uppercase tracking-wider text-slate-500">Rechazados</th>
-                                <th class="px-6 py-4 text-center text-[11px] font-bold uppercase tracking-wider text-slate-500">Vencidos</th>
-                                <th class="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Última carga</th>
-                                <th class="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Estado</th>
-                                <th class="px-6 py-4 text-right text-[11px] font-bold uppercase tracking-wider text-slate-500">Acción</th>
+                            <tr>
+                                <th scope="col" data-col="numero">Cliente</th>
+                                <th scope="col" data-col="docs">Documentos</th>
+                                <th scope="col" data-col="fecha">Última carga</th>
+                                <th scope="col" data-col="estado">Estado</th>
+                                <th scope="col" data-card="actions"><span class="sr-only">Acciones</span></th>
                             </tr>
                         </thead>
-
-                        <tbody class="divide-y divide-slate-800">
+                        <tbody>
                             @foreach (var grupo in Model.ClientesAgrupados)
                             {
-                                <tr class="documento-grouped-row transition-colors hover:bg-slate-800/30 cursor-pointer"
-                                    data-documento-abrir-cliente="@grupo.ClienteId">
-                                    <td class="px-6 py-4" data-label="Cliente">
-                                        <div class="flex items-center gap-3">
-                                            <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
-                                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">person</span>
-                                            </div>
-
-                                            <span class="documento-table-cell-strong text-sm font-bold text-white" title="@grupo.ClienteNombre">
-                                                @grupo.ClienteNombre
-                                            </span>
-                                        </div>
+                                @* Toda la fila abre la ventana del cliente (documento-index.js); el botón es el camino con el teclado. *@
+                                <tr class="documento-grouped-row" data-documento-abrir-cliente="@grupo.ClienteId">
+                                    <td data-col="numero">
+                                        <span class="erp-listado__cliente documento-listado__nombre">@grupo.ClienteNombre</span>
+                                        <span class="erp-listado__dato">@(string.IsNullOrWhiteSpace(grupo.DocumentoIdentidad) ? "Sin documento de identidad" : grupo.DocumentoIdentidad)</span>
                                     </td>
-
-                                    <td class="px-6 py-4 text-sm text-slate-400" data-label="Identificación">
-                                        @(string.IsNullOrWhiteSpace(grupo.DocumentoIdentidad) ? "—" : grupo.DocumentoIdentidad)
+                                    <td data-col="docs">
+                                        <span class="documento-listado__total">@grupo.TotalDocumentos documento@(grupo.TotalDocumentos == 1 ? "" : "s")</span>
+                                        <span class="documento-listado__estados">
+                                            @if (grupo.Pendientes > 0)
+                                            {
+                                                <span class="badge-erp badge-erp-warning">@grupo.Pendientes pendiente@(grupo.Pendientes == 1 ? "" : "s")</span>
+                                            }
+                                            @if (grupo.Verificados > 0)
+                                            {
+                                                <span class="badge-erp badge-erp-success">@grupo.Verificados verificado@(grupo.Verificados == 1 ? "" : "s")</span>
+                                            }
+                                            @if (grupo.Rechazados > 0)
+                                            {
+                                                <span class="badge-erp badge-erp-danger">@grupo.Rechazados rechazado@(grupo.Rechazados == 1 ? "" : "s")</span>
+                                            }
+                                            @if (grupo.Vencidos > 0)
+                                            {
+                                                <span class="badge-erp badge-erp-neutral">@grupo.Vencidos vencido@(grupo.Vencidos == 1 ? "" : "s")</span>
+                                            }
+                                        </span>
+                                        @* Entre 640 y 1280 px la columna «Última carga» se esconde (erp-listado.css): la fecha va acá. *@
+                                        <span class="erp-listado__dato erp-listado__solo-tablet">Última carga: @(grupo.UltimaActualizacion?.ToString("dd/MM/yyyy") ?? "—")</span>
                                     </td>
-
-                                    <td class="px-6 py-4 text-center" data-label="Docs">
-                                        <span class="text-sm font-bold text-white">@grupo.TotalDocumentos</span>
-                                    </td>
-
-                                    <td class="px-6 py-4 text-center" data-label="Pendientes">
-                                        @if (grupo.Pendientes > 0)
-                                        {
-                                            <span class="inline-flex items-center justify-center rounded-full border border-amber-500/30 bg-amber-500/20 px-2 py-0.5 text-xs font-bold text-amber-400">
-                                                @grupo.Pendientes
-                                            </span>
-                                        }
-                                        else
-                                        {
-                                            <span class="text-xs text-slate-600">0</span>
-                                        }
-                                    </td>
-
-                                    <td class="px-6 py-4 text-center" data-label="Verificados">
-                                        @if (grupo.Verificados > 0)
-                                        {
-                                            <span class="inline-flex items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/20 px-2 py-0.5 text-xs font-bold text-emerald-400">
-                                                @grupo.Verificados
-                                            </span>
-                                        }
-                                        else
-                                        {
-                                            <span class="text-xs text-slate-600">0</span>
-                                        }
-                                    </td>
-
-                                    <td class="px-6 py-4 text-center" data-label="Rechazados">
-                                        @if (grupo.Rechazados > 0)
-                                        {
-                                            <span class="inline-flex items-center justify-center rounded-full border border-red-500/30 bg-red-500/20 px-2 py-0.5 text-xs font-bold text-red-400">
-                                                @grupo.Rechazados
-                                            </span>
-                                        }
-                                        else
-                                        {
-                                            <span class="text-xs text-slate-600">0</span>
-                                        }
-                                    </td>
-
-                                    <td class="px-6 py-4 text-center" data-label="Vencidos">
-                                        @if (grupo.Vencidos > 0)
-                                        {
-                                            <span class="inline-flex items-center justify-center rounded-full border border-orange-500/30 bg-orange-500/20 px-2 py-0.5 text-xs font-bold text-orange-400">
-                                                @grupo.Vencidos
-                                            </span>
-                                        }
-                                        else
-                                        {
-                                            <span class="text-xs text-slate-600">0</span>
-                                        }
-                                    </td>
-
-                                    <td class="px-6 py-4 text-sm text-slate-400" data-label="Última carga">
-                                        @(grupo.UltimaActualizacion?.ToString("dd/MM/yyyy") ?? "—")
-                                    </td>
-
-                                    <td class="px-6 py-4" data-label="Estado">
+                                    <td data-col="fecha" class="whitespace-nowrap">@(grupo.UltimaActualizacion?.ToString("dd/MM/yyyy") ?? "—")</td>
+                                    <td data-col="estado">
                                         <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold @grupo.EstadoResumenClasses">
                                             @grupo.EstadoResumen
                                         </span>
                                     </td>
-
-                                    <td class="px-6 py-4 text-right" data-label="Acciones">
+                                    <td class="erp-listado__acciones">
                                         <button type="button"
                                                 data-documento-abrir-cliente="@grupo.ClienteId"
                                                 data-ayuda-ancla="clientes-documentos-abrir"
                                                 aria-haspopup="dialog"
-                                                class="btn-erp-ghost btn-sm whitespace-nowrap"
+                                                class="btn-erp-secondary btn-erp-sm"
                                                 aria-label="Ver documentos de @grupo.ClienteNombre">
-                                            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">folder_open</span>
                                             Ver documentos
                                         </button>
                                     </td>
@@ -367,25 +344,97 @@
             }
             else
             {
-                <div class="flex flex-col items-center gap-3 py-12">
-                    <span class="material-symbols-outlined text-5xl text-slate-600" aria-hidden="true">people</span>
-                    <p class="text-sm font-medium text-slate-500">No se encontraron clientes con documentos</p>
-
-                    @if (puedeSubirDocs)
+                <div class="erp-vacio" role="status">
+                    <span class="material-symbols-outlined documento-listado__vacio-icono" aria-hidden="true">people</span>
+                    <p class="erp-vacio__titulo">No se encontraron clientes con documentos</p>
+                    @if (filtrado)
                     {
-                    <button type="button" data-documento-open-upload class="btn-erp-secondary mt-2">
-                        <span class="material-symbols-outlined text-lg" aria-hidden="true">cloud_upload</span>
-                        Subir documento
-                    </button>
+                        <p>Probá con otros filtros o quitalos.</p>
+                        <a asp-action="Index" asp-route-ReturnToVentaId="@returnToVentaId" class="btn-erp-secondary no-underline">
+                            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                            Limpiar filtros
+                        </a>
                     }
                 </div>
             }
-        </div>
+        }
+        else
+        {
+            @* ===================================================================
+               VISTA PLANA (un cliente): la fila es la misma del diálogo por cliente (_DocumentoFila); sus acciones
+               se revisan con los diálogos en el rediseño de Clientes (S-13/S-14).
+               =================================================================== *@
+            if (documentos.Any())
+            {
+                <div data-oc-scroll style="--oc-scroll-min-width: 56rem;" class="documento-listado__plana">
+                    <p data-oc-scroll-hint
+                       hidden
+                       class="documento-index-scroll-hint px-4 pb-3 text-xs font-medium text-slate-400">
+                        Deslizá la tabla para ver fechas, estados y acciones completas.
+                    </p>
 
-        @* ===============================================================
-           MODALES POR CLIENTE
-           =============================================================== *@
-        @foreach (var grupo in Model.ClientesAgrupados)
+                    <div data-oc-scroll-shell>
+                        <div data-oc-scroll-fade="left" hidden></div>
+                        <div data-oc-scroll-fade="right" hidden></div>
+
+                        <div data-oc-scroll-region
+                             tabindex="0"
+                             role="region"
+                             aria-label="Documentos del cliente"
+                             aria-describedby="documentos-conteo">
+                            <table data-oc-scroll-table
+                                   class="documento-responsive-table documento-responsive-table--flat documento-responsive-table--cards w-full border-collapse text-left">
+                                <caption class="sr-only">Documentos del cliente</caption>
+                                <thead>
+                                    <tr class="border-b border-slate-800 bg-slate-800/50">
+                                        <th class="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">Documento</th>
+                                        <th class="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">Archivo</th>
+                                        <th class="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">Fecha carga</th>
+                                        <th class="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">Vencimiento</th>
+                                        <th class="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">Estado</th>
+                                        <th class="px-4 py-3 text-right text-[11px] font-bold uppercase tracking-wider text-slate-500">Acciones</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody class="divide-y divide-slate-800">
+                                    @foreach (var doc in documentos)
+                                    {
+                                        <partial name="_DocumentoFila" model="doc"
+                                                 view-data='new ViewDataDictionary(ViewData) { { "FilaReturnUrl", aca } }' />
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <partial name="_DocumentoPaginacion" model="Model" />
+            }
+            else
+            {
+                <div class="erp-vacio" role="status">
+                    <span class="material-symbols-outlined documento-listado__vacio-icono" aria-hidden="true">folder_open</span>
+                    <p class="erp-vacio__titulo">No se encontraron documentos</p>
+                    @if (enPanel > 1)
+                    {
+                        <p>Probá con otros filtros o quitalos.</p>
+                        <a asp-action="Index" asp-route-ClienteId="@Model.ClienteId" asp-route-ReturnToVentaId="@returnToVentaId" class="btn-erp-secondary no-underline">
+                            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                            Limpiar filtros
+                        </a>
+                    }
+                </div>
+            }
+        }
+    </section>
+</div>
+
+    @* ===============================================================
+       VENTANAS POR CLIENTE (sin cambios: S-14)
+       =============================================================== *@
+    @if (modoAgrupado)
+    {
+        foreach (var grupo in Model.ClientesAgrupados)
         {
             var indexReturnUrl = Url.Action("Index", new { clienteId = grupo.ClienteId, returnToVentaId = returnToVentaId });
 
@@ -487,101 +536,6 @@
                 </div>
             </dialog>
         }
-    }
-    else
-    {
-        @* ===================================================================
-           VISTA PLANA
-           =================================================================== *@
-
-        <div data-oc-scroll
-             style="--oc-scroll-min-width: 56rem;"
-             class="card-erp-panel documento-card-panel overflow-hidden">
-            <div class="border-b px-4 py-4 border-slate-800 sm:px-6">
-                <div class="flex flex-wrap items-center gap-3">
-                    <h2 class="text-base font-bold text-white flex-1">Legajo documental</h2>
-
-                    <span class="inline-flex items-center gap-2 rounded-full bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-300">
-                        <span class="material-symbols-outlined text-sm" aria-hidden="true">inventory_2</span>
-                        @totalEnPagina en página
-                    </span>
-
-                    @if (puedeSubirDocs)
-                    {
-                    <button type="button"
-                            data-documento-open-upload
-                            class="btn-erp-primary">
-                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">cloud_upload</span>
-                        Subir documento
-                    </button>
-                    }
-                </div>
-
-                <p data-oc-scroll-hint
-                   hidden
-                   class="documento-index-scroll-hint mt-3 text-xs font-medium text-slate-400">
-                    Deslizá la tabla para ver fechas, estados y acciones completas.
-                </p>
-            </div>
-
-            <div data-oc-scroll-shell>
-                <div data-oc-scroll-fade="left" hidden></div>
-                <div data-oc-scroll-fade="right" hidden></div>
-
-                <div data-oc-scroll-region
-                     tabindex="0"
-                     role="region"
-                     aria-label="Listado de documentos de clientes">
-                    <table data-oc-scroll-table
-                           class="documento-responsive-table documento-responsive-table--flat documento-responsive-table--cards w-full border-collapse text-left">
-                        <thead>
-                            <tr class="border-b border-slate-800 bg-slate-800/50">
-                                <th class="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">Documento</th>
-                                <th class="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">Archivo</th>
-                                <th class="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">Fecha carga</th>
-                                <th class="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">Vencimiento</th>
-                                <th class="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">Estado</th>
-                                <th class="px-4 py-3 text-right text-[11px] font-bold uppercase tracking-wider text-slate-500">Acciones</th>
-                            </tr>
-                        </thead>
-
-                        <tbody class="divide-y divide-slate-800">
-                            @if (documentos.Any())
-                            {
-                                var indexReturnUrl = Url.Action("Index", new { clienteId = Model.ClienteId, returnToVentaId = returnToVentaId });
-
-                                foreach (var doc in documentos)
-                                {
-                                    <partial name="_DocumentoFila" model="doc"
-                                             view-data='new ViewDataDictionary(ViewData) { { "FilaReturnUrl", indexReturnUrl } }' />
-                                }
-                            }
-                            else
-                            {
-                                <tr class="documento-empty-row">
-                                    <td colspan="6" class="px-6 py-16 text-center">
-                                        <div class="flex flex-col items-center gap-3">
-                                            <span class="material-symbols-outlined text-5xl text-slate-600" aria-hidden="true">folder_open</span>
-                                            <p class="text-sm font-medium text-slate-500">No se encontraron documentos</p>
-
-                                            @if (puedeSubirDocs)
-                                            {
-                                            <button type="button" data-documento-open-upload class="btn-erp-secondary mt-2">
-                                                <span class="material-symbols-outlined text-lg" aria-hidden="true">cloud_upload</span>
-                                                Subir documento
-                                            </button>
-                                            }
-                                        </div>
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <partial name="_DocumentoPaginacion" model="Model" />
-        </div>
     }
 </div>
 

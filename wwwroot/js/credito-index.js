@@ -1,10 +1,11 @@
-/* credito-index.js — Tabs, filtros y affordance para Credito/Index */
+/* credito-index.js — Credito/Index: las vistas «Cartera» y «En mora», las tarjetas plegables de cada cliente y el pago de varias cuotas.
+   La búsqueda en vivo (erp-listado.js) reemplaza la región #creditos-resultados: los paneles y las tarjetas se buscan cada vez, los
+   eventos van al documento y, con «listado:resultados», se ponen al día las cantidades de las pestañas y se descarta lo elegido. */
 
 document.addEventListener('DOMContentLoaded', function () {
     var creditoModule = window.TheBury && window.TheBury.CreditoModule;
     var tabButtons = Array.from(document.querySelectorAll('[data-credito-tab]'));
-    var creditosPanel = document.getElementById('tab-creditos');
-    var morasPanel = document.getElementById('tab-moras');
+    var tabActiva = 'creditos';
     var clientePanel = document.querySelector('[data-credito-cliente-panel]');
     var clientePanelContent = document.querySelector('[data-credito-cliente-panel-content]');
     var lastClientePanelTrigger = null;
@@ -33,9 +34,13 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function activateTab(target) {
+        tabActiva = target;
         tabButtons.forEach(function (button) {
             setTabButtonState(button, button.getAttribute('data-credito-tab') === target);
         });
+
+        var creditosPanel = document.getElementById('tab-creditos');
+        var morasPanel = document.getElementById('tab-moras');
 
         if (creditosPanel) {
             creditosPanel.classList.toggle('hidden', target !== 'creditos');
@@ -777,10 +782,110 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
+    // ── Tarjeta plegable de cada cliente (antes, un script en la vista) ──
+    function normalizar(value) {
+        return (value || '')
+            .toString()
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function setClienteAbierto(card, open) {
+        if (!card) {
+            return;
+        }
+
+        card.classList.toggle('is-open', open);
+
+        var toggle = card.querySelector('[data-credito-user-toggle]');
+        if (toggle) {
+            toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+    }
+
+    function abrirClientePorId(clienteId) {
+        var card = document.querySelector('[data-credito-cliente-id="' + clienteId + '"]');
+        setClienteAbierto(card, true);
+        return card;
+    }
+
+    // El parcial del panel trae su propio encabezado (nombre y documento); dentro de la tarjeta ya los muestra la cabecera.
+    function ocultarEncabezadosRepetidos() {
+        document.querySelectorAll('[data-credito-user-body]').forEach(function (body) {
+            if (body.dataset.headerChecked === 'true') {
+                return;
+            }
+
+            body.dataset.headerChecked = 'true';
+
+            var name = normalizar(body.dataset.clienteNombre);
+            var documentNumber = normalizar(body.dataset.clienteDocumento);
+            var candidates = Array.from(body.querySelectorAll(
+                '.drawer-head, header, [class*="cliente-head"], [class*="cliente-header"], [class*="client-head"], [class*="client-header"], [class*="panel-head"], [class*="panel-header"], [class*="card-head"], [class*="card-header"]'
+            ));
+
+            var match = candidates
+                .map(function (element) {
+                    return { element: element, text: normalizar(element.textContent) };
+                })
+                .filter(function (candidate) {
+                    if (!candidate.text || candidate.text.length > 320) {
+                        return false;
+                    }
+
+                    var containsName = !name || candidate.text.includes(name);
+                    var containsDocument = !documentNumber || candidate.text.includes(documentNumber);
+
+                    return containsName && containsDocument;
+                })
+                .sort(function (a, b) { return a.text.length - b.text.length; })[0];
+
+            if (match) {
+                match.element.classList.add('credito-user-partial-header-hidden');
+            }
+        });
+    }
+
+    // Resultados nuevos de la búsqueda: las cantidades de las pestañas salen de la región y lo elegido para pagar se descarta.
+    document.addEventListener('listado:resultados', function () {
+        var region = document.getElementById('creditos-resultados');
+        if (!region) {
+            return;
+        }
+
+        clientePanelContent = document.querySelector('[data-credito-cliente-panel-content]');
+        clearAllCuotaSelections();
+        window.clearTimeout(previewDebounceTimer);
+        if (previewFetchController) {
+            previewFetchController.abort();
+            previewFetchController = null;
+        }
+
+        document.querySelectorAll('[data-credito-conteo]').forEach(function (conteo) {
+            var valor = conteo.getAttribute('data-credito-conteo') === 'moras'
+                ? region.getAttribute('data-conteo-moras')
+                : region.getAttribute('data-conteo-creditos');
+            conteo.textContent = valor || '0';
+        });
+
+        ocultarEncabezadosRepetidos();
+        activateTab(tabActiva);
+    });
+
     document.addEventListener('click', function (event) {
         if (isPagoMultipleLocked && isInsideClienteSurface(event.target)) {
             event.preventDefault();
             event.stopPropagation();
+            return;
+        }
+
+        var userToggle = event.target.closest('[data-credito-user-toggle]');
+        if (userToggle) {
+            var userCard = userToggle.closest('.credito-user-collapsible');
+            setClienteAbierto(userCard, !!userCard && !userCard.classList.contains('is-open'));
             return;
         }
 
@@ -790,6 +895,7 @@ document.addEventListener('DOMContentLoaded', function () {
             activateTab(tabTargetTrigger.getAttribute('data-credito-tab-target'));
             var scrollClienteId = tabTargetTrigger.getAttribute('data-credito-scroll-cliente');
             if (scrollClienteId) {
+                abrirClientePorId(scrollClienteId);
                 window.requestAnimationFrame(function () {
                     var target = document.getElementById('credito-cliente-' + scrollClienteId);
                     if (target) {
@@ -868,4 +974,11 @@ document.addEventListener('DOMContentLoaded', function () {
         creditoModule.initSharedUi();
     }
     activateTab('creditos');
+    ocultarEncabezadosRepetidos();
+
+    // #credito-cliente-N (desde otra pantalla) abre la tarjeta de ese cliente.
+    var hashMatch = (window.location.hash || '').match(/^#credito-cliente-(\d+)$/);
+    if (hashMatch) {
+        abrirClientePorId(hashMatch[1]);
+    }
 });

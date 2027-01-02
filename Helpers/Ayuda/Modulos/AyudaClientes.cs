@@ -90,7 +90,7 @@ namespace TheBuryProject.Helpers.Ayuda
         internal static readonly PasoRecorrido[] HastaElCredito =
         [
             new("[data-credito-user-toggle]", "Abrí el cliente",
-                "Tocá la tarjeta del cliente para ver sus créditos. Si no está a la vista, cerrá el recorrido y buscalo con «Buscar».",
+                "Tocá la tarjeta del cliente para ver sus créditos. Si no está a la vista, cerrá el recorrido y escribí su nombre en la búsqueda.",
                 AccionPaso.Tocar),
             new("[data-credito-credit-toggle]", "Abrí el crédito", "Tocá el crédito para ver sus cuotas.", AccionPaso.Tocar),
             new(Ancla("credito-detalle"), "El detalle del crédito", "Tocá «Ver detalle del crédito».", AccionPaso.Tocar)
@@ -353,7 +353,8 @@ namespace TheBuryProject.Helpers.Ayuda
             // ── Créditos ──
             new("clientes-creditos-consultar", "Consultar la cartera de créditos", Introduccion, CreditoIndex, [CreditosVer], VistasCredito,
                 [
-                    new("#filterForm", "Buscar y filtrar", "Arriba buscás por cliente con «Buscar» y filtrás por el estado del crédito."),
+                    new("#filterForm", "Buscar y filtrar",
+                        "Arriba escribís el cliente, el documento o el número de crédito y la lista cambia mientras escribís. En «Más filtros», el estado, las fechas y el monto."),
                     new("[data-credito-tab=\"moras\"]", "En mora", "Tocá «En mora» para ver solo las cuotas vencidas.", AccionPaso.Tocar),
                     new("#tab-moras", "Las cuotas vencidas",
                         "Por cliente, sus créditos con cuotas vencidas y cuánto deben. «Registrar pago» te lleva a cobrarlas."),
@@ -632,7 +633,7 @@ namespace TheBuryProject.Helpers.Ayuda
             new("clientes-documentos-buscar", "Buscar los documentos de un cliente", Introduccion, DocIndex, [DocsVer], VistasDocumentos,
                 [
                     new("#filterForm", "Filtrar",
-                        "Arriba filtrás por cliente, por tipo de documento y por estado, por ejemplo los que faltan verificar."),
+                        "En «Más filtros» elegís el cliente, el tipo de documento y el estado, por ejemplo los que faltan verificar."),
                     VerDocumentos,
                     new(Ancla("documento-ver"), "Ver y descargar",
                         "En cada documento, «Ver» abre su detalle y «Descargar» baja el archivo. El recorrido termina acá.")
@@ -656,7 +657,7 @@ namespace TheBuryProject.Helpers.Ayuda
             new("clientes-documentos-verificar", "Verificar un documento", Introduccion, DocIndex, [DocsVer], VistasDocumentos,
                 [
                     new("#filterForm", "Buscá al cliente",
-                        "Si son muchos, filtrá arriba por cliente o por estado cuando termines el recorrido, por ejemplo los que faltan verificar."),
+                        "Si son muchos, cuando termines el recorrido filtrá en «Más filtros» por cliente o por estado, por ejemplo los que faltan verificar."),
                     VerDocumentos,
                     new(Ancla("documento-verificar"), "Verificar",
                         "Si el documento está bien, tocá «Verificar» (la tilde) y confirmá. El recorrido termina acá: lo verificás vos.")
@@ -666,7 +667,7 @@ namespace TheBuryProject.Helpers.Ayuda
             new("clientes-documentos-rechazar", "Rechazar un documento", Introduccion, DocIndex, [DocsVer], VistasDocumentos,
                 [
                     new("#filterForm", "Buscá al cliente",
-                        "Si son muchos, filtrá arriba por cliente o por estado cuando termines el recorrido, por ejemplo los que faltan verificar."),
+                        "Si son muchos, cuando termines el recorrido filtrá en «Más filtros» por cliente o por estado, por ejemplo los que faltan verificar."),
                     VerDocumentos,
                     new("[data-documento-rechazar]", "Rechazar",
                         "Si el documento está mal, tocá «Rechazar» (el círculo tachado) en su fila. Se abre una ventana.", AccionPaso.Tocar),
@@ -680,7 +681,7 @@ namespace TheBuryProject.Helpers.Ayuda
             new("clientes-documentos-reemplazar", "Reemplazar un documento", Introduccion, DocIndex, [DocsVer], VistasDocumentos,
                 [
                     new("#filterForm", "Buscá al cliente",
-                        "Si son muchos, filtrá arriba por cliente o por estado cuando termines el recorrido, por ejemplo los que faltan verificar."),
+                        "Si son muchos, cuando termines el recorrido filtrá en «Más filtros» por cliente o por estado, por ejemplo los que faltan verificar."),
                     VerDocumentos,
                     new("[data-documento-replace]", "Reemplazar",
                         "Tocá «Reemplazar» en el documento. Se abre la carga con ese documento elegido.", AccionPaso.Tocar),
@@ -694,7 +695,7 @@ namespace TheBuryProject.Helpers.Ayuda
             new("clientes-documentos-eliminar", "Eliminar un documento", Introduccion, DocIndex, [DocsVer], VistasDocumentos,
                 [
                     new("#filterForm", "Buscá al cliente",
-                        "Si son muchos, filtrá arriba por cliente o por estado cuando termines el recorrido, por ejemplo los que faltan verificar."),
+                        "Si son muchos, cuando termines el recorrido filtrá en «Más filtros» por cliente o por estado, por ejemplo los que faltan verificar."),
                     VerDocumentos,
                     new(Ancla("documento-eliminar"), "Eliminar",
                         "Tocá «Eliminar» (el tacho) en el documento y confirmá. No se deshace. El recorrido termina acá: lo confirmás vos.")

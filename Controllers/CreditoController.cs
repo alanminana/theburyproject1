@@ -114,7 +114,9 @@ namespace TheBuryProject.Controllers
         #region Index / Detalle / Simular
 
         // GET: Credito
-        public async Task<IActionResult> Index(CreditoFilterViewModel filter, CancellationToken cancellationToken = default)
+        // Con parcial=true responde solo la región de resultados: la búsqueda en vivo (erp-listado.js) la reemplaza. La región vive en
+        // Index_tw (puede leer los saldos en dólares), así que se pide la misma vista sin el layout.
+        public async Task<IActionResult> Index(CreditoFilterViewModel filter, bool parcial = false, CancellationToken cancellationToken = default)
         {
             try
             {
@@ -127,15 +129,22 @@ namespace TheBuryProject.Controllers
                 // sobre TODAS las cuotas de TODOS los clientes listados, sin importar cuántos sean.
                 await PoblarPunitorioAplicadoPendienteAsync(clientes, cancellationToken);
 
-                return View("Index_tw", new CreditoIndexViewModel
+                var vm = new CreditoIndexViewModel
                 {
                     Filter = filter,
                     Clientes = clientes
-                });
+                };
+                return parcial ? PartialView("Index_tw", vm) : View("Index_tw", vm);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al listar créditos");
+                // La búsqueda en vivo no muestra avisos: ante el error, erp-listado.js hace la navegación normal y ahí se ve.
+                if (parcial)
+                {
+                    return StatusCode(StatusCodes.Status500InternalServerError);
+                }
+
                 TempData["Error"] = "Error al cargar los créditos";
                 return View("Index_tw", new CreditoIndexViewModel
                 {
