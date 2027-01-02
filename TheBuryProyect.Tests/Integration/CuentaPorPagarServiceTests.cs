@@ -242,7 +242,7 @@ public class CuentaPorPagarServiceTests : IDisposable
             ProveedorId = prov.Id, Fecha = pasado, Monto = 50m, OrigenFondosId = 1, Medio = MedioPagoProveedor.Efectivo
         }, "t");
         Assert.False(anticipoFuturo.Ok);
-        Assert.Equal("La fecha del anticipo no puede ser posterior a mañana.", anticipoFuturo.Error);
+        Assert.Equal("La fecha del adelanto no puede ser posterior a mañana.", anticipoFuturo.Error);
 
         Assert.Empty(await _context.PagosProveedor.ToListAsync());
         Assert.Empty(await _context.AnticiposProveedor.ToListAsync());
@@ -550,7 +550,7 @@ public class CuentaPorPagarServiceTests : IDisposable
 
         var conPago = await _service.AnularComprobanteAsync(f, "carga errónea", "t");
         Assert.False(conPago.Ok);
-        Assert.Contains("pagos, anticipos o notas de crédito aplicados", conPago.Error);
+        Assert.Contains("pagos, adelantos o notas de crédito aplicados", conPago.Error);
 
         Assert.True((await _service.AnularPagoAsync(pagoId, "error", "t")).Ok);
         Assert.False((await _service.AnularComprobanteAsync(f, "", "t")).Ok);
@@ -1255,7 +1255,7 @@ public class CuentaPorPagarServiceTests : IDisposable
         // Solo con un anticipo vigente: el rechazo lo nombra.
         var soloAnticipo = await _service.AnularComprobanteAsync(otra, "carga errónea", "t");
         Assert.False(soloAnticipo.Ok);
-        Assert.Contains("anticipos", soloAnticipo.Error);
+        Assert.Contains("adelantos", soloAnticipo.Error);
     }
 
     // ── AC-03-8: no regresión de Caja, stock, costo e IVA ───────────────

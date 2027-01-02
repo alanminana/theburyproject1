@@ -151,7 +151,7 @@ namespace TheBuryProject.ViewModels
         public int Id { get; init; }
         /// <summary>true para un adelanto (anticipo); false para una nota de crédito.</summary>
         public bool EsAdelanto { get; init; }
-        /// <summary>«la nota de crédito NC-1» o «el adelanto del 15/12/2026».</summary>
+        /// <summary>«la nota de crédito NC-1» o «el adelanto n.º 8 del 15/12/2026».</summary>
         public string Nombre { get; init; } = string.Empty;
         public string ProveedorNombre { get; init; } = string.Empty;
         public decimal Disponible { get; init; }
@@ -175,12 +175,12 @@ namespace TheBuryProject.ViewModels
             return new()
             {
                 Accion = "AplicarAnticipo", Id = a.Id, EsAdelanto = true,
-                Nombre = "el adelanto del " + CuentaPorPagarUiHelper.Fecha(a.Fecha), ProveedorNombre = a.ProveedorNombre,
+                Nombre = "el " + CuentaPorPagarUiHelper.NumeroAdelanto(a.Id).ToLowerInvariant() + " del " + CuentaPorPagarUiHelper.Fecha(a.Fecha), ProveedorNombre = a.ProveedorNombre,
                 Disponible = a.SaldoSinAplicar,
-                NoSePuede = a.Anulado ? "El anticipo está anulado: no se puede aplicar."
-                    : a.SaldoSinAplicar <= 0m ? "El anticipo no tiene saldo a favor sin aplicar." : null,
+                NoSePuede = a.Anulado ? "El adelanto está anulado: no se puede usar."
+                    : a.SaldoSinAplicar <= 0m ? "El adelanto no tiene saldo a favor sin usar." : null,
                 AccionDelSaldo = "Anticipo", TextoMiga = CuentaPorPagarUiHelper.NumeroAdelanto(a.Id) + " del " + CuentaPorPagarUiHelper.Fecha(a.Fecha),
-                TextoVolverAlSaldo = "Volver al anticipo",
+                TextoVolverAlSaldo = "Volver al adelanto",
                 Pendientes = vm.Pendientes, Imputaciones = vm.Imputaciones, ClaveIdempotencia = vm.ClaveIdempotencia, Reciente = vm.Reciente
             };
         }

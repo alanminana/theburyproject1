@@ -547,10 +547,10 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("proveedores-cuentas-vencidos"), "Vencidas",
                         "«Por pagar» y «Vencidas» dicen cuántos comprobantes hay. Tocá «Vencidas» para ver solo lo que ya venció, primero lo que venció antes. «Todas» vuelve a la lista entera.",
                         AccionPaso.Tocar, Navega: true),
-                    new(Ancla("proveedores-cuentas-mas-filtros"), "Más filtros", "Para elegir un proveedor, tocá «Más filtros».", AccionPaso.Tocar),
-                    new("#cxp-filtros", "Proveedor, tipo y fechas",
-                        "Elegí el «Proveedor», el «Tipo», el «Estado» o las fechas de vencimiento, o marcá «Notas de crédito sin usar». «Aplicar filtros» muestra la lista. El recorrido termina acá.",
-                        AccionPaso.Completar)
+                    // «Más filtros» se explica sin abrirlo: el panel es un popover (capa superior) y, en un celular, el globo del recorrido
+                    // quedaba debajo de él (Driver.js solo sube el globo a la capa superior dentro de un <dialog>). Como en Clientes.
+                    new(Ancla("proveedores-cuentas-mas-filtros"), "Más filtros",
+                        "En «Más filtros» elegís el «Proveedor», el «Tipo», el «Estado» o las fechas de vencimiento, o marcás «Notas de crédito sin usar». «Aplicar filtros» muestra la lista. El recorrido termina acá.")
                 ]),
             new("proveedores-cuenta-corriente", "Ver la cuenta corriente de un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
                 [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaProveedorContexto, VistaEstadoCuenta],

@@ -364,7 +364,7 @@ namespace TheBuryProject.Controllers
             var anticipo = await _service.ObtenerAnticipoAsync(anticipoId);
             var aplicacion = anticipo?.Aplicaciones.FirstOrDefault(a => a.Id == id);
             Avisar(resultado, aplicacion is not null
-                ? $"Anulaste la aplicación del anticipo a la factura {aplicacion.ComprobanteNumero} de {anticipo!.ProveedorNombre}: los saldos fueron restituidos."
+                ? $"Anulaste la aplicación del adelanto a la factura {aplicacion.ComprobanteNumero} de {anticipo!.ProveedorNombre}: los saldos fueron restituidos."
                 : "Anulaste la aplicación: los saldos fueron restituidos.");
             return aplicacion is not null
                 ? IrConLaVuelta(nameof(Anticipo), anticipoId, returnUrl)

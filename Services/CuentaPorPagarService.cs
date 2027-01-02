@@ -183,7 +183,7 @@ namespace TheBuryProject.Services
                 var aplicado = await CalcularAplicadoAsync(new[] { comprobanteId });
                 if (aplicado.GetValueOrDefault(comprobanteId) > 0m)
                     return ResultadoCxp.Falla(
-                        "No se puede anular un comprobante con pagos, anticipos o notas de crédito aplicados. Anulá primero esas imputaciones.");
+                        "No se puede anular un comprobante con pagos, adelantos o notas de crédito aplicados. Anulá primero esas imputaciones.");
 
                 Auditar("AnularComprobante", $"Comprobante:{comprobanteId}", $"{comprobante.Tipo} {comprobante.NumeroComprobante} anulado por {usuario}: {motivoLimpio}");
                 comprobante.Estado = EstadoComprobanteProveedor.Anulado;

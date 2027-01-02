@@ -237,7 +237,7 @@ public partial class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicatio
         var sobreAplicar = await PostFormAsync(operador, $"/CuentaPorPagar/AplicarAnticipo/{anticipoId}", ("claveIdempotencia", "aplic2-" + prov),
             ("imputaciones[0].ComprobanteId", f2.ToString()), ("imputaciones[0].Monto", "100"));
         Assert.Equal(HttpStatusCode.OK, sobreAplicar.StatusCode);
-        Assert.Contains("supera el saldo a favor del anticipo", WebUtility.HtmlDecode(await sobreAplicar.Content.ReadAsStringAsync()));
+        Assert.Contains("supera el saldo a favor del adelanto", WebUtility.HtmlDecode(await sobreAplicar.Content.ReadAsStringAsync()));
 
         await using (var ctx = await NuevoContextoAsync())
         {
@@ -378,7 +378,7 @@ public partial class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicatio
         Assert.Equal(HttpStatusCode.Redirect, (await PostFormAsync(operador, "/CuentaPorPagar/Pagar", Campos(f1, "chq-a-" + prov))).StatusCode);
         var segundo = await PostFormAsync(operador, "/CuentaPorPagar/Pagar", Campos(f2, "chq-b-" + prov));
         Assert.Equal(HttpStatusCode.OK, segundo.StatusCode);
-        Assert.Contains("ya respalda otro pago o anticipo vigente", WebUtility.HtmlDecode(await segundo.Content.ReadAsStringAsync()));
+        Assert.Contains("ya respalda otro pago o adelanto vigente", WebUtility.HtmlDecode(await segundo.Content.ReadAsStringAsync()));
         await using var ctx2 = await NuevoContextoAsync();
         Assert.Equal(1, await ctx2.PagosProveedor.CountAsync(p => p.ChequeId == chequeId && !p.Anulado));
         Assert.Equal(500m, (await LeerComprobanteAsync(f2)).SaldoPendiente);

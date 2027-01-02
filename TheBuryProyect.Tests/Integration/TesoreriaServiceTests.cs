@@ -552,7 +552,7 @@ public class TesoreriaServiceTests : IDisposable
         Assert.True((await _cxp.AplicarAnticipoAsync(anticipo, Aplica((f, 100m)), null, "t")).Ok);
 
         Assert.Contains("motivo", (await _cxp.AnularAnticipoAsync(anticipo, null, "t")).Error);
-        Assert.Contains("aplicaciones vigentes", (await _cxp.AnularAnticipoAsync(anticipo, "error", "t")).Error);
+        Assert.Contains("ya se usó en facturas", (await _cxp.AnularAnticipoAsync(anticipo, "error", "t")).Error);
 
         var aplicacion = (await _cxp.ObtenerAnticipoAsync(anticipo))!.Aplicaciones.Single().Id;
         Assert.True((await _cxp.AnularAplicacionAnticipoAsync(aplicacion, "revertir", "t")).Ok);
@@ -651,7 +651,7 @@ public class TesoreriaServiceTests : IDisposable
         Assert.True(pago.Ok, pago.Error);
         var comoAnticipo = await _cxp.RegistrarAnticipoAsync(Anticipo(prov.Id, 500m, origen, cheque), "t");
         Assert.False(comoAnticipo.Ok);
-        Assert.Contains("ya respalda otro pago o anticipo vigente", comoAnticipo.Error);
+        Assert.Contains("ya respalda otro pago o adelanto vigente", comoAnticipo.Error);
         Assert.Empty(await _cxp.ObtenerChequesAsync(prov.Id)); // ya no se ofrece
 
         Assert.True((await _cxp.AnularPagoAsync(pago.Id!.Value, "error de carga", "t")).Ok);
