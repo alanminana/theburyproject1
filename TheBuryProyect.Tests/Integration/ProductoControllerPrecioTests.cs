@@ -1337,7 +1337,9 @@ public class ProductoControllerPrecioTests : IDisposable
         Assert.Contains("puedeGestionarUnidades && diferenciaPositiva", html);
         Assert.DoesNotContain("Total unidades activas", html);
         Assert.Contains("asp-controller=\"MovimientoStock\" asp-action=\"Kardex\"", html);
-        Assert.Contains("asp-controller=\"Catalogo\" asp-action=\"Index\"", html);
+        // «‹ Volver a Inventario» común (Shared/_Volver), a la lista con su filtro (data-volver-lista, inventario-ui.js).
+        Assert.Contains("new VolverAlLugar(Url.Action(\"Index\", \"Catalogo\")!, \"Volver a Inventario\")", html);
+        Assert.Contains("data-volver-lista", html);
         Assert.DoesNotContain("ConciliarStockUnidades", html);
         Assert.DoesNotContain(">Conciliar stock agregado<", html);
         Assert.Contains("AjustarStockAgregadoAUnidadesFisicas", html);
