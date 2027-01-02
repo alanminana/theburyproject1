@@ -248,7 +248,7 @@ public partial class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicatio
         Assert.Equal(250m, (await LeerComprobanteAsync(f2)).SaldoPendiente);
         var detalle = await (await operador.GetAsync($"/CuentaPorPagar/Anticipo/{anticipoId}")).Content.ReadAsStringAsync();
         Assert.Contains("Facturas a las que se aplicó", detalle);
-        Assert.DoesNotContain("Anular anticipo", detalle); // el operador no tiene cuentasporpagar.cancel
+        Assert.DoesNotContain("Anular adelanto", detalle); // el operador no tiene cuentasporpagar.cancel
 
         AssertDenegado(await PostFormAsync(operador, $"/CuentaPorPagar/AnularAnticipo/{anticipoId}", ("motivo", "x")));
         int aplicacionId;
@@ -347,7 +347,7 @@ public partial class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicatio
         var sinOrigen = await PostFormAsync(operador, "/CuentaPorPagar/Pagar", ("ProveedorId", prov.ToString()), ("Fecha", "2026-11-01"),
             ("Medio", "Efectivo"), ("Monto", "100"), ("Imputaciones[0].ComprobanteId", f.ToString()), ("Imputaciones[0].Monto", "100"));
         Assert.Equal(HttpStatusCode.OK, sinOrigen.StatusCode);
-        Assert.Contains("origen de los fondos", WebUtility.HtmlDecode(await sinOrigen.Content.ReadAsStringAsync()));
+        Assert.Contains("cuenta de donde sale", WebUtility.HtmlDecode(await sinOrigen.Content.ReadAsStringAsync()));
         await using (var ctx = await NuevoContextoAsync())
             Assert.Equal(0, await ctx.PagosProveedor.CountAsync(p => p.ProveedorId == prov));
     }
@@ -632,7 +632,7 @@ public partial class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicatio
         Assert.Equal(EstadoComprobanteProveedor.Pagado, (await LeerComprobanteAsync(ncId)).Estado);
 
         // Las pantallas muestran lo mismo, en formato argentino y con el comprobante vencido señalado.
-        var estadoCuenta = await (await client.GetAsync($"/CuentaPorPagar/EstadoCuenta?proveedorId={prov}")).Content.ReadAsStringAsync();
+        var estadoCuenta = await (await client.GetAsync($"/CuentaPorPagar/EstadoCuenta?proveedorId={prov}&periodo=todo")).Content.ReadAsStringAsync();
         Assert.Contains("710,00", estadoCuenta);
         Assert.Contains("1.210,00", estadoCuenta);
         Assert.DoesNotContain("1,210.00", estadoCuenta);
@@ -776,9 +776,9 @@ public partial class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicatio
             ("ClaveIdempotencia", "rant-" + prov), ("Fecha", "2026-11-01"), ("Monto", "500"), ("OrigenFondosId", _origenId.ToString()), ("Medio", "Transferencia")));
 
         html = await HtmlAsync(operador, $"/CuentaPorPagar/Anticipar?proveedorId={prov}");
-        Assert.Matches($@"^{Hace} registraste un anticipo de \$ 500,00 a este proveedor \(ver el anticipo\)\. Si es otro anticipo, seguí\.$", AvisoReciente(html));
+        Assert.Matches($@"^{Hace} registraste un adelanto de \$ 500,00 a este proveedor \(ver el adelanto\)\. Si es otro adelanto, seguí\.$", AvisoReciente(html));
         Assert.Contains($"href=\"/CuentaPorPagar/Anticipo/{anticipoId}\"", html);
-        Assert.Matches($@"^{Hace} registraste un anticipo de \$ 500,00 a este proveedor \(ver el anticipo\)\. Si es otro pago, seguí\.$",
+        Assert.Matches($@"^{Hace} registraste un adelanto de \$ 500,00 a este proveedor \(ver el adelanto\)\. Si es otro pago, seguí\.$",
             AvisoReciente(await HtmlAsync(operador, $"/CuentaPorPagar/Pagar?proveedorId={prov}")));
     }
 
@@ -802,7 +802,7 @@ public partial class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicatio
             ("imputaciones[0].ComprobanteId", f1.ToString()), ("imputaciones[0].Monto", "100"),
             ("imputaciones[1].ComprobanteId", f2.ToString()), ("imputaciones[1].Monto", "150"))).StatusCode);
         html = await HtmlAsync(operador, aplicar);
-        Assert.Matches($@"^{Hace} aplicaste \$ 250,00 de este anticipo a las facturas RAP-1 y RAP-2 \(ver lo aplicado\)\. Si es otra aplicación, seguí\.$", AvisoReciente(html));
+        Assert.Matches($@"^{Hace} aplicaste \$ 250,00 de este adelanto a las facturas RAP-1 y RAP-2 \(ver lo aplicado\)\. Si es otra aplicación, seguí\.$", AvisoReciente(html));
         Assert.Contains($"href=\"/CuentaPorPagar/Anticipo/{anticipoId}\"", html);
 
         var imputar = $"/CuentaPorPagar/ImputarNotaCredito/{nc}";

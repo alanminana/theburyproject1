@@ -217,7 +217,7 @@ public partial class CuentaPorPagarHttpTests
 
         // Tanda 7: las cuentas se cargan en la ventana de Pagos hechos; su formulario vuelve a la lista de cuentas con el período.
         var listado = await HtmlAsync(client, origen);
-        Assert.Contains($"name=\"returnUrl\" value=\"{WebUtility.HtmlEncode(origen + "&cuentas=lista")}\"", listado);
+        Assert.Contains($"name=\"returnUrl\" value=\"{origen}&cuentas=lista\"", listado);
         // Las direcciones de antes abren esa ventana y conservan el período.
         Assert.Equal(origen + "&cuentas=nueva", DestinoRedireccion(await client.GetAsync("/Tesoreria/Crear?returnUrl=" + Uri.EscapeDataString(origen))));
 

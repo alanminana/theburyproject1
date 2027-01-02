@@ -128,20 +128,6 @@ namespace TheBuryProject.ViewModels
         public AvisoOperacionRecienteViewModel? Reciente { get; set; }
     }
 
-    public class TesoreriaIndexViewModel
-    {
-        public ResumenTesoreria Resumen { get; set; } = new();
-        public List<OrigenFondosItem> Origenes { get; set; } = new();
-        public bool PuedeConfigurar { get; set; }
-    }
-
-    public class OrigenFondosFormViewModel
-    {
-        public OrigenFondosRequest Datos { get; set; } = new();
-        public bool EsEdicion => Datos.Id.HasValue;
-        public int Movimientos { get; set; }
-    }
-
     public class ImputarNotaCreditoViewModel
     {
         public ComprobanteProveedorItem NotaCredito { get; set; } = new();
@@ -193,7 +179,7 @@ namespace TheBuryProject.ViewModels
                 Disponible = a.SaldoSinAplicar,
                 NoSePuede = a.Anulado ? "El anticipo está anulado: no se puede aplicar."
                     : a.SaldoSinAplicar <= 0m ? "El anticipo no tiene saldo a favor sin aplicar." : null,
-                AccionDelSaldo = "Anticipo", TextoMiga = "Anticipo del " + CuentaPorPagarUiHelper.Fecha(a.Fecha),
+                AccionDelSaldo = "Anticipo", TextoMiga = CuentaPorPagarUiHelper.NumeroAdelanto(a.Id) + " del " + CuentaPorPagarUiHelper.Fecha(a.Fecha),
                 TextoVolverAlSaldo = "Volver al anticipo",
                 Pendientes = vm.Pendientes, Imputaciones = vm.Imputaciones, ClaveIdempotencia = vm.ClaveIdempotencia, Reciente = vm.Reciente
             };
@@ -225,8 +211,6 @@ namespace TheBuryProject.ViewModels
     {
         public EstadoCuentaProveedor Cuenta { get; set; } = new();
         public List<ComprobanteProveedorItem> Pendientes { get; set; } = new();
-        public List<PagoProveedorItem> Pagos { get; set; } = new();
-        public List<AnticipoProveedorItem> Anticipos { get; set; } = new();
         public bool PuedeRegistrarComprobantes { get; set; }
         public bool PuedeRegistrarPagos { get; set; }
         /// <summary>«Le debés» con el proveedor (S-02): la misma cifra que el saldo neto de la cuenta corriente.</summary>
@@ -319,7 +303,7 @@ namespace TheBuryProject.ViewModels
             De(operacion, usuarioActual, "Si es otro pago, seguí.");
 
         public static AvisoOperacionRecienteViewModel? AlAnticipar(OperacionRecienteCxp? operacion, string? usuarioActual) =>
-            De(operacion, usuarioActual, "Si es otro anticipo, seguí.");
+            De(operacion, usuarioActual, "Si es otro adelanto, seguí.");
 
         public static AvisoOperacionRecienteViewModel? AlAplicar(OperacionRecienteCxp? operacion, string? usuarioActual) =>
             De(operacion, usuarioActual, "Si es otra aplicación, seguí.");
@@ -349,12 +333,12 @@ namespace TheBuryProject.ViewModels
                 },
                 TipoOperacionRecienteCxp.Anticipo => new()
                 {
-                    Texto = $"{hace} {Quien("registraste", "registró", "se registró")} un anticipo de {monto} a este proveedor",
-                    Enlace = "ver el anticipo", Accion = "Anticipo", Id = operacion.Id, Cierre = cierre
+                    Texto = $"{hace} {Quien("registraste", "registró", "se registró")} un adelanto de {monto} a este proveedor",
+                    Enlace = "ver el adelanto", Accion = "Anticipo", Id = operacion.Id, Cierre = cierre
                 },
                 TipoOperacionRecienteCxp.AplicacionAnticipo => new()
                 {
-                    Texto = $"{hace} {Quien("aplicaste", "aplicó", "se aplicaron")} {monto} de este anticipo {AQue(operacion.Comprobantes)}",
+                    Texto = $"{hace} {Quien("aplicaste", "aplicó", "se aplicaron")} {monto} de este adelanto {AQue(operacion.Comprobantes)}",
                     Enlace = "ver lo aplicado", Accion = "Anticipo", Id = operacion.Id, Cierre = cierre
                 },
                 _ => new()

@@ -255,13 +255,13 @@ public class CuentaPorPagarUiContractTests
         var anticipar = Leer("Views", "CuentaPorPagar", "Anticipar_tw.cshtml");
 
         var bloqueo = pagar.IndexOf("else if (!Model.Origenes.Any())", StringComparison.Ordinal);
-        Assert.True(bloqueo > 0, "Pagar_tw.cshtml debe bloquear sin orígenes de fondos.");
+        Assert.True(bloqueo > 0, "Pagar_tw.cshtml debe bloquear sin cuentas de pago.");
         Assert.True(bloqueo < pagar.IndexOf("<form asp-action=\"Pagar\" method=\"post\"", StringComparison.Ordinal),
             "El bloqueo va antes del formulario del pago.");
         // Crear la primera cuenta vuelve a la pantalla por GET (recargar reenviaría un POST rechazado).
         Assert.Contains("Volver = Url.Action(\"Pagar\", new { proveedorId = Model.Proveedor.Id", pagar);
         Assert.Contains("Volver = Url.Action(\"Anticipar\", new { proveedorId = Model.Proveedor.Id", anticipar);
-        foreach (var texto in new[] { "No hay orígenes de fondos activos.", "asp-controller=\"Tesoreria\" asp-action=\"Index\"", "Ir a Tesorería" })
+        foreach (var texto in new[] { "No hay cuentas de pago activas.", "asp-controller=\"Tesoreria\" asp-action=\"Index\" asp-route-cuentas=\"lista\"", "Ir a las cuentas de pago" })
         {
             Assert.Contains(texto, pagar);
             Assert.Contains(texto, anticipar);

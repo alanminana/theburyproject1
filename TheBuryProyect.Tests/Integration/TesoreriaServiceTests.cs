@@ -224,9 +224,9 @@ public class TesoreriaServiceTests : IDisposable
 
         var sinOrigen = Pago(prov.Id, 100m, 0, null, (f, 100m));
         sinOrigen.OrigenFondosId = null;
-        Assert.Contains("origen", (await _cxp.RegistrarPagoAsync(sinOrigen, "t")).Error);
+        Assert.Contains("cuenta de donde sale", (await _cxp.RegistrarPagoAsync(sinOrigen, "t")).Error);
         Assert.Contains("no existe", (await _cxp.RegistrarPagoAsync(Pago(prov.Id, 100m, 99999, null, (f, 100m)), "t")).Error);
-        Assert.Contains("inactivo", (await _cxp.RegistrarPagoAsync(Pago(prov.Id, 100m, inactivo, null, (f, 100m)), "t")).Error);
+        Assert.Contains("inactiva", (await _cxp.RegistrarPagoAsync(Pago(prov.Id, 100m, inactivo, null, (f, 100m)), "t")).Error);
         Assert.Empty(await _context.PagosProveedor.ToListAsync());
 
         var ok = await _cxp.RegistrarPagoAsync(Pago(prov.Id, 100m, activo, null, (f, 100m)), "t");

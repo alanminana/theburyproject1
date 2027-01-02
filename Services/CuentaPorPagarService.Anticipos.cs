@@ -25,9 +25,9 @@ namespace TheBuryProject.Services
                 .Where(o => o.Id == origenFondosId && !o.IsDeleted)
                 .Select(o => new { o.Activo }).FirstOrDefaultAsync();
             if (origen is null)
-                return "El origen de fondos no existe.";
+                return "La cuenta de pago no existe.";
             if (!origen.Activo)
-                return "El origen de fondos está inactivo: elegí otro.";
+                return "La cuenta de pago está inactiva: elegí otra.";
             return null;
         }
 
@@ -102,7 +102,7 @@ namespace TheBuryProject.Services
             if (request.ChequeId.HasValue && request.Medio != MedioPagoProveedor.Cheque)
                 return ResultadoCxp.Falla("Solo un anticipo con medio Cheque puede referenciar un cheque.");
             if (request.OrigenFondosId is null or <= 0)
-                return ResultadoCxp.Falla("Elegí el origen de los fondos del anticipo.");
+                return ResultadoCxp.Falla("Elegí la cuenta de donde sale el adelanto.");
 
             var clave = RecortarOpcional(request.ClaveIdempotencia, 64);
             var referencia = RecortarOpcional(request.Referencia, 100);

@@ -57,15 +57,17 @@ async function crearProveedor(page, razonSocial) {
     return json.entity.id;
 }
 
-/** Todo pago o anticipo exige un origen de fondos activo; se crea uno propio de la corrida. */
+/** Todo pago o adelanto exige una cuenta de pago activa; se crea una propia de la corrida, en la ventana de «Pagos hechos» (tanda 7). */
 async function crearOrigen(page, sufijo) {
-    await page.goto('/Tesoreria/Crear', { waitUntil: 'domcontentloaded' });
-    await page.locator('#Codigo').fill(`E2E-AR-${sufijo}`);
-    await page.locator('#Nombre').fill(`Origen E2E atras ${sufijo}`);
-    await page.getByRole('radio', { name: 'Cuenta bancaria' }).check();
-    await page.getByRole('button', { name: 'Guardar' }).click();
-    await expect(page).toHaveURL(/\/Tesoreria$/);
-    await expect(page.getByText('Origen de fondos creado.')).toBeVisible();
+    await page.goto('/Tesoreria?cuentas=nueva', { waitUntil: 'domcontentloaded' });
+    const ventana = page.getByRole('dialog', { name: 'Nueva cuenta de pago' });
+    await expect(ventana).toBeVisible();
+    await ventana.getByLabel('Nombre', { exact: true }).fill(`Origen E2E atras ${sufijo}`);
+    await ventana.getByLabel('Código', { exact: true }).fill(`E2E-AR-${sufijo}`);
+    await ventana.getByRole('radio', { name: 'Cuenta bancaria' }).check();
+    await ventana.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page).toHaveURL(/cuentas=lista/);
+    await expect(page.getByText('Cuenta de pago creada.').first()).toBeVisible();
     return `Origen E2E atras ${sufijo}`;
 }
 
@@ -194,12 +196,13 @@ test.describe('Cuentas por pagar - volver con «Atrás» y reenviar no duplica (
 
         await volverYReenviar(page, failures, {
             formulario, clave: 'input[name="ClaveIdempotencia"]', claveAnterior,
-            importes: '#Monto', boton: 'Registrar adelanto', aviso: 'ver el anticipo',
+            importes: '#Monto', boton: 'Registrar adelanto', aviso: 'ver el adelanto',
             yaRegistrado: new RegExp(`/CuentaPorPagar/Anticipo/${anticipoId}$`),
         });
 
+        // Tanda 7: el adelanto con saldo está en «A favor sin usar», elija el período que elija.
         await page.goto(`/CuentaPorPagar/EstadoCuenta?proveedorId=${proveedorId}`, { waitUntil: 'domcontentloaded' });
-        await expect(page.getByRole('region', { name: 'Anticipos al proveedor' }).locator('tbody tr')).toHaveCount(1);
+        await expect(page.getByRole('region', { name: 'Lo que tenés a favor sin usar' }).locator('tbody tr')).toHaveCount(1);
         expectNoFailures(failures);
     });
 
@@ -235,7 +238,7 @@ test.describe('Cuentas por pagar - volver con «Atrás» y reenviar no duplica (
         });
 
         await page.goto(`/CuentaPorPagar/Anticipo/${anticipoId}`, { waitUntil: 'domcontentloaded' });
-        await expect(page.getByRole('region', { name: 'Aplicaciones del anticipo' }).locator('tbody tr')).toHaveCount(1);
+        await expect(page.getByRole('region', { name: 'Aplicaciones del adelanto' }).locator('tbody tr')).toHaveCount(1);
         expectNoFailures(failures);
     });
 

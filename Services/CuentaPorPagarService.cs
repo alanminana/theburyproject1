@@ -213,7 +213,7 @@ namespace TheBuryProject.Services
             if (request.ChequeId.HasValue && request.Medio != MedioPagoProveedor.Cheque)
                 return ResultadoCxp.Falla("Solo un pago con medio Cheque puede referenciar un cheque.");
             if (request.OrigenFondosId is null or <= 0)
-                return ResultadoCxp.Falla("Elegí el origen de los fondos del pago.");
+                return ResultadoCxp.Falla("Elegí la cuenta de donde sale el pago.");
 
             var (imputaciones, errorImputaciones) = NormalizarImputaciones(request.Imputaciones);
             if (errorImputaciones is not null)

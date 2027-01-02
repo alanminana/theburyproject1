@@ -306,8 +306,8 @@ namespace TheBuryProject.Controllers
         {
             var resultado = await _service.AnularAnticipoAsync(id, motivo, _currentUser.GetUsername());
             Avisar(resultado, await AnticipoAsync(id) is { } anticipo
-                ? CuentaPorPagarUiHelper.Frase($"Anulaste el anticipo de {CuentaPorPagarUiHelper.Moneda(anticipo.Monto)} a {anticipo.ProveedorNombre}")
-                : "Anulaste el anticipo.");
+                ? CuentaPorPagarUiHelper.Frase($"Anulaste el adelanto de {CuentaPorPagarUiHelper.Moneda(anticipo.Monto)} a {anticipo.ProveedorNombre}")
+                : "Anulaste el adelanto.");
             return IrConLaVuelta(nameof(Anticipo), id, returnUrl);
         }
 
