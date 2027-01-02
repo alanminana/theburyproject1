@@ -14,6 +14,13 @@
  * - Con éxito: la cuenta se agrega al <select> con el id de data-tes-nueva-cuenta (arriba, después de «Elegí…»), queda elegida, el
  *   select avisa con change, el diálogo se cierra, el foco va al select y la región data-tes-nueva-cuenta-aviso lo anuncia. Si el
  *   select no está (no había cuentas activas), se recarga la página.
+ * - Tanda 7 de Proveedores, «Cuentas de pago» de «Pagos hechos» (dialog[data-tes-nueva-cuenta-pagina]): el mismo diálogo da de alta y
+ *   edita, y se envía como una página (sin X-Requested-With). Antes de enviar se avisa lo que falta y el botón queda ocupado; el servidor
+ *   vuelve a la lista con el aviso o dibuja otra vez este diálogo con lo escrito y su error (data-tes-nueva-cuenta-resumen, con el foco).
+ *   Un código ya escrito (al editar o en un rechazo) no se reemplaza por el sugerido. Cancelar la edición vuelve a los datos guardados.
+ *   dialog[data-tes-nueva-cuenta-al-cargar] se abre al cargar en lugar de la lista (dialog[data-dialogo-al-cargar], que shared-ui.js
+ *   abriría), y la lista se abre al cerrarlo, con el foco en su botón. Abrir las dos sin que la persona toque nada las agrupa: un solo
+ *   Esc cerraría las dos (CloseWatcher).
  */
 (function () {
     'use strict';
@@ -77,9 +84,13 @@
         const guardar = form.querySelector('[data-tes-nueva-cuenta-guardar]');
         const textoGuardar = guardar.querySelector('[data-tes-nueva-cuenta-guardar-texto]');
         const textoOriginal = textoGuardar.textContent;
-        let codigoPropio = false;
+        const enPagina = dialogo.hasAttribute('data-tes-nueva-cuenta-pagina');
+        const esEdicion = !!form.querySelector('input[type="hidden"][name="Id"]');
+        // Un código que ya vino escrito (al editar o en un rechazo del servidor) es de la persona: el nombre no lo reemplaza.
+        let codigoPropio = codigo.value !== '';
         let ocupado = false;
-        let resumen = null;
+        // El resumen que dibujó el servidor al rechazar un envío como página; al corregir o volver a enviar se va como el propio.
+        let resumen = form.querySelector('[data-tes-nueva-cuenta-resumen]');
 
         // ── Errores: junto a cada campo (.erp-campo__error, ya en su aria-describedby) y todos arriba ──
         const grupo = campo => (campo.type === 'radio'
@@ -254,15 +265,54 @@
 
         form.addEventListener('submit', e => {
             if (e.defaultPrevented) { return; }
-            e.preventDefault();
-            if (ocupado) { return; }
+            if (ocupado) {
+                e.preventDefault();
+                return;
+            }
             const faltan = [nombre, codigo].filter(c => c.validity.valueMissing);
             if (faltan.length) {
+                e.preventDefault();
                 mostrarErrores(faltan.map(c => ({ campo: c, enCampo: 'Completalo.', enResumen: `${etiqueta(c)}: completalo.` })));
                 return;
             }
             limpiarErrores();
+            if (enPagina) {
+                // «Cuentas de pago»: el navegador envía el formulario y el servidor responde con la página.
+                ocupar(true);
+                return;
+            }
+            e.preventDefault();
             enviar();
+        });
+
+        // Volver con «Atrás» a una página guardada en memoria (bfcache): el botón no queda ocupado.
+        window.addEventListener('pageshow', e => {
+            if (e.persisted && ocupado) { ocupar(false); }
+        });
+
+        // Un rechazo del servidor dibuja lo que se escribió como valor del campo, así que form.reset() volvería a eso: lo guardado viene
+        // aparte (script[data-tes-guardado]) y, al cerrar, pasa a ser el valor de partida de cada campo.
+        const guardado = form.querySelector('script[data-tes-guardado]');
+        function volverALoGuardado() {
+            let datos;
+            try { datos = JSON.parse(guardado.textContent || '{}'); } catch { return; }
+            Array.from(form.elements).forEach(el => {
+                if (!(el instanceof HTMLInputElement) || !(el.name.toLowerCase() in datos)) { return; }
+                const valor = datos[el.name.toLowerCase()];
+                if (el.type === 'checkbox') { el.defaultChecked = valor === true; }
+                else if (el.type === 'radio') { el.defaultChecked = el.value === String(valor); }
+                else if (el.type !== 'hidden') { el.defaultValue = valor == null ? '' : String(valor); }
+            });
+            guardado.remove();
+        }
+
+        // Cancelar una edición: la próxima vez se abre con los datos guardados, no con lo que se dejó a medio cambiar.
+        dialogo.addEventListener('close', () => {
+            if (!esEdicion || ocupado) { return; }
+            if (guardado && guardado.isConnected) { volverALoGuardado(); }
+            form.reset();
+            limpiarErrores();
+            codigoPropio = codigo.value !== '';
         });
 
         // Mientras guarda no se cierra: la respuesta tiene que llegar al diálogo.
@@ -285,7 +335,24 @@
         if (dialogo instanceof HTMLDialogElement) {
             conectar(dialogo, contenedor.getAttribute('data-tes-nueva-cuenta'), contenedor.querySelector('[data-tes-nueva-cuenta-aviso]'),
                 contenedor.getAttribute('data-tes-nueva-cuenta-volver'));
+            if (dialogo.hasAttribute('data-tes-nueva-cuenta-al-cargar')) { abrirAlCargar(dialogo, boton); }
         }
+    }
+
+    // En lugar de la lista que pide abrirse al cargar (si hay), que se abre al cerrar este diálogo con el foco en el botón que lo abre.
+    // Las dos abiertas a la vez sin un gesto de la persona quedan en un mismo grupo del navegador y un Esc cerraría las dos.
+    function abrirAlCargar(dialogo, boton) {
+        const lista = document.querySelector('dialog[data-dialogo-al-cargar]');
+        if (lista instanceof HTMLDialogElement && lista !== dialogo) {
+            lista.removeAttribute('data-dialogo-al-cargar'); // shared-ui.js ya no la abre al cargar
+            if (lista.open) { lista.close(); }
+            dialogo.addEventListener('close', () => {
+                if (lista.open) { return; }
+                lista.showModal();
+                boton.focus();
+            }, { once: true });
+        }
+        if (!dialogo.open) { dialogo.showModal(); }
     }
 
     function iniciarTodos() {

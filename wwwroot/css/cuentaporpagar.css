@@ -10,6 +10,12 @@
     border-bottom: 1px solid var(--pal-neutral-800);
 }
 
+/* «Le debés» y sus cifras piden su lugar antes de ponerse al lado de los botones: en un celular pasan arriba, con el renglón
+   entero, en lugar de apretarse hasta una letra por línea. */
+.cxp-listado__resumen > .erp-encabezado > .erp-datos {
+    flex: 1 1 20rem;
+}
+
 /* Hasta 1536 px (1366 con la barra lateral abierta) la tabla no entra con sus ocho columnas: la emisión pasa debajo del número,
    «Más» va sin la flecha y las celdas se acercan, como hace erp-listado.css por debajo de 1280 px y la orden de compra. */
 @media (640px <= width < 1536px) {
@@ -40,6 +46,31 @@
         margin-top: .25rem;
         white-space: nowrap;
     }
+}
+
+/* Tanda 7: el proveedor de la fila. Con proveedores.view es un enlace a su ficha, por encima del enlace del número que cubre la fila
+   (como los botones de .erp-listado__acciones). Un nombre largo baja de renglón dentro de su columna y corta una palabra solo si
+   sola no entra: la columna no se angosta por debajo de su palabra más larga (con «anywhere», a 200 % quedaba «Distribuido-ra») y,
+   si así la tabla no entra en un lugar angosto, erp-table-cards.js la pasa a tarjetas. */
+.cxp-listado__proveedor {
+    overflow-wrap: break-word;
+}
+
+a.cxp-listado__proveedor {
+    position: relative;
+    z-index: 1;
+}
+
+/* La columna por la que va la lista (aria-sort solo en esa): una flecha que no se lee, porque el sentido ya lo dice aria-sort. */
+.cxp-tabla > thead th[aria-sort]::after {
+    content: "\2191";
+    content: "\2191" / "";
+    margin-inline-start: .25rem;
+}
+
+.cxp-tabla > thead th[aria-sort="descending"]::after {
+    content: "\2193";
+    content: "\2193" / "";
 }
 
 /* ---------- Tablas del módulo --------------------------------------------------------------- */

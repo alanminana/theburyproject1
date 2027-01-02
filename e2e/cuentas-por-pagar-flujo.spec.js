@@ -98,15 +98,18 @@ async function registrarComprobante(page, proveedorId, { tipo, numero, emision, 
     return Number(page.url().match(/(?:Detalle|ImputarNotaCredito)\/(\d+)/)[1]);
 }
 
-/** D-03 Tesoreria: todo pago o anticipo nuevo exige un origen de fondos activo; se crea uno propio de la corrida. */
+/** D-03 Tesoreria: todo pago o adelanto nuevo exige una cuenta de pago activa; se crea una propia de la corrida, en la ventana de
+ *  «Pagos hechos» (tanda 7: /Tesoreria/Crear ya no es una página, redirige a esa ventana). */
 async function crearOrigen(page, sufijo) {
-    await page.goto('/Tesoreria/Crear', { waitUntil: 'domcontentloaded' });
-    await page.locator('#Codigo').fill(`E2E-${sufijo}`);
-    await page.locator('#Nombre').fill(`Origen E2E ${sufijo}`);
-    await page.getByRole('radio', { name: 'Cuenta bancaria' }).check();
-    await page.getByRole('button', { name: 'Guardar' }).click();
-    await expect(page).toHaveURL(/\/Tesoreria$/);
-    await expect(page.getByText('Origen de fondos creado.')).toBeVisible();
+    await page.goto('/Tesoreria?cuentas=nueva', { waitUntil: 'domcontentloaded' });
+    const ventana = page.getByRole('dialog', { name: 'Nueva cuenta de pago' });
+    await expect(ventana).toBeVisible();
+    await ventana.getByLabel('Nombre', { exact: true }).fill(`Origen E2E ${sufijo}`);
+    await ventana.getByLabel('Código', { exact: true }).fill(`E2E-${sufijo}`);
+    await ventana.getByRole('radio', { name: 'Cuenta bancaria' }).check();
+    await ventana.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page).toHaveURL(/cuentas=lista/);
+    await expect(page.getByText('Cuenta de pago creada.').first()).toBeVisible();
     return `Origen E2E ${sufijo}`;
 }
 
@@ -167,7 +170,7 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
         await expect(faltan).toBeVisible();
         await expect(faltan.locator('li')).toHaveCount(2);
         await expect(faltan).toContainText('Fecha del pago');
-        await expect(faltan).toContainText('Origen de los fondos');
+        await expect(faltan).toContainText('Cuenta de donde sale');
         await expect(page).toHaveURL(/\/CuentaPorPagar\/Pagar\?/);
         await page.locator('#Fecha').fill(fechaPago);
         await page.locator('#OrigenFondosId').selectOption({ label: origen });
@@ -232,10 +235,10 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
         await expect(page.getByText(/Vencido hace \d+ días/).first()).toBeVisible();
 
         // Estado de cuenta: saldo neto = 1.210 - 100 (NC) - 400 (pago) = 710 y movimientos presentes.
-        await page.goto(`/CuentaPorPagar/EstadoCuenta?proveedorId=${proveedorId}`, { waitUntil: 'domcontentloaded' });
+        await page.goto(`/CuentaPorPagar/EstadoCuenta?proveedorId=${proveedorId}&periodo=todo`, { waitUntil: 'domcontentloaded' });
         await expect(page.getByRole('region', { name: 'Movimientos del estado de cuenta' })).toBeVisible();
         await expect(page.getByText(`Factura A-E2E-${sufijo}`).first()).toBeVisible();
-        await expect(page.getByText(/Pago por transferencia/).first()).toBeVisible();
+        await expect(page.getByText(/Pago n\.º \d+/).first()).toBeVisible();
         await expect(page.locator('dl').getByText(/710,00/).first()).toBeVisible();
 
         // Antiguedad: el saldo de 710 esta en el tramo "Vencido +60 dias".
@@ -255,8 +258,8 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
         await expect(page.getByText(/Transferencia rechazada por el banco/)).toBeVisible();
         await page.goto(`/CuentaPorPagar/Detalle/${facturaId}`, { waitUntil: 'domcontentloaded' });
         await expect(page.getByText(/1\.110,00/).first()).toBeVisible();
-        await page.goto(`/CuentaPorPagar/EstadoCuenta?proveedorId=${proveedorId}`, { waitUntil: 'domcontentloaded' });
-        await expect(page.getByText(/Anulación de pago/).first()).toBeVisible();
+        await page.goto(`/CuentaPorPagar/EstadoCuenta?proveedorId=${proveedorId}&periodo=todo`, { waitUntil: 'domcontentloaded' });
+        await expect(page.getByText(/Anulación del pago/).first()).toBeVisible();
 
         // 6) Listado: el filtro por proveedor y "solo vencidos" encuentra la factura; ningun desborde de pagina.
         await page.goto(`/CuentaPorPagar?ProveedorId=${proveedorId}&SoloVencidos=true`, { waitUntil: 'domcontentloaded' });
@@ -279,7 +282,7 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
         await expect(page.locator('[data-cxp-vacio]')).toContainText('no tiene comprobantes con saldo pendiente');
         await expectSinDesbordeHorizontal(page);
 
-        await page.goto(`/CuentaPorPagar/EstadoCuenta?proveedorId=${proveedorId}`, { waitUntil: 'domcontentloaded' });
+        await page.goto(`/CuentaPorPagar/EstadoCuenta?proveedorId=${proveedorId}&periodo=todo`, { waitUntil: 'domcontentloaded' });
         await expect(page.locator('[data-cxp-vacio]')).toBeVisible();
         await expectSinDesbordeHorizontal(page);
 
@@ -356,8 +359,8 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
 
         await page.goto(`/CuentaPorPagar/Detalle/${f1}`, { waitUntil: 'domcontentloaded' });
         await expect(page.getByText('Pagada', { exact: true }).first()).toBeVisible();
-        await page.goto(`/CuentaPorPagar/EstadoCuenta?proveedorId=${proveedorId}`, { waitUntil: 'domcontentloaded' });
-        await expect(page.getByText(/Anticipos sin aplicar/i).first()).toBeVisible();
+        await page.goto(`/CuentaPorPagar/EstadoCuenta?proveedorId=${proveedorId}&periodo=todo`, { waitUntil: 'domcontentloaded' });
+        await expect(page.getByText(/Adelantos sin usar/i).first()).toBeVisible();
 
         // Reversion: se anulan las aplicaciones (los saldos vuelven) y luego el anticipo.
         await page.goto(anticipoUrl, { waitUntil: 'domcontentloaded' });
@@ -368,11 +371,11 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
             await detalle.getByRole('button', { name: 'Confirmar anulación' }).click();
             await expect(page.getByText(/^Anulaste la aplicación /)).toBeVisible();
         }
-        const anular = page.locator('details', { hasText: 'Anular anticipo' }).last();
+        const anular = page.locator('details', { hasText: 'Anular adelanto' }).last();
         await anular.locator('summary').click();
         await anular.locator('textarea').fill('carga duplicada');
         await anular.getByRole('button', { name: 'Confirmar anulación' }).click();
-        await expect(page.getByText(/^Anulaste el anticipo de /)).toBeVisible();
+        await expect(page.getByText(/^Anulaste el adelanto de /)).toBeVisible();
         await page.goto(`${anticipoUrl.replace('/Anticipo/', '/AplicarAnticipo/')}`, { waitUntil: 'domcontentloaded' });
         await expect(page.locator('[data-cxp-vacio]')).toContainText('está anulado');
         await expect(page.locator('[data-cxp-imputacion]')).toHaveCount(0);

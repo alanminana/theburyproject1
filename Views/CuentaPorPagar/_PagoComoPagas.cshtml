@@ -1,7 +1,7 @@
 @model PagoComoPagasVista
 @using TheBuryProject.Models.Enums
 @* «Cómo pagás», la misma columna en los dos modos de «Registrar pago» («Pagar facturas» y «Adelantar dinero»): medio, cheque emitido,
-   origen de los fondos, fecha, referencia y observaciones, con los mismos nombres de campo que esperan PagoProveedorRequest y
+   la cuenta de donde sale (OrigenFondosId), fecha, referencia y observaciones, con los mismos nombres de campo que esperan PagoProveedorRequest y
    AnticipoProveedorRequest. Va dentro del formulario de cada modo. Solo presentación: el servidor valida todo.
    - B-7: con «Efectivo», una línea avisa que el pago no sale de la Caja de ventas (la muestra cuentaporpagar.css con :has(), sin script).
    - S-03: el origen viene ordenado y rotulado por CuentaPorPagarUiHelper.OpcionesOrigen (uno solo: elegido; varios: el último que usó
@@ -58,15 +58,15 @@
         </div>
 
         <div data-ayuda-ancla="proveedores-pago-origen" class="erp-campo">
-            <label for="OrigenFondosId">Origen de los fondos</label>
+            <label for="OrigenFondosId">Cuenta de donde sale</label>
             <select id="OrigenFondosId" name="OrigenFondosId" required aria-describedby="cxp-pago-origen-ayuda" class="select-erp">
-                <option value="">Elegí un origen…</option>
+                <option value="">Elegí una cuenta…</option>
                 @foreach (var o in d.Origenes)
                 {
                     <option value="@o.Id" selected="@o.Elegida">@o.Texto</option>
                 }
             </select>
-            <p id="cxp-pago-origen-ayuda" class="erp-campo__ayuda">La cuenta o caja de Tesorería de la que sale el dinero.</p>
+            <p id="cxp-pago-origen-ayuda" class="erp-campo__ayuda">La cuenta de pago de la que sale el dinero: efectivo administrativo, una cuenta bancaria…</p>
             <partial name="~/Views/Tesoreria/_NuevoOrigenDialogo.cshtml" model='new NuevoOrigenDialogoVista("OrigenFondosId")' />
         </div>
 

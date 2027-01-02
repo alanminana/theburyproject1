@@ -1,11 +1,14 @@
 @model TheBuryProject.Services.Models.AnticipoProveedorItem
-@* C07 Anticipo a proveedor: cuánto se adelantó, cuánto queda a favor y a qué facturas se aplicó. Una sola acción principal
-   (aplicarlo); las anulaciones usan la pieza común _CxpAnular (H-22) y piden motivo. Si se llegó con una vuelta (returnUrl local,
-   S-11), «‹ Volver a …» lleva ahí; «Usar en facturas» lleva la vuelta a este anticipo. *@
+@* C07 Adelanto a proveedor («Adelanto n.º 4 a …», NumeroAdelanto; la ruta y los name siguen diciendo «anticipo»): cuánto se adelantó,
+   cuánto queda a favor y en qué facturas se usó. El proveedor abre su ficha con proveedores.view. Una sola acción principal (usarlo);
+   las anulaciones usan la pieza común _CxpAnular (H-22) y piden motivo. Si se llegó con una vuelta (returnUrl local, S-11), «‹ Volver
+   a …» lleva ahí; «Usar en facturas» lleva la vuelta a este adelanto. *@
 @{
-    ViewData["Title"] = "Anticipo del " + CuentaPorPagarUiHelper.Fecha(Model.Fecha);
+    var numero = CuentaPorPagarUiHelper.NumeroAdelanto(Model.Id);
+    ViewData["Title"] = numero + " a " + Model.ProveedorNombre;
     var puedePagar = User.TienePermiso("cuentasporpagar", "pay");
     var puedeAnular = User.TienePermiso("cuentasporpagar", "cancel");
+    var veProveedor = User.TienePermiso("proveedores", "view");
     var vuelta = Url.Vuelta(ViewData[VueltaAlLugar.Parametro] as string);
     var aca = Context.Request.DireccionActual();
 }
@@ -17,11 +20,21 @@
         <nav aria-label="Ruta de navegación" class="flex flex-wrap items-center gap-2 text-slate-400">
             <a asp-action="Index" class="erp-enlace">Cuentas por pagar</a>
             <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
-            <span aria-current="page">Anticipo del @CuentaPorPagarUiHelper.Fecha(Model.Fecha)</span>
+            <span aria-current="page">@numero</span>
         </nav>
         <div class="erp-encabezado mt-2">
             <div class="erp-encabezado__texto">
-                <h1 id="cxp-ant-titulo" class="erp-encabezado__titulo">Anticipo a @Model.ProveedorNombre</h1>
+                <h1 id="cxp-ant-titulo" class="erp-encabezado__titulo">
+                    @numero a
+                    @if (veProveedor)
+                    {
+                        <a asp-controller="Proveedor" asp-action="Details" asp-route-id="@Model.ProveedorId" class="erp-enlace">@Model.ProveedorNombre</a>
+                    }
+                    else
+                    {
+                        @Model.ProveedorNombre
+                    }
+                </h1>
                 <span class="@(Model.Anulado ? "badge-erp badge-erp-neutral" : "badge-erp badge-erp-success")">@(Model.Anulado ? "Anulado" : "Vigente")</span>
             </div>
             <div class="erp-encabezado__acciones">
@@ -46,11 +59,11 @@
         <div class="mt-4">
             <dl class="erp-datos">
                 <div class="erp-total">
-                    <dt class="erp-total__etiqueta">Saldo a favor sin aplicar</dt>
+                    <dt class="erp-total__etiqueta">Saldo a favor sin usar</dt>
                     <dd class="erp-total__importe">@CuentaPorPagarUiHelper.Moneda(Model.SaldoSinAplicar)</dd>
                 </div>
                 <div>
-                    <dt>Monto del anticipo</dt>
+                    <dt>Importe del adelanto</dt>
                     <dd>@CuentaPorPagarUiHelper.Moneda(Model.Monto)</dd>
                 </div>
                 <div>
@@ -68,7 +81,7 @@
                     </dd>
                 </div>
                 <div>
-                    <dt>Origen de los fondos</dt>
+                    <dt>Cuenta</dt>
                     <dd>@Model.OrigenFondosNombre</dd>
                 </div>
                 <div>
@@ -95,9 +108,9 @@
         <h2 id="cxp-ant-aplic-titulo" class="erp-seccion__titulo">Facturas a las que se aplicó</h2>
         @if (Model.Aplicaciones.Any())
         {
-            <div class="erp-listado__region" role="region" aria-label="Aplicaciones del anticipo" tabindex="0">
+            <div class="erp-listado__region" role="region" aria-label="Aplicaciones del adelanto" tabindex="0">
                 <table class="erp-tabla erp-listado__tabla cxp-tabla" data-erp-cards>
-                    <caption class="sr-only">Facturas a las que se aplicó el anticipo</caption>
+                    <caption class="sr-only">Facturas a las que se aplicó el adelanto</caption>
                     <thead>
                         <tr>
                             <th scope="col" data-col="numero">Comprobante</th>
@@ -145,22 +158,22 @@
         }
         else
         {
-            <p data-cxp-vacio>Este anticipo todavía no se aplicó a ninguna factura.</p>
+            <p data-cxp-vacio>Este adelanto todavía no se usó en ninguna factura.</p>
         }
     </section>
 
     @if (puedeAnular && !Model.Anulado)
     {
         <section class="erp-seccion" data-ayuda-ancla="proveedores-anticipo-anular" aria-labelledby="cxp-ant-anular-titulo">
-            <h2 id="cxp-ant-anular-titulo" class="erp-seccion__titulo">Anular el anticipo</h2>
+            <h2 id="cxp-ant-anular-titulo" class="erp-seccion__titulo">Anular el adelanto</h2>
             @if (Model.Aplicaciones.Any(a => !a.Anulada))
             {
-                <p>Este anticipo está aplicado a facturas: anulá primero esas aplicaciones para poder anularlo.</p>
+                <p>Este adelanto está usado en facturas: anulá primero esas aplicaciones para poder anularlo.</p>
             }
             else
             {
-                <partial name="_CxpAnular" model='new AnulacionCxpViewModel("AnularAnticipo", Model.Id, "Anular anticipo",
-                    "Vas a anular el anticipo de " + CuentaPorPagarUiHelper.Moneda(Model.Monto) + " a " + Model.ProveedorNombre + ". Queda como historia y deja de contar como saldo a favor; libera el cheque, si tenía.")' />
+                <partial name="_CxpAnular" model='new AnulacionCxpViewModel("AnularAnticipo", Model.Id, "Anular adelanto",
+                    "Vas a anular el adelanto de " + CuentaPorPagarUiHelper.Moneda(Model.Monto) + " a " + Model.ProveedorNombre + ". Queda como historia y deja de contar como saldo a favor; libera el cheque, si tenía.")' />
             }
         </section>
     }

@@ -5,65 +5,204 @@
    a exigir y valida todo).
    El diálogo viaja en un <template>: el botón queda dentro del formulario del pago y un formulario dentro de otro no existe en HTML (el
    navegador lo descarta y sus campos se enviarían con el pago). El script lo copia al final de <body> al cargar la página.
-   Nombre, tipo y código a la vista, con los mismos rótulos y límites que Tesoreria/Form_tw (D10 B: el código es obligatorio; se
-   sugiere a partir del nombre y se puede cambiar). La cuenta se crea activa; el orden y la descripción se cambian en Tesorería. *@
+   Nombre, tipo y código a la vista (D10 B: el código es obligatorio; se sugiere a partir del nombre y se puede cambiar). En el pago, la
+   cuenta se crea activa.
+   Tanda 7 de Proveedores: el mismo diálogo da de alta («Nueva cuenta») y edita («Editar») en «Cuentas de pago» de «Pagos hechos»
+   (Model.EnLaLista): suma el orden y la descripción en «Opciones avanzadas» y, al editar, «Activa» y el aviso de B-10. Ahí se envía
+   como una página: el servidor vuelve a la lista con el aviso o reabre este diálogo con lo escrito y el error junto a su campo. *@
 @if (User.TienePermiso("tesoreria", "view") && User.TienePermiso("tesoreria", "configure"))
 {
-    var id = "tes-nueva-cuenta-" + Model.SelectId;
+    var id = Model.DialogoId;
     var tipos = new (TipoOrigenFondos Valor, string Nombre)[]
     {
         (TipoOrigenFondos.Efectivo, "Efectivo"),
         (TipoOrigenFondos.CuentaBancaria, "Cuenta bancaria"),
         (TipoOrigenFondos.Otro, "Otro")
     };
-    var tipoInicial = new TheBuryProject.Services.Models.OrigenFondosRequest().Tipo;
+    var cuenta = Model.Cuenta;
+    var d = Model.Datos ?? (cuenta is null
+        ? new TheBuryProject.Services.Models.OrigenFondosRequest()
+        : new TheBuryProject.Services.Models.OrigenFondosRequest
+        {
+            Id = cuenta.Id, Codigo = cuenta.Codigo, Nombre = cuenta.Nombre, Tipo = cuenta.Tipo, Descripcion = cuenta.Descripcion,
+            Activo = cuenta.Activo, Orden = cuenta.Orden, RowVersion = cuenta.RowVersion
+        });
+    var errores = Model.Errores ?? new Dictionary<string, string[]>();
+    string[] ErroresDe(string campo) => errores.Where(e => string.Equals(e.Key, campo, StringComparison.OrdinalIgnoreCase)).SelectMany(e => e.Value).ToArray();
+    string? Invalido(string campo) => ErroresDe(campo).Length > 0 ? "true" : null;
+    var todos = errores.SelectMany(e => e.Value.Select(m => (Campo: e.Key, Mensaje: m))).ToList();
+    string? Destino(string campo) => campo.ToLowerInvariant() switch
+    {
+        "nombre" => $"{id}-nombre",
+        "codigo" => $"{id}-codigo",
+        "tipo" => $"{id}-tipo-{(int)d.Tipo}",
+        _ => null
+    };
+    var avanzadasAbiertas = d.Orden != 0 || !string.IsNullOrWhiteSpace(d.Descripcion);
+    var movimientos = cuenta?.Movimientos ?? 0;
 
     <div data-tes-nueva-cuenta="@Model.SelectId" data-tes-nueva-cuenta-volver="@Model.Volver">
-        <button type="button" class="@(Model.SinCuentas ? "btn-erp-primary" : "btn-erp-secondary btn-erp-sm")" data-dialogo-abrir="@id">
-            <span class="material-symbols-outlined" aria-hidden="true">add</span>
-            @(Model.SinCuentas ? "Crear una cuenta" : "Crear otra cuenta")
-        </button>
-        <div role="status" data-tes-nueva-cuenta-aviso></div>
+        @if (!Model.EnLaLista)
+        {
+            <button type="button" class="@(Model.SinCuentas ? "btn-erp-primary" : "btn-erp-secondary btn-erp-sm")" data-dialogo-abrir="@id">
+                <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                @(Model.SinCuentas ? "Crear una cuenta" : "Crear otra cuenta")
+            </button>
+            <div role="status" data-tes-nueva-cuenta-aviso></div>
+        }
+        else if (cuenta is null)
+        {
+            <button type="button" class="btn-erp-primary btn-erp-sm" data-dialogo-abrir="@id" data-ayuda-ancla="tesoreria-nuevo">
+                <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                Nueva cuenta
+            </button>
+        }
+        else
+        {
+            <button type="button" class="btn-erp-secondary btn-erp-sm" data-dialogo-abrir="@id" data-ayuda-ancla="tesoreria-editar">Editar<span class="sr-only"> @cuenta.Nombre</span></button>
+        }
         <template data-tes-nueva-cuenta-plantilla>
-            <dialog id="@id" class="erp-dialogo erp-legible" aria-labelledby="@id-titulo">
+            <dialog id="@id" class="erp-dialogo erp-legible" aria-labelledby="@id-titulo"@(Model.EnLaLista ? " data-tes-nueva-cuenta-pagina" : "")@(Model.AbrirAlCargar ? " data-tes-nueva-cuenta-al-cargar" : "")>
                 <form action="@Url.Content("~/Tesoreria/Guardar")" method="post" novalidate autocomplete="off" data-tes-nueva-cuenta-form>
                     @Html.AntiForgeryToken()
-                    <input type="hidden" name="Activo" value="true" />
-                    <h2 id="@id-titulo" class="erp-dialogo__titulo">Crear una cuenta de pago</h2>
-                    <div class="erp-dialogo__cuerpo" data-tes-nueva-cuenta-cuerpo>
-                        <p>De dónde sale el dinero: efectivo administrativo, una cuenta bancaria… Queda guardada en Tesorería y elegida acá. No es una caja de ventas.</p>
-
-                        <div class="erp-campo">
-                            <label for="@id-nombre">Nombre</label>
-                            <input id="@id-nombre" name="Nombre" type="text" maxlength="100" required autofocus class="input-erp"
-                                   aria-describedby="@id-nombre-ayuda @id-nombre-error" data-tes-nueva-cuenta-nombre />
-                            <p id="@id-nombre-ayuda" class="erp-campo__ayuda">Como aparece al registrar un pago. Por ejemplo: Banco Nación cuenta corriente.</p>
-                            <p id="@id-nombre-error" class="erp-campo__error"></p>
+                    @if (Model.EnLaLista && Model.Volver is not null)
+                    {
+                        @* data-tes-busqueda: la búsqueda en vivo de «Pagos hechos» pone al día la vuelta (cuenta-por-pagar-listado.js). *@
+                        <input type="hidden" name="returnUrl" value="@Model.Volver" data-tes-busqueda />
+                    }
+                    @if (Model.EsEdicion)
+                    {
+                        <input type="hidden" name="Id" value="@d.Id" />
+                        <input type="hidden" name="RowVersion" value="@(d.RowVersion is null ? "" : Convert.ToBase64String(d.RowVersion))" />
+                        @if (Model.Datos is not null && cuenta is not null)
+                        {
+                            @* Un rechazo dibuja lo escrito: «Cancelar» vuelve a lo guardado, que va acá (tesoreria-nueva-cuenta.js). *@
+                            <script type="application/json" data-tes-guardado>@Json.Serialize(new { nombre = cuenta.Nombre, codigo = cuenta.Codigo, tipo = (int)cuenta.Tipo, orden = cuenta.Orden, descripcion = cuenta.Descripcion ?? "", activo = cuenta.Activo })</script>
+                        }
+                    }
+                    else
+                    {
+                        <input type="hidden" name="Activo" value="true" />
+                    }
+                    @if (Model.EnLaLista)
+                    {
+                        <div class="erp-dialogo__cabecera">
+                            <h2 id="@id-titulo" class="erp-dialogo__titulo">@(Model.EsEdicion ? "Editar la cuenta de pago" : "Nueva cuenta de pago")</h2>
+                            <button type="button" class="btn-erp-icon" data-dialogo-cerrar aria-label="Cerrar">
+                                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                            </button>
                         </div>
-
-                        <fieldset class="erp-campo" aria-describedby="@id-tipo-error">
-                            <legend class="erp-campo__etiqueta mb-2">Tipo</legend>
-                            <div class="flex flex-wrap gap-x-6">
-                                @foreach (var t in tipos)
-                                {
-                                    <label class="erp-opcion">
-                                        <input type="radio" id="@id-tipo-@((int)t.Valor)" name="Tipo" value="@((int)t.Valor)" checked="@(t.Valor == tipoInicial)" />
-                                        @t.Nombre
-                                    </label>
-                                }
+                    }
+                    else
+                    {
+                        <h2 id="@id-titulo" class="erp-dialogo__titulo">Crear una cuenta de pago</h2>
+                    }
+                    <div class="erp-dialogo__cuerpo" data-tes-nueva-cuenta-cuerpo>
+                        @if (todos.Count > 0)
+                        {
+                            @* El rechazo del servidor (un envío como página): arriba, con un enlace a cada campo, y recibe el foco al abrirse. *@
+                            <div class="alert-erp alert-erp-error items-start" tabindex="-1" autofocus data-tes-nueva-cuenta-resumen>
+                                <span class="material-symbols-outlined" aria-hidden="true">error</span>
+                                <div>
+                                    <p class="font-semibold">@(todos.Count == 1 ? "Hay un dato para revisar:" : $"Hay {todos.Count} datos para revisar:")</p>
+                                    <ul class="mt-1 list-disc space-y-1 pl-5">
+                                        @foreach (var e in todos)
+                                        {
+                                            <li>
+                                                @if (Destino(e.Campo) is { } destino)
+                                                {
+                                                    <a class="erp-enlace" href="#@destino">@e.Mensaje</a>
+                                                }
+                                                else
+                                                {
+                                                    @e.Mensaje
+                                                }
+                                            </li>
+                                        }
+                                    </ul>
+                                </div>
                             </div>
-                            <p id="@id-tipo-error" class="erp-campo__error"></p>
-                        </fieldset>
+                        }
+                        @if (!Model.EnLaLista)
+                        {
+                            <p>De dónde sale el dinero: efectivo administrativo, una cuenta bancaria… Queda guardada en las cuentas de pago y elegida acá. No es una caja de ventas.</p>
+                        }
+                        else if (!Model.EsEdicion)
+                        {
+                            <p>De dónde sale el dinero de los pagos y adelantos a proveedores: efectivo administrativo, una cuenta bancaria… No es una caja de ventas y no lleva saldo.</p>
+                        }
+                        @* B-10 (P-45): los pagos ya hechos muestran el nombre y el tipo de hoy de la cuenta, así que cambiarlos cambia cómo se ven. *@
+                        @if (Model.EsEdicion && movimientos > 0)
+                        {
+                            <p class="erp-campo__ayuda" id="@id-aviso-historia">
+                                Esta cuenta ya se usó en @movimientos @(movimientos == 1 ? "pago o adelanto" : "pagos o adelantos"). Si le cambiás el nombre o el tipo,
+                                también cambia cómo se ven esos pagos. Si es otra cuenta, creá una nueva y desactivá esta.
+                            </p>
+                        }
 
-                        <div class="erp-campo">
-                            <label for="@id-codigo">Código</label>
-                            <input id="@id-codigo" name="Codigo" type="text" maxlength="30" required autocapitalize="characters" spellcheck="false" class="input-erp"
-                                   aria-describedby="@id-codigo-ayuda @id-codigo-error" data-tes-nueva-cuenta-codigo />
-                            <p id="@id-codigo-ayuda" class="erp-campo__ayuda">Se completa solo con el nombre y lo podés cambiar. Una abreviatura que no repita otra cuenta: letras, números, guion o guion bajo, sin espacios.</p>
-                            <p id="@id-codigo-error" class="erp-campo__error"></p>
+                        <div class="grid gap-4" data-ayuda-ancla="tesoreria-datos">
+                            <div class="erp-campo">
+                                <label for="@id-nombre">Nombre</label>
+                                <input id="@id-nombre" name="Nombre" type="text" maxlength="100" required autofocus class="input-erp" value="@d.Nombre" aria-invalid="@Invalido("Nombre")"
+                                       aria-describedby="@id-nombre-ayuda @id-nombre-error" data-tes-nueva-cuenta-nombre />
+                                <p id="@id-nombre-ayuda" class="erp-campo__ayuda">Como aparece al registrar un pago. Por ejemplo: Banco Nación cuenta corriente.</p>
+                                <p id="@id-nombre-error" class="erp-campo__error">@string.Join(" ", ErroresDe("Nombre"))</p>
+                            </div>
+
+                            <fieldset class="erp-campo" aria-describedby="@id-tipo-error">
+                                <legend class="erp-campo__etiqueta mb-2">Tipo</legend>
+                                <div class="flex flex-wrap gap-x-6">
+                                    @foreach (var t in tipos)
+                                    {
+                                        <label class="erp-opcion">
+                                            <input type="radio" id="@id-tipo-@((int)t.Valor)" name="Tipo" value="@((int)t.Valor)" checked="@(t.Valor == d.Tipo)" aria-invalid="@Invalido("Tipo")" />
+                                            @t.Nombre
+                                        </label>
+                                    }
+                                </div>
+                                <p id="@id-tipo-error" class="erp-campo__error">@string.Join(" ", ErroresDe("Tipo"))</p>
+                            </fieldset>
+
+                            <div class="erp-campo">
+                                <label for="@id-codigo">Código</label>
+                                <input id="@id-codigo" name="Codigo" type="text" maxlength="30" required autocapitalize="characters" spellcheck="false" class="input-erp" value="@d.Codigo" aria-invalid="@Invalido("Codigo")"
+                                       aria-describedby="@id-codigo-ayuda @id-codigo-error" data-tes-nueva-cuenta-codigo />
+                                <p id="@id-codigo-ayuda" class="erp-campo__ayuda">Se completa solo con el nombre y lo podés cambiar. Una abreviatura que no repita otra cuenta: letras, números, guion o guion bajo, sin espacios.</p>
+                                <p id="@id-codigo-error" class="erp-campo__error">@string.Join(" ", ErroresDe("Codigo"))</p>
+                            </div>
+                            @if (Model.EnLaLista)
+                            {
+                                <details class="erp-seccion" open="@avanzadasAbiertas">
+                                    <summary class="erp-seccion__resumen cursor-pointer font-semibold">Opciones avanzadas</summary>
+                                    <div class="erp-seccion__cuerpo grid gap-4">
+                                        <div class="erp-campo max-w-xs">
+                                            <label for="@id-orden">Orden en las listas</label>
+                                            <input id="@id-orden" name="Orden" type="number" min="0" max="9999" value="@d.Orden" class="input-erp" aria-describedby="@id-orden-ayuda" />
+                                            <p id="@id-orden-ayuda" class="erp-campo__ayuda">Los números más bajos aparecen primero.</p>
+                                        </div>
+                                        <div class="erp-campo">
+                                            <label for="@id-descripcion">Descripción (opcional)</label>
+                                            <input id="@id-descripcion" name="Descripcion" type="text" maxlength="500" value="@d.Descripcion" class="input-erp" />
+                                        </div>
+                                    </div>
+                                </details>
+                            }
+                            @if (Model.EsEdicion)
+                            {
+                                <div data-ayuda-ancla="tesoreria-activo">
+                                    <label class="erp-opcion" for="@id-activo">
+                                        <input id="@id-activo" name="Activo" type="checkbox" value="true" checked="@d.Activo" aria-describedby="@id-activo-ayuda" />
+                                        Activa: se ofrece para nuevos pagos y adelantos
+                                    </label>
+                                    <input type="hidden" name="Activo" value="false" />
+                                    <p id="@id-activo-ayuda" class="erp-campo__ayuda">@(movimientos > 0
+                                        ? $"Tiene {movimientos} movimiento{(movimientos == 1 ? "" : "s")}: no se puede eliminar, solo desactivar."
+                                        : "Desactivada, deja de ofrecerse al pagar; lo que ya se pagó con ella no cambia.")</p>
+                                </div>
+                            }
                         </div>
                     </div>
-                    <div class="erp-dialogo__pie">
+                    <div class="erp-dialogo__pie" data-ayuda-ancla="tesoreria-guardar">
                         <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
                         <button type="submit" class="btn-erp-primary" data-tes-nueva-cuenta-guardar>
                             <span class="material-symbols-outlined" aria-hidden="true">save</span>

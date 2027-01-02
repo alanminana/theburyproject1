@@ -130,7 +130,7 @@ public partial class CuentaPorPagarHttpTests
 
         // Recién registrado el adelanto no hay aplicación reciente: la sugerencia completa la vieja (400) y el resto va a la nueva (200).
         var pantalla = await HtmlAsync(operador, usar);
-        Assert.Contains("Usar el adelanto del 01/11/2026 de ", pantalla);
+        Assert.Contains($"Usar el adelanto n.º {anticipoId} del 01/11/2026 de ", pantalla);
         Assert.Matches($@"name=""imputaciones\[0\]\.ComprobanteId"" value=""{vieja}""", pantalla);
         Assert.Matches(@"id=""imputaciones_0__Monto""[^>]*value=""400(\.0+)?""", pantalla);
         Assert.Matches($@"name=""imputaciones\[1\]\.ComprobanteId"" value=""{nueva}""", pantalla);

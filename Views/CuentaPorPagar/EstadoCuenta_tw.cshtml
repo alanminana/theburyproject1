@@ -1,23 +1,89 @@
 @model TheBuryProject.ViewModels.EstadoCuentaViewModel
 @using TheBuryProject.Services.Models
-@* C10 Cuenta corriente del proveedor: «Le debés» (_LeDebes, S-02: el saldo neto con él) y lo que lo forma, los movimientos con
-   saldo corrido y lo que queda por pagar (con «Pagar» por fila para quien registra pagos, que vuelve acá: returnUrl, S-11). *@
+@* C10 Cuenta corriente del proveedor: «Le debés» una sola vez, arriba (_LeDebes, S-02: el saldo neto con él) y lo que lo forma; lo que
+   queda por pagar, con «Pagar» por fila; lo que está a favor sin usar, con «Usar en facturas» (CXP-20: los adelantos no se repiten en
+   otra lista), y los movimientos del período (S-12: sin elegir, los últimos 3 meses), de a 50 por página; se entra por la última, la de
+   lo más reciente, que termina en el saldo de hoy. La primera fila es el saldo anterior o el que viene de la página de antes: los calcula
+   el servidor con la misma regla que el saldo de hoy.
+   P-27: «Imprimir estado de cuenta» (data-action="print", csp-actions.js) imprime la página que se ve: en el papel, el proveedor con su
+   CUIT y su dirección, el período, el saldo anterior, los movimientos y el saldo final (cuentaporpagar-cuenta.css). Con varias páginas,
+   la nota lo dice y ofrece ver el período entero en una. Todo lo que abre otra pantalla lleva la vuelta acá (returnUrl, S-11). *@
 @{
     var cuenta = Model.Cuenta;
     var deuda = Model.Deuda;
     ViewData["Title"] = "Cuenta corriente de " + cuenta.ProveedorNombre;
     var cuit = ValoresProvisionales.CuitParaMostrar(cuenta.ProveedorCuit);
     var aca = Context.Request.DireccionActual();
+    // S-11: la vuelta con que se llegó (Facturas, Por proveedor), ya validada; va en cada cambio de período y de página.
+    var vuelta = Url.Vuelta(ViewData[VueltaAlLugar.Parametro] as string);
+    var vueltaUrl = vuelta?.Url;
+
+    // La dirección de este mismo período (para las páginas y para verlo en una sola), y la de cada botón de período. Sin página se ve la
+    // última, la de lo más reciente: por eso las páginas la llevan siempre.
+    var desdeEscrito = Model.Periodo == PeriodoCuentaCorriente.Otro ? cuenta.Desde?.ToString("yyyy-MM-dd") : null;
+    var hastaEscrito = Model.Periodo == PeriodoCuentaCorriente.Otro ? cuenta.Hasta?.ToString("yyyy-MM-dd") : null;
+    string EnEstePeriodo(int? pagina = null, bool enUnaPagina = false) => Url.Action("EstadoCuenta", new
+    {
+        proveedorId = cuenta.ProveedorId,
+        periodo = Model.ValorPeriodo,
+        desde = desdeEscrito,
+        hasta = hastaEscrito,
+        pagina,
+        enUnaPagina = enUnaPagina ? "true" : null,
+        returnUrl = vueltaUrl
+    })!;
+    string Periodo(string? valor) => Url.Action("EstadoCuenta", new { proveedorId = cuenta.ProveedorId, periodo = valor, returnUrl = vueltaUrl })!;
+    string? Elegido(PeriodoCuentaCorriente p) => Model.Periodo == p ? "true" : null;
+
+    var variasPaginas = !Model.EnUnaPagina && cuenta.TotalPaginas > 1;
+    var ultimaDeLaPagina = cuenta.PrimerMovimientoPagina == 0 ? 0 : cuenta.PrimerMovimientoPagina + cuenta.Movimientos.Count - 1;
+    var saldoAlFinalDeLaPagina = cuenta.Movimientos.Count > 0 ? cuenta.Movimientos[^1].SaldoCorrido : cuenta.SaldoInicialPagina;
+    var esLaUltimaPagina = cuenta.Pagina >= cuenta.TotalPaginas;
+    // La primera fila: el saldo anterior al período (si el período no empieza en el primer movimiento) o el que viene de la página de antes.
+    string? filaInicial = cuenta.Pagina > 1 && !Model.EnUnaPagina
+        ? "Viene de la página " + (cuenta.Pagina - 1)
+        : cuenta.Desde.HasValue ? "Saldo anterior al " + CuentaPorPagarUiHelper.Fecha(cuenta.Desde) : null;
 }
 
 <partial name="_ProveedorContexto"
          model='new ProveedorContextoViewModel(cuenta.ProveedorId, cuenta.ProveedorNombre, PestanaProveedor.Cuenta,
              string.IsNullOrWhiteSpace(cuit) ? null : $"CUIT {cuit}")' />
 
-<div class="erp-legible grid gap-4">
+<div id="cxp-estado-cuenta" class="erp-legible grid gap-4 cxp-imprimible">
     <partial name="_CxpAlertas" />
 
-    <section class="erp-seccion" data-ayuda-ancla="proveedores-ec-saldos" aria-labelledby="cxp-ec-saldos">
+    @if (vuelta is not null)
+    {
+        <div class="cxp-pantalla">
+            <partial name="_VolverAlLugar" model="vuelta" />
+        </div>
+    }
+
+    @* Solo en el papel: de quién es y qué período es (en la pantalla lo dicen el encabezado del proveedor y «Movimientos»). *@
+    <div class="cxp-papel cxp-papel__cabecera">
+        <p class="cxp-papel__titulo">Estado de cuenta</p>
+        <p class="cxp-papel__nombre">@cuenta.ProveedorNombre</p>
+        <p class="cxp-papel__datos">
+            @if (!string.IsNullOrWhiteSpace(cuit))
+            {
+                <span>CUIT @cuit</span>
+            }
+            @if (cuenta.ProveedorDireccion is not null)
+            {
+                <span>@cuenta.ProveedorDireccion</span>
+            }
+        </p>
+        <p class="cxp-papel__datos">
+            <span>@Model.TextoPeriodo</span>
+            @if (variasPaginas)
+            {
+                <span>Página @cuenta.Pagina de @cuenta.TotalPaginas</span>
+            }
+            <span>Impreso el @CuentaPorPagarUiHelper.Fecha(Model.Hoy)</span>
+        </p>
+    </div>
+
+    <section class="erp-seccion cxp-pantalla" data-ayuda-ancla="proveedores-ec-saldos" aria-labelledby="cxp-ec-saldos">
         <h2 id="cxp-ec-saldos" class="erp-seccion__titulo">Saldos</h2>
         <div>
             @* Lo que está a favor ya está restado en «Le debés» (H-04): las notas lo dicen para que no se reste dos veces. *@
@@ -31,14 +97,14 @@
                     </dd>
                 </div>
                 <div>
-                    <dt>Notas de crédito sin aplicar</dt>
+                    <dt>Notas de crédito sin usar</dt>
                     <dd>
                         @CuentaPorPagarUiHelper.Moneda(deuda.NotasCreditoSinUsar)
                         <span class="erp-campo__ayuda block">Ya restado en «Le debés»</span>
                     </dd>
                 </div>
                 <div>
-                    <dt>Anticipos sin aplicar</dt>
+                    <dt>Adelantos sin usar</dt>
                     <dd>
                         @CuentaPorPagarUiHelper.Moneda(deuda.AnticiposSinUsar)
                         <span class="erp-campo__ayuda block">Ya restado en «Le debés»</span>
@@ -50,7 +116,7 @@
 
     @if (Model.Pendientes.Any())
     {
-        <section class="erp-seccion" aria-labelledby="cxp-ec-pend">
+        <section class="erp-seccion cxp-pantalla" aria-labelledby="cxp-ec-pend">
             <h2 id="cxp-ec-pend" class="erp-seccion__titulo">Comprobantes con saldo</h2>
             <div class="erp-listado__region" role="region" aria-label="Comprobantes con saldo pendiente" tabindex="0">
                 <table class="erp-tabla erp-listado__tabla cxp-tabla" data-erp-cards>
@@ -72,7 +138,7 @@
                         {
                             <tr>
                                 <td data-col="numero">
-                                    <a asp-action="Detalle" asp-route-id="@p.Id" class="erp-listado__numero">@p.NumeroComprobante</a>
+                                    <a asp-action="Detalle" asp-route-id="@p.Id" asp-route-returnUrl="@aca" class="erp-listado__numero">@p.NumeroComprobante</a>
                                     <span class="erp-listado__dato">@CuentaPorPagarUiHelper.NombreTipo(p.Tipo)</span>
                                 </td>
                                 <td data-col="vence">
@@ -92,6 +158,10 @@
                                 <td data-col="total" class="erp-tabla__num">
                                     <span class="erp-listado__dato erp-listado__solo-tarjeta">Saldo</span>
                                     <span class="erp-listado__total">@CuentaPorPagarUiHelper.Moneda(p.SaldoPendiente)</span>
+                                    @if (p.SaldoPendiente != p.ImporteTotal)
+                                    {
+                                        <span class="erp-listado__dato">de @CuentaPorPagarUiHelper.Moneda(p.ImporteTotal)</span>
+                                    }
                                 </td>
                                 <td data-col="estado"><span class="@CuentaPorPagarUiHelper.EstadoBadgeClass(p.Estado)">@CuentaPorPagarUiHelper.NombreEstado(p.Estado, p.Tipo)</span></td>
                                 @if (Model.PuedeRegistrarPagos)
@@ -109,10 +179,143 @@
         </section>
     }
 
+    @if (Model.HayAFavor)
+    {
+        @* CXP-20: lo que está a favor, una sola vez (los adelantos ya no tienen otra lista: su historia está en «Movimientos»). «Usar en
+           facturas» es la pantalla de la tanda 3 y vuelve acá; solo con cuentasporpagar.pay y una factura con saldo. *@
+        <section class="erp-seccion cxp-pantalla" aria-labelledby="cxp-ec-a-favor">
+            <h2 id="cxp-ec-a-favor" class="erp-seccion__titulo">A favor sin usar</h2>
+            <p class="erp-campo__ayuda">
+                @(Model.PuedeUsarAFavor || !Model.PuedeRegistrarPagos
+                    ? "Ya cuenta en «Le debés»: usarlo en una factura baja lo que esa factura debe."
+                    : "Cuando cargues una factura de este proveedor, lo vas a poder usar en ella.")
+            </p>
+            <div class="erp-listado__region" role="region" aria-label="Lo que tenés a favor sin usar" tabindex="0">
+                <table class="erp-tabla erp-listado__tabla cxp-tabla" data-erp-cards>
+                    <caption class="sr-only">Notas de crédito y adelantos con saldo a favor sin usar</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col" data-col="numero">Qué</th>
+                            <th scope="col" data-col="dia">Fecha</th>
+                            <th scope="col" data-col="total" class="erp-tabla__num">Sin usar</th>
+                            @if (Model.PuedeUsarAFavor)
+                            {
+                                <th scope="col" data-card="actions"><span class="sr-only">Acciones</span></th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var nc in Model.NotasCreditoAFavor)
+                        {
+                            <tr>
+                                <td data-col="numero">
+                                    <a asp-action="Detalle" asp-route-id="@nc.Id" asp-route-returnUrl="@aca" class="erp-listado__numero cxp-tabla__texto">Nota de crédito @nc.NumeroComprobante</a>
+                                </td>
+                                <td data-col="dia" class="whitespace-nowrap">@CuentaPorPagarUiHelper.Fecha(nc.FechaEmision)</td>
+                                <td data-col="total" class="erp-tabla__num">
+                                    <span class="erp-listado__dato erp-listado__solo-tarjeta">Sin usar</span>
+                                    <span class="erp-listado__total">@CuentaPorPagarUiHelper.Moneda(nc.SaldoPendiente)</span>
+                                    @if (nc.SaldoPendiente != nc.ImporteTotal)
+                                    {
+                                        <span class="erp-listado__dato">de @CuentaPorPagarUiHelper.Moneda(nc.ImporteTotal)</span>
+                                    }
+                                </td>
+                                @if (Model.PuedeUsarAFavor)
+                                {
+                                    <td class="erp-listado__acciones">
+                                        <a asp-action="ImputarNotaCredito" asp-route-id="@nc.Id" asp-route-returnUrl="@aca" class="btn-erp-secondary btn-erp-sm">
+                                            Usar en facturas<span class="sr-only"> la nota de crédito @nc.NumeroComprobante</span>
+                                        </a>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                        @foreach (var a in Model.AdelantosAFavor)
+                        {
+                            var numero = CuentaPorPagarUiHelper.NumeroAdelanto(a.Id);
+                            <tr>
+                                <td data-col="numero">
+                                    <a asp-action="Anticipo" asp-route-id="@a.Id" asp-route-returnUrl="@aca" class="erp-listado__numero cxp-tabla__texto">@numero</a>
+                                </td>
+                                <td data-col="dia" class="whitespace-nowrap">@CuentaPorPagarUiHelper.Fecha(a.Fecha)</td>
+                                <td data-col="total" class="erp-tabla__num">
+                                    <span class="erp-listado__dato erp-listado__solo-tarjeta">Sin usar</span>
+                                    <span class="erp-listado__total">@CuentaPorPagarUiHelper.Moneda(a.SaldoSinAplicar)</span>
+                                    @if (a.SaldoSinAplicar != a.Monto)
+                                    {
+                                        <span class="erp-listado__dato">de @CuentaPorPagarUiHelper.Moneda(a.Monto)</span>
+                                    }
+                                </td>
+                                @if (Model.PuedeUsarAFavor)
+                                {
+                                    <td class="erp-listado__acciones">
+                                        <a asp-action="AplicarAnticipo" asp-route-id="@a.Id" asp-route-returnUrl="@aca" class="btn-erp-secondary btn-erp-sm"
+                                           data-ayuda-ancla="proveedores-ec-usar-adelanto">
+                                            Usar en facturas<span class="sr-only"> el @numero.ToLowerInvariant()</span>
+                                        </a>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+
     <section class="erp-seccion" data-ayuda-ancla="proveedores-ec-movimientos" aria-labelledby="cxp-ec-libro">
-        <h2 id="cxp-ec-libro" class="erp-seccion__titulo">Movimientos</h2>
-        @if (cuenta.Movimientos.Any())
+        <div class="cxp-cuenta__cabeza">
+            <h2 id="cxp-ec-libro" class="erp-seccion__titulo">Movimientos</h2>
+            @if (cuenta.TieneMovimientos)
+            {
+                <p class="cxp-cuenta__periodo-texto cxp-pantalla">@Model.TextoPeriodo</p>
+            }
+        </div>
+        @if (cuenta.TieneMovimientos)
         {
+            @* Q-42: nada se aplica al cambiar un campo; el período va en la dirección (STANDARD §9) y cambiarlo lleva a lo más reciente. *@
+            <div class="cxp-cuenta__herramientas cxp-pantalla">
+                <div class="cxp-cuenta__periodo" data-ayuda-ancla="proveedores-ec-periodo">
+                    <nav class="erp-filtros-rapidos" aria-label="Período de los movimientos">
+                        <a href="@Periodo(null)" aria-current="@Elegido(PeriodoCuentaCorriente.TresMeses)">Últimos 3 meses</a>
+                        <a href="@Periodo(EstadoCuentaViewModel.ValorEsteAnio)" aria-current="@Elegido(PeriodoCuentaCorriente.EsteAnio)">Este año</a>
+                        <a href="@Periodo(EstadoCuentaViewModel.ValorTodo)" aria-current="@Elegido(PeriodoCuentaCorriente.Todo)">Todo</a>
+                    </nav>
+                    <form asp-action="EstadoCuenta" method="get" class="cxp-cuenta__fechas" aria-label="Otras fechas">
+                        <input type="hidden" name="proveedorId" value="@cuenta.ProveedorId" />
+                        @if (vueltaUrl is not null)
+                        {
+                            <input type="hidden" name="returnUrl" value="@vueltaUrl" />
+                        }
+                        <div class="erp-campo">
+                            <label for="ec-desde">Desde</label>
+                            <input id="ec-desde" name="desde" type="date" value="@cuenta.Desde?.ToString("yyyy-MM-dd")" class="input-erp" />
+                        </div>
+                        <div class="erp-campo">
+                            <label for="ec-hasta">Hasta</label>
+                            <input id="ec-hasta" name="hasta" type="date" value="@cuenta.Hasta?.ToString("yyyy-MM-dd")" class="input-erp" />
+                        </div>
+                        <button type="submit" class="btn-erp-secondary">Ver</button>
+                    </form>
+                </div>
+                <div class="cxp-cuenta__imprimir">
+                    <button type="button" class="btn-erp-secondary" data-action="print" data-ayuda-ancla="proveedores-ec-imprimir"
+                            aria-describedby="@(variasPaginas ? "cxp-ec-imprime" : null)">
+                        <span class="material-symbols-outlined" aria-hidden="true">print</span>
+                        Imprimir estado de cuenta
+                    </button>
+                    @if (variasPaginas)
+                    {
+                        <p id="cxp-ec-imprime" class="erp-campo__ayuda">Se imprime esta página: movimientos @cuenta.PrimerMovimientoPagina a @ultimaDeLaPagina de @cuenta.MovimientosEnPeriodo.</p>
+                        <a href="@EnEstePeriodo(enUnaPagina: true)" class="btn-erp-ghost btn-erp-sm">Ver todo el período en una página</a>
+                    }
+                    else if (Model.EnUnaPagina && cuenta.MovimientosEnPeriodo > EstadoCuentaViewModel.MovimientosPorPagina)
+                    {
+                        <a href="@EnEstePeriodo()" class="btn-erp-ghost btn-erp-sm">Ver de a @EstadoCuentaViewModel.MovimientosPorPagina</a>
+                    }
+                </div>
+            </div>
+
             @* Libro: la fecha va primero, como en toda cuenta corriente; la fila la identifica el movimiento, que abre su documento. *@
             <div class="erp-listado__region" role="region" aria-label="Movimientos del estado de cuenta" tabindex="0">
                 <table class="erp-tabla erp-listado__tabla cxp-tabla" data-erp-cards>
@@ -128,6 +331,16 @@
                         </tr>
                     </thead>
                     <tbody>
+                        @if (filaInicial is not null)
+                        {
+                            <tr class="cxp-cuenta__saldo-inicial" data-cxp-saldo-inicial>
+                                <td data-col="numero" colspan="4"><span class="erp-listado__cliente">@filaInicial</span></td>
+                                <td data-col="total" class="erp-tabla__num">
+                                    <span class="erp-listado__dato erp-listado__solo-tarjeta">Saldo</span>
+                                    <span class="erp-listado__total">@CuentaPorPagarUiHelper.Moneda(cuenta.SaldoInicialPagina)</span>
+                                </td>
+                            </tr>
+                        }
                         @foreach (var m in cuenta.Movimientos)
                         {
                             <tr>
@@ -135,32 +348,69 @@
                                 <td data-col="numero">
                                     @if (m.ComprobanteId.HasValue)
                                     {
-                                        <a asp-action="Detalle" asp-route-id="@m.ComprobanteId" class="erp-listado__numero cxp-tabla__texto">@m.Descripcion</a>
+                                        <a asp-action="Detalle" asp-route-id="@m.ComprobanteId" asp-route-returnUrl="@aca" class="erp-listado__numero cxp-tabla__texto">@m.Descripcion</a>
                                     }
                                     else if (m.PagoId.HasValue)
                                     {
-                                        <a asp-action="Pago" asp-route-id="@m.PagoId" class="erp-listado__numero cxp-tabla__texto" data-ayuda-ancla="proveedores-ec-pago">@m.Descripcion</a>
+                                        <a asp-action="Pago" asp-route-id="@m.PagoId" asp-route-returnUrl="@aca" class="erp-listado__numero cxp-tabla__texto" data-ayuda-ancla="proveedores-ec-pago">@m.Descripcion</a>
                                     }
                                     else if (m.AnticipoId.HasValue)
                                     {
-                                        <a asp-action="Anticipo" asp-route-id="@m.AnticipoId" class="erp-listado__numero cxp-tabla__texto">@m.Descripcion</a>
+                                        <a asp-action="Anticipo" asp-route-id="@m.AnticipoId" asp-route-returnUrl="@aca" class="erp-listado__numero cxp-tabla__texto" data-ayuda-ancla="proveedores-ec-anticipo">@m.Descripcion</a>
                                     }
                                     else
                                     {
                                         <span class="erp-listado__cliente">@m.Descripcion</span>
                                     }
+                                    @if (!string.IsNullOrWhiteSpace(m.Detalle))
+                                    {
+                                        <span class="erp-listado__dato">@m.Detalle</span>
+                                    }
                                 </td>
-                                <td data-col="debe" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Compras y cargos </span>@(m.Debe == 0m ? "—" : CuentaPorPagarUiHelper.Moneda(m.Debe))</td>
-                                <td data-col="haber" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Pagos y créditos </span>@(m.Haber == 0m ? "—" : CuentaPorPagarUiHelper.Moneda(m.Haber))</td>
+                                <td data-col="debe" class="erp-tabla__num @(m.Debe == 0m ? "cxp-cuenta__sin-importe" : null)"><span class="erp-listado__solo-tarjeta">Compras y cargos </span>@(m.Debe == 0m ? "—" : CuentaPorPagarUiHelper.Moneda(m.Debe))</td>
+                                <td data-col="haber" class="erp-tabla__num @(m.Haber == 0m ? "cxp-cuenta__sin-importe" : null)"><span class="erp-listado__solo-tarjeta">Pagos y créditos </span>@(m.Haber == 0m ? "—" : CuentaPorPagarUiHelper.Moneda(m.Haber))</td>
                                 <td data-col="total" class="erp-tabla__num">
                                     <span class="erp-listado__dato erp-listado__solo-tarjeta">Saldo</span>
                                     <span class="erp-listado__total">@CuentaPorPagarUiHelper.Moneda(m.SaldoCorrido)</span>
                                 </td>
                             </tr>
                         }
+                        @* Solo en el papel: el saldo final (en la pantalla ya es la última fila, y «Le debés» está arriba una sola vez). *@
+                        <tr class="cxp-papel" data-cxp-saldo-final>
+                            <td data-col="numero" colspan="4">
+                                <span class="erp-listado__cliente">@(!esLaUltimaPagina ? "Sigue en la página " + (cuenta.Pagina + 1) : cuenta.Hasta.HasValue ? "Saldo al " + CuentaPorPagarUiHelper.Fecha(cuenta.Hasta) : "Saldo final")</span>
+                            </td>
+                            <td data-col="total" class="erp-tabla__num">
+                                <span class="erp-listado__total">@CuentaPorPagarUiHelper.Moneda(saldoAlFinalDeLaPagina)</span>
+                            </td>
+                        </tr>
                     </tbody>
                 </table>
             </div>
+            @if (cuenta.MovimientosEnPeriodo == 0)
+            {
+                <p class="erp-campo__ayuda mt-3" data-cxp-vacio-periodo>No hubo movimientos en este período: el saldo sigue siendo el anterior.<span class="cxp-pantalla"> Para verlos todos, tocá «Todo».</span></p>
+            }
+            @if (variasPaginas)
+            {
+                <nav class="erp-listado__paginas cxp-pantalla" aria-label="Páginas de movimientos">
+                    @if (cuenta.Pagina > 1)
+                    {
+                        <a class="btn-erp-ghost" rel="prev" href="@EnEstePeriodo(cuenta.Pagina - 1)">
+                            <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+                            Anterior
+                        </a>
+                    }
+                    <span>Página @cuenta.Pagina de @cuenta.TotalPaginas</span>
+                    @if (cuenta.Pagina < cuenta.TotalPaginas)
+                    {
+                        <a class="btn-erp-ghost" rel="next" href="@EnEstePeriodo(cuenta.Pagina + 1)">
+                            Siguiente
+                            <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+                        </a>
+                    }
+                </nav>
+            }
         }
         else
         {
@@ -173,42 +423,6 @@
             </div>
         }
     </section>
-
-    @if (Model.Anticipos.Any())
-    {
-        <section class="erp-seccion" aria-labelledby="cxp-ec-anticipos">
-            <h2 id="cxp-ec-anticipos" class="erp-seccion__titulo">Anticipos</h2>
-            <div class="erp-listado__region" role="region" aria-label="Anticipos al proveedor" tabindex="0">
-                <table class="erp-tabla erp-listado__tabla cxp-tabla" data-erp-cards>
-                    <caption class="sr-only">Anticipos al proveedor</caption>
-                    <thead>
-                        <tr>
-                            <th scope="col" data-col="numero">Anticipo</th>
-                            <th scope="col" data-col="origen">Origen</th>
-                            <th scope="col" data-col="importe" class="erp-tabla__num">Monto</th>
-                            <th scope="col" data-col="total" class="erp-tabla__num">Sin aplicar</th>
-                            <th scope="col" data-col="estado">Estado</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var a in Model.Anticipos)
-                        {
-                            <tr>
-                                <td data-col="numero"><a asp-action="Anticipo" asp-route-id="@a.Id" class="erp-listado__numero" data-ayuda-ancla="proveedores-ec-anticipo">Anticipo del @CuentaPorPagarUiHelper.Fecha(a.Fecha)</a></td>
-                                <td data-col="origen">@a.OrigenFondosNombre</td>
-                                <td data-col="importe" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Monto </span>@CuentaPorPagarUiHelper.Moneda(a.Monto)</td>
-                                <td data-col="total" class="erp-tabla__num">
-                                    <span class="erp-listado__dato erp-listado__solo-tarjeta">Sin aplicar</span>
-                                    <span class="erp-listado__total">@CuentaPorPagarUiHelper.Moneda(a.SaldoSinAplicar)</span>
-                                </td>
-                                <td data-col="estado"><span class="@(a.Anulado ? "badge-erp badge-erp-neutral" : "badge-erp badge-erp-success")">@(a.Anulado ? "Anulado" : "Vigente")</span></td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        </section>
-    }
 </div>
 
 <partial name="~/Views/CuentaPorPagar/_AyudaCuentasPorPagar.cshtml" />
@@ -216,4 +430,5 @@
 @section Styles {
     <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/cuentaporpagar.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/cuentaporpagar-cuenta.css" asp-append-version="true" />
 }

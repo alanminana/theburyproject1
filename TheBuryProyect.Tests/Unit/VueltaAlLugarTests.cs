@@ -27,10 +27,10 @@ public class VueltaAlLugarTests
     [InlineData("/Proveedor/Details/12", "Volver al proveedor")]
     [InlineData("/OrdenCompra?Estado=Enviada&ProveedorId=3", "Volver a las órdenes de compra")]
     [InlineData("/ordencompra/details/7", "Volver a la orden")]
-    [InlineData("/CuentaPorPagar?SoloVencidos=true", "Volver a Cuentas por pagar")]
+    [InlineData("/CuentaPorPagar?SoloVencidos=true", "Volver a Facturas")]
     [InlineData("/CuentaPorPagar/EstadoCuenta?proveedorId=3", "Volver a la cuenta corriente")]
     [InlineData("/CuentaPorPagar/Detalle/4#pagos", "Volver al comprobante")]
-    [InlineData("/Tesoreria?desde=2026-12-01", "Volver a Tesorería")]
+    [InlineData("/Tesoreria?desde=2026-12-01", "Volver a Pagos hechos")]
     [InlineData("/Catalogo?buscar=lampara", "Volver")]
     [InlineData("/", "Volver")]
     public void Texto_NombraElDestino(string url, string esperado) => Assert.Equal(esperado, VueltaAlLugar.Texto(url));

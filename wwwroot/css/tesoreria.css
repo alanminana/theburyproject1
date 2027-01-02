@@ -1,0 +1,135 @@
+/* tesoreria.css — «Pagos hechos» (Tesoreria/Index_tw, tanda 7 de Proveedores). Sobre erp-listado.css (búsqueda en vivo, tabla que en el
+   teléfono es tarjeta), cuentaporpagar.css (las tablas del módulo, .cxp-tabla) y erp-legible.css. Solo lo propio: el período y los
+   totales dentro de la tarjeta, el enlace al proveedor por encima del de la fila y el ancho de la ventana «Cuentas de pago». */
+
+/* ---------- El período y lo que salió, entre las pestañas y la búsqueda ------------------------- */
+.tes-resumen {
+    display: grid;
+    gap: 1rem;
+    padding: 1rem;
+    border-bottom: 1px solid var(--pal-neutral-800);
+}
+
+/* «Este mes» y «Mes pasado» a la izquierda; Desde, Hasta y «Ver» al lado, o debajo si no entran. */
+.tes-periodo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: .75rem 1.5rem;
+}
+
+.tes-periodo__fechas {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: .75rem;
+}
+
+/* En el teléfono, las dos fechas se reparten el renglón y «Ver» va debajo, a todo el ancho. */
+@media (width < 640px) {
+    .tes-periodo__fechas {
+        width: 100%;
+    }
+
+    .tes-periodo__fechas > .erp-campo {
+        flex: 1 1 9rem;
+    }
+
+    .tes-periodo__fechas > button {
+        flex: 1 1 100%;
+    }
+}
+
+/* Lo que salió de cada cuenta: el importe al lado del nombre, en cifras que se alinean. */
+.tes-resumen__importe {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* Sin el detalle de los pagos (sin cuentasporpagar.view), lo de cada cuenta se lee y no filtra: el nombre y, al lado, el importe. */
+.tes-resumen__cuentas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem 1.5rem;
+    margin: 0;
+}
+
+.tes-resumen__cuentas > div {
+    display: flex;
+    gap: .5rem;
+}
+
+.tes-resumen__cuentas dd {
+    margin: 0;
+    font-weight: 600;
+}
+
+/* ---------- La lista ----------------------------------------------------------------------- */
+/* La fila entera abre el pago o el adelanto (erp-listado__numero); el enlace al proveedor queda por encima. */
+.tes-pagos__proveedor {
+    position: relative;
+    z-index: 1;
+}
+
+/* Sin cuentasporpagar.view, el aviso ocupa el lugar de la lista. */
+.tes-pagos__sin-detalle {
+    margin: 0;
+    padding: 1rem;
+}
+
+/* Un anulado no suma: se ve más apagado, sin perder el contraste del texto (el rótulo «Anulado» lo dice). */
+.tes-pagos__anulado .erp-listado__numero,
+.tes-pagos__anulado .erp-listado__cliente {
+    color: var(--erp-fg-1);
+}
+
+/* Lo que se puede hacer con un período vacío: los botones en un renglón y, en el teléfono, uno debajo del otro. */
+.tes-vacio__acciones {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: .75rem;
+}
+
+/* ---------- «Cuentas de pago» ---------------------------------------------------------------- */
+/* La lista de cuentas entra con sus columnas; más angosta, cada cuenta es una tarjeta (erp-table-cards.js). */
+.erp-dialogo.tes-cuentas {
+    width: min(48rem, calc(100vw - 1.5rem));
+}
+
+/* La tabla llega de borde a borde del cuerpo de la ventana, como en una sección. */
+.tes-cuentas .erp-dialogo__cuerpo > .erp-listado__region {
+    margin-inline: -1.5rem;
+}
+
+.tes-cuentas .erp-dialogo__cuerpo > .erp-listado__region > .erp-tabla :is(thead, tbody) > tr > :first-child {
+    padding-inline-start: 1.5rem;
+}
+
+.tes-cuentas .erp-dialogo__cuerpo > .erp-listado__region > .erp-tabla :is(thead, tbody) > tr > :last-child {
+    padding-inline-end: 1.5rem;
+}
+
+/* El pie fijo queda encima de las filas que pasan por debajo: las acciones de la fila tienen z-index 1 (erp-listado.css). */
+.erp-dialogo.tes-cuentas > .erp-dialogo__pie {
+    z-index: 2;
+}
+
+.tes-cuentas__nueva {
+    display: flex;
+    justify-content: flex-end;
+}
+
+/* «Editar» llega con su ventana (Tesoreria/_NuevoOrigenDialogo, en un contenedor): en la fila va al lado de «Eliminar» y, en la tarjeta,
+   se reparte el renglón con él, como el formulario de «Eliminar» (cuentaporpagar.css). */
+.tes-cuentas .erp-listado__acciones > [data-tes-nueva-cuenta] {
+    display: inline;
+}
+
+.tes-cuentas .cxp-tabla:where([data-erp-tarjetas]) .erp-listado__acciones > [data-tes-nueva-cuenta] {
+    display: contents;
+}
+
+.tes-cuentas .cxp-tabla:where([data-erp-tarjetas]) .erp-listado__acciones > [data-tes-nueva-cuenta] > button {
+    flex: 1;
+}

@@ -183,7 +183,7 @@ namespace TheBuryProject.Services
                 var aplicado = await CalcularAplicadoAsync(new[] { comprobanteId });
                 if (aplicado.GetValueOrDefault(comprobanteId) > 0m)
                     return ResultadoCxp.Falla(
-                        "No se puede anular un comprobante con pagos, anticipos o notas de crédito aplicados. Anulá primero esas imputaciones.");
+                        "No se puede anular un comprobante con pagos, adelantos o notas de crédito aplicados. Anulá primero esas imputaciones.");
 
                 Auditar("AnularComprobante", $"Comprobante:{comprobanteId}", $"{comprobante.Tipo} {comprobante.NumeroComprobante} anulado por {usuario}: {motivoLimpio}");
                 comprobante.Estado = EstadoComprobanteProveedor.Anulado;
@@ -213,7 +213,7 @@ namespace TheBuryProject.Services
             if (request.ChequeId.HasValue && request.Medio != MedioPagoProveedor.Cheque)
                 return ResultadoCxp.Falla("Solo un pago con medio Cheque puede referenciar un cheque.");
             if (request.OrigenFondosId is null or <= 0)
-                return ResultadoCxp.Falla("Elegí el origen de los fondos del pago.");
+                return ResultadoCxp.Falla("Elegí la cuenta de donde sale el pago.");
 
             var (imputaciones, errorImputaciones) = NormalizarImputaciones(request.Imputaciones);
             if (errorImputaciones is not null)
@@ -494,24 +494,16 @@ namespace TheBuryProject.Services
 
         public async Task<ListadoComprobantesProveedor> ListarComprobantesAsync(FiltroComprobantesProveedor filtro)
         {
-            filtro ??= new FiltroComprobantesProveedor();
+            filtro = (filtro ?? new FiltroComprobantesProveedor()).SinContradicciones();
             var inicioHoy = _reloj.InicioDiaComercial;
             var tamano = Math.Clamp(filtro.TamanoPagina <= 0 ? 25 : filtro.TamanoPagina, 1, 200);
 
+            // Lo que no es el estado (proveedor, tipo, fechas y búsqueda): sobre esto se cuentan los filtros rápidos.
             var query = _context.ComprobantesProveedor.AsNoTracking().AsQueryable();
             if (filtro.ProveedorId.HasValue)
                 query = query.Where(c => c.ProveedorId == filtro.ProveedorId.Value);
-            if (filtro.Estado.HasValue)
-                query = query.Where(c => c.Estado == filtro.Estado.Value);
             if (filtro.Tipo.HasValue)
                 query = query.Where(c => c.Tipo == filtro.Tipo.Value);
-            if (filtro.SoloVencidos)
-                query = query.Where(c => c.Tipo != TipoComprobanteProveedor.NotaCredito
-                    && (c.Estado == EstadoComprobanteProveedor.Pendiente || c.Estado == EstadoComprobanteProveedor.ParcialmentePagado)
-                    && c.FechaVencimiento != null && c.FechaVencimiento < inicioHoy);
-            if (filtro.SoloPorPagar)
-                query = query.Where(c => c.Tipo != TipoComprobanteProveedor.NotaCredito
-                    && (c.Estado == EstadoComprobanteProveedor.Pendiente || c.Estado == EstadoComprobanteProveedor.ParcialmentePagado));
             if (filtro.VencimientoDesde.HasValue)
             {
                 var desde = filtro.VencimientoDesde.Value.Date;
@@ -522,9 +514,32 @@ namespace TheBuryProject.Services
                 var hasta = filtro.VencimientoHasta.Value.Date;
                 query = query.Where(c => c.FechaVencimiento != null && c.FechaVencimiento <= hasta);
             }
-            var busqueda = filtro.Busqueda?.Trim().ToUpperInvariant();
-            if (!string.IsNullOrEmpty(busqueda))
-                query = query.Where(c => c.NumeroComprobante.Contains(busqueda));
+            // P-21: el número como hasta ahora (se guarda en mayúsculas) o el proveedor, por razón social o nombre de fantasía.
+            var buscado = filtro.Busqueda?.Trim();
+            if (!string.IsNullOrEmpty(buscado))
+            {
+                var numero = buscado.ToUpperInvariant();
+                var nombre = buscado.ToLowerInvariant();
+                query = query.Where(c => c.NumeroComprobante.Contains(numero)
+                    || c.Proveedor.RazonSocial.ToLower().Contains(nombre)
+                    || (c.Proveedor.NombreFantasia != null && c.Proveedor.NombreFantasia.ToLower().Contains(nombre)));
+            }
+
+            var conteos = await ContarFiltrosRapidosAsync(query, inicioHoy);
+
+            if (filtro.Estado.HasValue)
+                query = query.Where(c => c.Estado == filtro.Estado.Value);
+            if (filtro.SoloVencidos)
+                query = query.Where(c => c.Tipo != TipoComprobanteProveedor.NotaCredito
+                    && (c.Estado == EstadoComprobanteProveedor.Pendiente || c.Estado == EstadoComprobanteProveedor.ParcialmentePagado)
+                    && c.FechaVencimiento != null && c.FechaVencimiento < inicioHoy);
+            if (filtro.SoloPorPagar)
+                query = query.Where(c => c.Tipo != TipoComprobanteProveedor.NotaCredito
+                    && (c.Estado == EstadoComprobanteProveedor.Pendiente || c.Estado == EstadoComprobanteProveedor.ParcialmentePagado));
+            // Las mismas que ofrece «Usar saldo a favor» (ObtenerNotasCreditoConSaldoAsync): vigentes y con saldo.
+            if (filtro.SoloNotasCreditoSinUsar)
+                query = query.Where(c => c.Tipo == TipoComprobanteProveedor.NotaCredito
+                    && (c.Estado == EstadoComprobanteProveedor.Pendiente || c.Estado == EstadoComprobanteProveedor.ParcialmentePagado));
 
             var total = await query.CountAsync();
             var saldos = await query
@@ -534,8 +549,13 @@ namespace TheBuryProject.Services
             var paginas = Math.Max(1, (int)Math.Ceiling(total / (double)tamano));
             var pagina = Math.Clamp(filtro.Pagina, 1, paginas);
 
-            var filas = await query
-                .OrderByDescending(c => c.FechaEmision).ThenByDescending(c => c.Id)
+            // Lo que falta pagar, por vencimiento (el más cercano primero, sin vencimiento al final); lo demás, por emisión, como siempre.
+            var ordenada = filtro.OrdenaPorVencimiento
+                ? query.OrderBy(c => c.FechaVencimiento == null).ThenBy(c => c.FechaVencimiento)
+                    .ThenBy(c => c.FechaEmision).ThenBy(c => c.Id)
+                : query.OrderByDescending(c => c.FechaEmision).ThenByDescending(c => c.Id);
+
+            var filas = await ordenada
                 .Skip((pagina - 1) * tamano).Take(tamano)
                 .Select(c => new
                 {
@@ -550,8 +570,31 @@ namespace TheBuryProject.Services
                 Pagina = pagina,
                 TamanoPagina = tamano,
                 SaldoDeuda = saldos.Sum(),
+                Conteos = conteos,
+                PorVencimiento = filtro.OrdenaPorVencimiento,
                 Items = filas.Select(f => ToItem(f.Id, f.ProveedorId, f.Proveedor, f.Tipo, f.NumeroComprobante,
                     f.FechaEmision, f.FechaVencimiento, f.ImporteTotal, f.SaldoPendiente, f.Estado, inicioHoy)).ToList()
+            };
+        }
+
+        /// <summary>
+        /// La cantidad de las dos colas de trabajo (P-33), en una sola consulta agrupada: «Por pagar» y «Vencidas», con las mismas
+        /// condiciones que <c>SoloPorPagar</c> y <c>SoloVencidos</c>.
+        /// </summary>
+        private static async Task<ConteosComprobantesProveedor> ContarFiltrosRapidosAsync(
+            IQueryable<ComprobanteProveedor> query, DateTime inicioHoy)
+        {
+            var grupos = await query
+                .Where(c => c.Tipo != TipoComprobanteProveedor.NotaCredito
+                    && (c.Estado == EstadoComprobanteProveedor.Pendiente || c.Estado == EstadoComprobanteProveedor.ParcialmentePagado))
+                .GroupBy(c => c.FechaVencimiento != null && c.FechaVencimiento < inicioHoy)
+                .Select(g => new { Vencido = g.Key, Cantidad = g.Count() })
+                .ToListAsync();
+
+            return new ConteosComprobantesProveedor
+            {
+                PorPagar = grupos.Sum(g => g.Cantidad),
+                Vencidas = grupos.Where(g => g.Vencido).Sum(g => g.Cantidad)
             };
         }
 
@@ -649,14 +692,6 @@ namespace TheBuryProject.Services
                 f.FechaEmision, f.FechaVencimiento, f.ImporteTotal, f.SaldoPendiente, f.Estado, inicioHoy)).ToList();
         }
 
-        public async Task<PagoProveedorItem?> ObtenerPagoAsync(int pagoId)
-        {
-            var p = await _context.PagosProveedor.AsNoTracking()
-                .Include(x => x.Proveedor).Include(x => x.Cheque).Include(x => x.OrigenFondos)
-                .FirstOrDefaultAsync(x => x.Id == pagoId);
-            return p is null ? null : await ToPagoItemAsync(p);
-        }
-
         public async Task<List<PagoProveedorItem>> ListarPagosAsync(int proveedorId)
         {
             var pagos = await _context.PagosProveedor.AsNoTracking()
@@ -668,124 +703,6 @@ namespace TheBuryProject.Services
             foreach (var p in pagos)
                 lista.Add(await ToPagoItemAsync(p));
             return lista;
-        }
-
-        public async Task<EstadoCuentaProveedor?> ObtenerEstadoCuentaAsync(int proveedorId)
-        {
-            var proveedor = await _context.Proveedores.AsNoTracking().FirstOrDefaultAsync(p => p.Id == proveedorId);
-            if (proveedor is null)
-                return null;
-
-            var comprobantes = await _context.ComprobantesProveedor.AsNoTracking()
-                .Where(c => c.ProveedorId == proveedorId).ToListAsync();
-            var pagos = await _context.PagosProveedor.AsNoTracking()
-                .Where(p => p.ProveedorId == proveedorId).ToListAsync();
-
-            var anticipos = await _context.AnticiposProveedor.AsNoTracking()
-                .Where(a => a.ProveedorId == proveedorId).ToListAsync();
-
-            var movimientos = new List<MovimientoCuentaPorPagar>();
-            foreach (var c in comprobantes)
-            {
-                var esNc = c.Tipo == TipoComprobanteProveedor.NotaCredito;
-                movimientos.Add(new MovimientoCuentaPorPagar
-                {
-                    Fecha = c.FechaEmision,
-                    Tipo = c.Tipo switch
-                    {
-                        TipoComprobanteProveedor.NotaCredito => TipoMovimientoCuentaPorPagar.NotaCredito,
-                        TipoComprobanteProveedor.NotaDebito => TipoMovimientoCuentaPorPagar.NotaDebito,
-                        _ => TipoMovimientoCuentaPorPagar.Factura
-                    },
-                    Descripcion = $"{NombreTipo(c.Tipo)} {c.NumeroComprobante}",
-                    Debe = esNc ? 0m : c.ImporteTotal,
-                    Haber = esNc ? c.ImporteTotal : 0m,
-                    ComprobanteId = c.Id
-                });
-                if (c.Estado == EstadoComprobanteProveedor.Anulado)
-                {
-                    movimientos.Add(new MovimientoCuentaPorPagar
-                    {
-                        Fecha = (c.FechaAnulacion ?? c.FechaEmision).Date,
-                        Tipo = TipoMovimientoCuentaPorPagar.AnulacionComprobante,
-                        Descripcion = $"Anulación de {NombreTipo(c.Tipo).ToLowerInvariant()} {c.NumeroComprobante}",
-                        Debe = esNc ? c.ImporteTotal : 0m,
-                        Haber = esNc ? 0m : c.ImporteTotal,
-                        ComprobanteId = c.Id
-                    });
-                }
-            }
-            foreach (var p in pagos)
-            {
-                movimientos.Add(new MovimientoCuentaPorPagar
-                {
-                    Fecha = p.Fecha,
-                    Tipo = TipoMovimientoCuentaPorPagar.Pago,
-                    Descripcion = $"Pago {NombreMedio(p.Medio)}" + (string.IsNullOrWhiteSpace(p.Referencia) ? "" : $" ({p.Referencia})"),
-                    Haber = p.Monto,
-                    PagoId = p.Id
-                });
-                if (p.Anulado)
-                {
-                    movimientos.Add(new MovimientoCuentaPorPagar
-                    {
-                        Fecha = (p.FechaAnulacion ?? p.Fecha).Date,
-                        Tipo = TipoMovimientoCuentaPorPagar.AnulacionPago,
-                        Descripcion = $"Anulación de pago {NombreMedio(p.Medio)}",
-                        Debe = p.Monto,
-                        PagoId = p.Id
-                    });
-                }
-            }
-
-            foreach (var a in anticipos)
-            {
-                movimientos.Add(new MovimientoCuentaPorPagar
-                {
-                    Fecha = a.Fecha,
-                    Tipo = TipoMovimientoCuentaPorPagar.Anticipo,
-                    Descripcion = $"Anticipo {NombreMedio(a.Medio)}" + (string.IsNullOrWhiteSpace(a.Referencia) ? "" : $" ({a.Referencia})"),
-                    Haber = a.Monto,
-                    AnticipoId = a.Id
-                });
-                if (a.Anulado)
-                {
-                    movimientos.Add(new MovimientoCuentaPorPagar
-                    {
-                        Fecha = (a.FechaAnulacion ?? a.Fecha).Date,
-                        Tipo = TipoMovimientoCuentaPorPagar.AnulacionAnticipo,
-                        Descripcion = $"Anulación de anticipo {NombreMedio(a.Medio)}",
-                        Debe = a.Monto,
-                        AnticipoId = a.Id
-                    });
-                }
-            }
-
-            // Orden cronológico estable; las anulaciones van después de lo que anulan en el mismo día.
-            var ordenados = movimientos
-                .OrderBy(m => m.Fecha)
-                .ThenBy(m => m.Tipo is TipoMovimientoCuentaPorPagar.AnulacionPago or TipoMovimientoCuentaPorPagar.AnulacionComprobante or TipoMovimientoCuentaPorPagar.AnulacionAnticipo ? 1 : 0)
-                .ThenBy(m => m.ComprobanteId ?? int.MaxValue).ThenBy(m => m.PagoId ?? int.MaxValue).ThenBy(m => m.AnticipoId ?? int.MaxValue)
-                .ToList();
-            var corrido = 0m;
-            foreach (var m in ordenados)
-            {
-                corrido += m.Debe - m.Haber;
-                m.SaldoCorrido = corrido;
-            }
-
-            var vigentes = comprobantes.Where(c => c.Estado != EstadoComprobanteProveedor.Anulado).ToList();
-            return new EstadoCuentaProveedor
-            {
-                ProveedorId = proveedor.Id,
-                ProveedorNombre = proveedor.RazonSocial,
-                ProveedorCuit = proveedor.Cuit,
-                Movimientos = ordenados,
-                SaldoNeto = corrido,
-                SaldoComprobantes = vigentes.Where(c => c.Tipo != TipoComprobanteProveedor.NotaCredito).Sum(c => c.SaldoPendiente),
-                NotasCreditoSinAplicar = vigentes.Where(c => c.Tipo == TipoComprobanteProveedor.NotaCredito).Sum(c => c.SaldoPendiente),
-                AnticiposSinAplicar = await CalcularAnticiposSinAplicarAsync(proveedorId)
-            };
         }
 
         public async Task<DeudaConProveedor> ObtenerDeudaAsync(int? proveedorId = null)
@@ -902,8 +819,33 @@ namespace TheBuryProject.Services
                 }
             }
 
-            // Lo que está a favor sin aplicar (notas de crédito y anticipos vigentes, lo mismo que resta «Le debés») va en su propia
-            // columna: no se descuenta de los tramos. Un proveedor que solo tiene saldo a favor también figura.
+            // Lo que está a favor sin usar (notas de crédito y anticipos vigentes) va en su propia columna: no se descuenta de los
+            // tramos. Es la misma regla con que «Le debés» (ArmarDeuda) resta lo que está a favor; CuentaPorPagarServiceTests compara las dos cifras. Un proveedor que
+            // solo tiene saldo a favor también figura.
+            foreach (var (id, aFavor) in await LeerAFavorSinUsarAsync(proveedorId))
+            {
+                if (aFavor.Total > 0m)
+                    LineaDe(id, aFavor.Proveedor).AFavorSinAplicar += aFavor.Total;
+            }
+
+            var resultado = new AntiguedadDeuda { FechaCorte = inicioHoy };
+            resultado.Proveedores.AddRange(lineas.Values.OrderBy(l => l.ProveedorNombre));
+            return resultado;
+        }
+
+        /// <summary>Lo que está a favor de un proveedor y todavía no se usó: notas de crédito y anticipos, por separado.</summary>
+        private sealed record AFavorSinUsar(string Proveedor, decimal NotasCredito, decimal Anticipos)
+        {
+            public decimal Total => NotasCredito + Anticipos;
+        }
+
+        /// <summary>
+        /// Lo que está a favor sin usar, por proveedor: las notas de crédito vigentes por su saldo y los anticipos vigentes por lo que no
+        /// se aplicó, con el nombre del proveedor (también figura el que solo tiene saldo a favor). La usa «Por proveedor»
+        /// (<see cref="ObtenerAntiguedadAsync"/>), con la misma regla que «Le debés» (<see cref="ArmarDeuda"/>). <paramref name="proveedorId"/> nulo = todos.
+        /// </summary>
+        private async Task<Dictionary<int, AFavorSinUsar>> LeerAFavorSinUsarAsync(int? proveedorId)
+        {
             var notas = _context.ComprobantesProveedor.AsNoTracking()
                 .Where(c => c.Tipo == TipoComprobanteProveedor.NotaCredito && c.Estado != EstadoComprobanteProveedor.Anulado);
             var anticipos = _context.AnticiposProveedor.AsNoTracking().Where(a => !a.Anulado);
@@ -922,17 +864,19 @@ namespace TheBuryProject.Services
                 ? new Dictionary<int, decimal>()
                 : await CalcularSaldosAnticiposAsync(vigentes.Select(a => a.Id).ToList());
 
-            foreach (var n in filasNotas.Where(n => n.SaldoPendiente > 0m))
-                LineaDe(n.ProveedorId, n.Proveedor).AFavorSinAplicar += n.SaldoPendiente;
-            foreach (var a in vigentes)
+            var resultado = new Dictionary<int, AFavorSinUsar>();
+            AFavorSinUsar De(int id, string nombre) =>
+                resultado.TryGetValue(id, out var actual) ? actual : new AFavorSinUsar(nombre, 0m, 0m);
+            foreach (var n in filasNotas)
             {
-                var saldo = a.Monto - aplicado.GetValueOrDefault(a.Id);
-                if (saldo > 0m)
-                    LineaDe(a.ProveedorId, a.Proveedor).AFavorSinAplicar += saldo;
+                var actual = De(n.ProveedorId, n.Proveedor);
+                resultado[n.ProveedorId] = actual with { NotasCredito = actual.NotasCredito + n.SaldoPendiente };
             }
-
-            var resultado = new AntiguedadDeuda { FechaCorte = inicioHoy };
-            resultado.Proveedores.AddRange(lineas.Values.OrderBy(l => l.ProveedorNombre));
+            foreach (var v in vigentes)
+            {
+                var actual = De(v.ProveedorId, v.Proveedor);
+                resultado[v.ProveedorId] = actual with { Anticipos = actual.Anticipos + v.Monto - aplicado.GetValueOrDefault(v.Id) };
+            }
             return resultado;
         }
 

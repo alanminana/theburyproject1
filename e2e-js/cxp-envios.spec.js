@@ -477,6 +477,42 @@ test('búsqueda en vivo: el resumen copia la cantidad y «Registrar pago» y «N
     expect(errores).toEqual([]);
 });
 
+// Tanda 7 de Proveedores: en «Pagos hechos» la búsqueda en vivo reemplaza solo #tes-resultados. El período, cada cuenta, el campo
+// oculto del período y la vuelta de la ventana «Cuentas de pago» ([data-tes-busqueda]) están fuera: el script les pone la búsqueda.
+test('Pagos hechos: el período, cada cuenta y la vuelta de «Cuentas de pago» conservan lo buscado, y lo sueltan al borrarlo', async ({ page }) => {
+    const index = fs.readFileSync(path.join(__dirname, '..', 'Views', 'Tesoreria', 'Index_tw.cshtml'), 'utf8');
+    expect(index).toContain('<script src="~/js/cuenta-por-pagar-listado.js" asp-append-version="true"></script>');
+    expect((index.match(/data-tes-busqueda/g) || []).length).toBeGreaterThanOrEqual(5);
+    const { errores } = await montar(page, `<a id="mes" data-tes-busqueda href="/Tesoreria?desde=2026-12-01&amp;hasta=2026-12-31">Este mes</a>
+<a id="banco" data-tes-busqueda data-tes-cuenta="3" href="/Tesoreria?desde=2026-12-01&amp;hasta=2026-12-31&amp;cuenta=3">Banco</a>
+<form id="periodo"><input type="hidden" name="busqueda" value="" disabled data-tes-busqueda /></form>
+<form id="borrar"><input type="hidden" name="returnUrl" value="/Tesoreria?desde=2026-12-01&amp;hasta=2026-12-31&amp;cuentas=lista" data-tes-busqueda /></form>
+<a id="otro" href="/Tesoreria?desde=2026-11-01">Otro</a>
+<div id="tes-resultados"></div>`, ['cuenta-por-pagar-listado.js']);
+
+    await page.evaluate(() => {
+        history.replaceState(null, '', '/Tesoreria?desde=2026-12-01&hasta=2026-12-31&busqueda=Pérez SA');
+        document.dispatchEvent(new CustomEvent('listado:resultados'));
+    });
+    await expect(page.locator('#mes')).toHaveAttribute('href', '/Tesoreria?desde=2026-12-01&hasta=2026-12-31&busqueda=P%C3%A9rez+SA');
+    await expect(page.locator('#banco')).toHaveAttribute('href', '/Tesoreria?desde=2026-12-01&hasta=2026-12-31&cuenta=3&busqueda=P%C3%A9rez+SA');
+    await expect(page.locator('#periodo input')).toHaveValue('Pérez SA');
+    await expect(page.locator('#periodo input')).toBeEnabled();
+    await expect(page.locator('#borrar input')).toHaveValue('/Tesoreria?desde=2026-12-01&hasta=2026-12-31&cuentas=lista&busqueda=P%C3%A9rez+SA');
+    await expect(page.locator('#otro')).toHaveAttribute('href', '/Tesoreria?desde=2026-11-01');
+
+    // Borrar la búsqueda la saca de todos, y el período ya no la envía.
+    await page.evaluate(() => {
+        history.replaceState(null, '', '/Tesoreria?desde=2026-12-01&hasta=2026-12-31');
+        document.dispatchEvent(new CustomEvent('listado:resultados'));
+    });
+    await expect(page.locator('#mes')).toHaveAttribute('href', '/Tesoreria?desde=2026-12-01&hasta=2026-12-31');
+    await expect(page.locator('#banco')).toHaveAttribute('href', '/Tesoreria?desde=2026-12-01&hasta=2026-12-31&cuenta=3');
+    await expect(page.locator('#periodo input')).toBeDisabled();
+    await expect(page.locator('#borrar input')).toHaveValue('/Tesoreria?desde=2026-12-01&hasta=2026-12-31&cuentas=lista');
+    expect(errores).toEqual([]);
+});
+
 // H-11 con D1-A: el cheque emitido solo se ofrece con medio Cheque (el servidor rechaza un cheque con otro medio). El bloque
 // tiene el mismo contrato que Pagar_tw y Anticipar_tw: [data-cxp-cheque="Cheque"], oculto y deshabilitado si el medio es otro.
 const MEDIO = `<label for="Medio">Medio</label>

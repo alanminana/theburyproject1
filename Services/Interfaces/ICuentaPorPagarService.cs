@@ -9,7 +9,7 @@ namespace TheBuryProject.Services.Interfaces
     /// crédito fiscal y NO emite comprobantes fiscales; los importes son los informados por el proveedor.
     /// Cada operación que cambia saldos corre en una transacción que serializa por proveedor.
     /// </summary>
-    public interface ICuentaPorPagarService
+    public partial interface ICuentaPorPagarService
     {
         // ---------- escrituras ----------
         Task<ResultadoCxp> RegistrarComprobanteAsync(ComprobanteProveedorRequest request, string usuario);
@@ -48,9 +48,7 @@ namespace TheBuryProject.Services.Interfaces
 
         Task<ResultadoCxp> AnularAplicacionAnticipoAsync(int aplicacionId, string? motivo, string usuario);
 
-        Task<AnticipoProveedorItem?> ObtenerAnticipoAsync(int anticipoId);
-
-        Task<List<AnticipoProveedorItem>> ListarAnticiposAsync(int proveedorId);
+Task<List<AnticipoProveedorItem>> ListarAnticiposAsync(int proveedorId);
 
         /// <summary>Anticipos vigentes con saldo a favor aún sin aplicar.</summary>
         Task<List<AnticipoProveedorItem>> ObtenerAnticiposConSaldoAsync(int proveedorId);
@@ -66,13 +64,9 @@ namespace TheBuryProject.Services.Interfaces
         /// <summary>Notas de crédito vigentes con importe aún sin aplicar.</summary>
         Task<List<ComprobanteProveedorItem>> ObtenerNotasCreditoConSaldoAsync(int proveedorId);
 
-        Task<PagoProveedorItem?> ObtenerPagoAsync(int pagoId);
+Task<List<PagoProveedorItem>> ListarPagosAsync(int proveedorId);
 
-        Task<List<PagoProveedorItem>> ListarPagosAsync(int proveedorId);
-
-        Task<EstadoCuentaProveedor?> ObtenerEstadoCuentaAsync(int proveedorId);
-
-        /// <summary>
+/// <summary>
         /// «Le debés» con su desglose (S-02): la misma cifra que el saldo neto de la cuenta corriente, sin armar el libro.
         /// <paramref name="proveedorId"/> nulo = todos los proveedores.
         /// </summary>

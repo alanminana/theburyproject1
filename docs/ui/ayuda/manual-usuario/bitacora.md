@@ -502,3 +502,26 @@ Qué se hizo en la ayuda del ERP, en orden de fecha, con su evidencia. Matriz: [
   - con la lista vacía, 9 avisan qué falta, con su requisito, y `orden-de-compra` llega al final.
 - **Captura regenerada:** `proveedores/orden-de-compra/listado`. La de `proveedores/cargar-un-proveedor/listado` sigue desactualizada desde la tanda 2 y se regenera en la 6, que rehace ese listado.
 - **Pruebas.** `AyudaRotulosTests` y `AyudaCatalogoTests` (64), y el harness `e2e-js` completo.
+
+## 2027-01-02 — Proveedores, tanda 7: Facturas y pagos, y la cuenta corriente
+
+- **Qué cambió en las pantallas** (rediseño integral de Proveedores, tanda 7):
+  - «Cuentas por pagar» y «Tesorería» son una sola pestaña, «Facturas y pagos», con tres vistas: Facturas, Pagos hechos y Por proveedor;
+  - Facturas busca por «Número o proveedor», con Por pagar / Vencidas / Pagadas / Todas;
+  - Pagos hechos muestra el período, lo que salió por cuenta y la lista de pagos y adelantos;
+  - las cuentas de pago se crean y se cambian en la ventana «Cuentas de pago» («Más» de Pagos hechos); `Tesoreria/Crear` y `Editar` llevan a esa ventana;
+  - la cuenta corriente entra en los «Últimos 3 meses», con el saldo anterior y páginas de 50, y se imprime con «Imprimir estado de cuenta»;
+  - el pago tiene «Imprimir orden de pago»;
+  - pagos y adelantos se nombran con su número («Pago n.º 12», «Adelanto n.º 4») y se dice «adelanto» y «cuenta de pago» en todo el módulo.
+- **Guías:** la de la cuenta corriente, la de pagos, la de adelantos y notas de crédito, «De dónde salió la plata: Pagos hechos» y «Crear o cambiar una cuenta de pago».
+- **Recorridos:**
+  - nuevos: `proveedores-imprimir-estado-cuenta` y `proveedores-imprimir-orden-pago`, que terminan en el botón;
+  - al día: `proveedores-deuda`, `proveedores-cuenta-corriente`, `proveedores-antiguedad` (empieza en «Por proveedor»), `proveedores-aplicar-anticipo` (desde «A favor sin usar»), `proveedores-anular-pago`, `proveedores-anular-anticipo`, `proveedores-anular-aplicacion` y los cinco de `tesoreria-*` (por la ventana «Cuentas de pago»);
+  - `proveedores-deuda` explica «Más filtros» sin abrirlo. A 390 sin datos, el globo quedaba debajo del panel: es un `popover` en la capa superior, y Driver.js solo sube el globo a la capa superior dentro de un `<dialog>`. Es lo mismo que en Clientes.
+- **Resultado del runner.** Los 34 recorridos de Proveedores, a 1366 y a 390:
+  - con datos (:5391), llegan al final 33. `proveedores-anular-cheques` avisa qué falta porque la base de la QA no tenía cheques del sistema anterior; llegó al final en la tanda técnica;
+  - con la base vacía (:5392), 6 llegan al final y 28 avisan qué falta, cada uno con su requisito.
+- **Capturas:** ninguna de Proveedores quedó desactualizada (`npm run ayuda:capturas:revisar`).
+- **Matriz:** el resumen de Proveedores decía 30 tareas y tenía 33; con las dos de imprimir son 35.
+- **Después de la revisión:** la lista de «Pagos hechos», la búsqueda y tocar una cuenta piden poder ver las cuentas por pagar. La guía «De dónde salió la plata» lo dice en una nota. El recorrido «Ver lo que salió de cada cuenta» ya tenía esos dos pasos como opcionales y sigue llegando al final.
+- **Pruebas:** `AyudaRotulosTests`, `AyudaCatalogoTests` y el harness `e2e-js` completo.

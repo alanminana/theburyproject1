@@ -3,7 +3,7 @@
 @* C02 Comprobante de proveedor (tanda 5, S-10 c, CXP-08 y CXP-09): cuánto queda, los datos tal como los informó el proveedor y qué
    se le aplicó. Las acciones van arriba: una principal (Pagar o, si es nota de crédito, Usar en facturas) y «Más» (la orden, la
    ficha del proveedor, la cuenta corriente y Anular, que lleva al plegable del final: _CxpAnular pide el motivo). Las secciones sin
-   nada no se dibujan; los pagos y anticipos se nombran por número («Pago n.º 12 del 31/12/2026») y abren su detalle. El catálogo no
+   nada no se dibujan; los pagos y adelantos se nombran por número («Pago n.º 12 del 31/12/2026», NumeroPago y NumeroAdelanto) y abren su detalle. El catálogo no
    tiene erp-detalle: se usan .erp-encabezado, .erp-datos, .erp-seccion y .erp-menu. Si se llegó con una vuelta (returnUrl local,
    S-11), «‹ Volver a …» lleva ahí; pagar, usar y abrir un pago llevan la vuelta a este comprobante. *@
 @{
@@ -186,7 +186,7 @@
                         @foreach (var p in Model.Pagos)
                         {
                             <tr>
-                                <td data-col="numero"><a asp-action="Pago" asp-route-id="@p.PagoId" asp-route-returnUrl="@aca" class="erp-listado__numero">Pago n.º @p.PagoId del @CuentaPorPagarUiHelper.Fecha(p.FechaPago)</a></td>
+                                <td data-col="numero"><a asp-action="Pago" asp-route-id="@p.PagoId" asp-route-returnUrl="@aca" class="erp-listado__numero">@CuentaPorPagarUiHelper.NumeroPago(p.PagoId) del @CuentaPorPagarUiHelper.Fecha(p.FechaPago)</a></td>
                                 <td data-col="medio">@CuentaPorPagarUiHelper.NombreMedio(p.Medio)</td>
                                 <td data-col="total" class="erp-tabla__num"><span class="erp-listado__total">@CuentaPorPagarUiHelper.Moneda(p.Monto)</span></td>
                                 <td data-col="estado"><span class="@(p.PagoAnulado ? "badge-erp badge-erp-neutral" : "badge-erp badge-erp-success")">@(p.PagoAnulado ? "Pago anulado" : "Vigente")</span></td>
@@ -201,13 +201,13 @@
     @if (!esNc && Model.Anticipos.Any())
     {
         <section class="erp-seccion" aria-labelledby="cxp-anticipos-titulo">
-            <h2 id="cxp-anticipos-titulo" class="erp-seccion__titulo">Anticipos aplicados</h2>
+            <h2 id="cxp-anticipos-titulo" class="erp-seccion__titulo">Adelantos aplicados</h2>
             <div class="erp-listado__region" role="region" aria-label="Anticipos aplicados al comprobante" tabindex="0">
                 <table class="erp-tabla erp-listado__tabla cxp-tabla" data-erp-cards>
                     <caption class="sr-only">Anticipos aplicados al comprobante</caption>
                     <thead>
                         <tr>
-                            <th scope="col" data-col="numero">Anticipo</th>
+                            <th scope="col" data-col="numero">Adelanto</th>
                             <th scope="col" data-col="medio">Medio</th>
                             <th scope="col" data-col="total" class="erp-tabla__num">Importe</th>
                             <th scope="col" data-col="estado">Estado</th>
@@ -217,7 +217,7 @@
                         @foreach (var a in Model.Anticipos)
                         {
                             <tr>
-                                <td data-col="numero"><a asp-action="Anticipo" asp-route-id="@a.AnticipoId" asp-route-returnUrl="@aca" class="erp-listado__numero">Anticipo n.º @a.AnticipoId del @CuentaPorPagarUiHelper.Fecha(a.FechaAnticipo)</a></td>
+                                <td data-col="numero"><a asp-action="Anticipo" asp-route-id="@a.AnticipoId" asp-route-returnUrl="@aca" class="erp-listado__numero">@CuentaPorPagarUiHelper.NumeroAdelanto(a.AnticipoId) del @CuentaPorPagarUiHelper.Fecha(a.FechaAnticipo)</a></td>
                                 <td data-col="medio">@CuentaPorPagarUiHelper.NombreMedio(a.Medio)</td>
                                 <td data-col="total" class="erp-tabla__num"><span class="erp-listado__total">@CuentaPorPagarUiHelper.Moneda(a.Monto)</span></td>
                                 <td data-col="estado"><span class="@(a.Anulada ? "badge-erp badge-erp-neutral" : "badge-erp badge-erp-success")">@(a.Anulada ? "Anulado" : "Vigente")</span></td>
@@ -284,7 +284,7 @@
             @if (tieneImputacionesVigentes)
             {
                 <p>
-                    @(esNc ? "Esta nota de crédito está aplicada a facturas: anulá primero esas aplicaciones para poder anularla." : "Este comprobante tiene pagos, anticipos o notas de crédito aplicados: anulá primero esas imputaciones para poder anularlo.")
+                    @(esNc ? "Esta nota de crédito está aplicada a facturas: anulá primero esas aplicaciones para poder anularla." : "Este comprobante tiene pagos, adelantos o notas de crédito aplicados: anulá primero esas imputaciones para poder anularlo.")
                 </p>
             }
             else

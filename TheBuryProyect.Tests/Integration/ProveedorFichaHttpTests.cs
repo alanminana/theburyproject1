@@ -134,7 +134,7 @@ public class ProveedorFichaHttpTests(CustomWebApplicationFactory factory) : ICla
         var pagarVencido = Enlace(encabezado, "Pagar lo vencido");
         Assert.NotNull(pagarVencido);
         Assert.StartsWith($"/CuentaPorPagar/Pagar?proveedorId={d.Proveedor}&comprobanteId={d.FacturaVencida}&returnUrl=", pagarVencido);
-        Assert.StartsWith($"/CuentaPorPagar/Antiguedad?proveedorId={d.Proveedor}&returnUrl=", Enlace(encabezado, "Antigüedad de deuda"));
+        Assert.StartsWith($"/CuentaPorPagar/Antiguedad?proveedorId={d.Proveedor}&returnUrl=", Enlace(encabezado, "Ver por antigüedad"));
 
         // Órdenes abiertas: una sola que se puede recibir, así que «Recibir» abre su recepción.
         Assert.Contains("1 esperando mercadería.", encabezado);
@@ -211,7 +211,7 @@ public class ProveedorFichaHttpTests(CustomWebApplicationFactory factory) : ICla
         var menu = Menu(resumen);
         EnOrden(menu, "Registrar pago", "Cargar factura o nota", "Adelantar dinero", "<hr", "Editar datos", "Desactivar");
         Assert.DoesNotContain("Nueva orden", menu);
-        Assert.DoesNotContain("Antigüedad de deuda", menu);
+        Assert.DoesNotContain("antigüedad", menu, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Nuevo comprobante", menu);
         Assert.DoesNotContain("Imprimir", menu);
 

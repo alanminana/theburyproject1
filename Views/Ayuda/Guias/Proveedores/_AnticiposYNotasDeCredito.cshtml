@@ -1,7 +1,7 @@
 @* Guía «Adelantos y notas de crédito del proveedor» (CatalogoAyuda: proveedores-anticipos-notas-credito). Única fuente del texto; también
    la muestra el diálogo de Cuentas por pagar. Describe CuentaPorPagar/Anticipar_tw (modo «Adelantar dinero» de «Registrar pago»; se
    llega con «Adelantar dinero» en «Más» de la ficha del proveedor, _ProveedorContexto, o desde la pestaña del pago), Anticipo_tw («Usar
-   en facturas») y Detalle_tw de la nota de crédito, «Usar saldo a favor» (_UsarSaldoAFavor, la misma vista para los dos: ya viene
+   en facturas»), «A favor sin usar» de EstadoCuenta_tw (tanda 7) y Detalle_tw de la nota de crédito, «Usar saldo a favor» (_UsarSaldoAFavor, la misma vista para los dos: ya viene
    repartido de la factura más vieja a la más nueva; _CxpImputacion con «Completar»; el botón «Usar» con el importe), el «Tenés … a
    favor» de Pagar_tw (_PagoEncabezado) y los saldos de EstadoCuenta_tw («Le debés»). El ejemplo usa importes fijos ficticios (era el «Ejemplo paso a paso» de la
    ayuda vieja _AyudaCuentasPorPagar); los verifica AyudaModulosEjemplosTests contra el servicio real. No lee ni guarda datos. *@
@@ -10,13 +10,13 @@
 <h3>Adelantarle dinero</h3>
 <ol class="lp-pasos">
     <li>En la ficha del proveedor, tocá <strong>«Más»</strong> y elegí <strong>«Adelantar dinero»</strong>. También está arriba de <strong>«Registrar pago»</strong>.</li>
-    <li>Escribí el <strong>«Importe del adelanto»</strong>, elegí el medio y el <strong>«Origen de los fondos»</strong> y revisá la <strong>«Fecha del adelanto»</strong>.</li>
+    <li>Escribí el <strong>«Importe del adelanto»</strong>, elegí el medio y la <strong>«Cuenta de donde sale»</strong> y revisá la <strong>«Fecha del adelanto»</strong>.</li>
     <li>Tocá <strong>«Registrar adelanto»</strong>: el botón dice el importe. Queda como saldo a favor del proveedor.</li>
 </ol>
 
 <h3>Usar un adelanto o una nota de crédito en facturas</h3>
 <ol class="lp-pasos">
-    <li>Al pagarle, arriba dice cuánto tenés a favor, con cada uno: tocá <strong>«Usar en facturas»</strong>. También podés abrir el adelanto desde la <strong>«Cuenta corriente»</strong> del proveedor, o la nota de crédito desde la lista de comprobantes.</li>
+    <li>Al pagarle, arriba dice cuánto tenés a favor, con cada uno: tocá <strong>«Usar en facturas»</strong>. También está en la <strong>«Cuenta corriente»</strong> del proveedor, en <strong>«A favor sin usar»</strong>, y en el detalle de cada adelanto o nota de crédito.</li>
     <li>Ya viene repartido de la factura más vieja a la más nueva. Si querés otro reparto, escribí cuánto usás en cada una o tocá <strong>«Completar»</strong>. Ninguna recibe más que su saldo.</li>
     <li>Tocá <strong>«Usar»</strong>: el botón dice el importe. Volvés a la pantalla de la que viniste, con los saldos al día.</li>
 </ol>

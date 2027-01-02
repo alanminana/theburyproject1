@@ -163,7 +163,7 @@ public sealed class ProveedorCifrasViewModel
             if (notas.FirstOrDefault() is { } nota)
                 usar = new(AccionPendienteProveedor.UsarNotaCredito, nota.Id, $"la nota de crédito {nota.NumeroComprobante}");
             else if (adelantos.FirstOrDefault() is { } adelanto)
-                usar = new(AccionPendienteProveedor.UsarAdelanto, adelanto.Id, $"el adelanto del {CuentaPorPagarUiHelper.Fecha(adelanto.Fecha)}");
+                usar = new(AccionPendienteProveedor.UsarAdelanto, adelanto.Id, $"el {CuentaPorPagarUiHelper.NumeroAdelanto(adelanto.Id).ToLowerInvariant()} del {CuentaPorPagarUiHelper.Fecha(adelanto.Fecha)}");
         }
 
         IReadOnlyList<PendienteProveedorLinea> pendiente = [];
@@ -178,7 +178,7 @@ public sealed class ProveedorCifrasViewModel
                     $"Nota de crédito {n.NumeroComprobante}", $"{CuentaPorPagarUiHelper.Moneda(n.SaldoPendiente)} sin usar",
                     usaAFavor ? AccionPendienteProveedor.UsarNotaCredito : null)).ToList(),
                 adelantos.Select(a => new PendienteProveedorLinea(TipoPendienteProveedor.Adelanto, a.Id,
-                    $"Adelanto del {CuentaPorPagarUiHelper.Fecha(a.Fecha)}", $"{CuentaPorPagarUiHelper.Moneda(a.SaldoSinAplicar)} sin usar",
+                    $"{CuentaPorPagarUiHelper.NumeroAdelanto(a.Id)} del {CuentaPorPagarUiHelper.Fecha(a.Fecha)}", $"{CuentaPorPagarUiHelper.Moneda(a.SaldoSinAplicar)} sin usar",
                     usaAFavor ? AccionPendienteProveedor.UsarAdelanto : null)).ToList()
             ];
             pendiente = Repartir(grupos, RenglonesPendiente);

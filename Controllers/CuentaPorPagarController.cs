@@ -17,7 +17,7 @@ namespace TheBuryProject.Controllers
     /// </summary>
     [Authorize]
     [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "view")]
-    public class CuentaPorPagarController : Controller
+    public partial class CuentaPorPagarController : Controller
     {
         private readonly ICuentaPorPagarService _service;
         private readonly ICurrentUserService _currentUser;
@@ -43,7 +43,8 @@ namespace TheBuryProject.Controllers
                 Listado = await _service.ListarComprobantesAsync(filtro),
                 Proveedores = await _service.ObtenerProveedoresAsync(),
                 PuedeRegistrarComprobantes = User.TienePermiso("cuentasporpagar", "createinvoice"),
-                PuedeRegistrarPagos = User.TienePermiso("cuentasporpagar", "pay")
+                PuedeRegistrarPagos = User.TienePermiso("cuentasporpagar", "pay"),
+                PuedeVerProveedores = User.TienePermiso("proveedores", "view")
             };
             if (parcial)
                 return PartialView("_CxpResultados", vm);
@@ -59,33 +60,6 @@ namespace TheBuryProject.Controllers
             var detalle = await _service.ObtenerComprobanteAsync(id);
             RecordarVuelta(returnUrl);
             return detalle is null ? NotFound() : View("Detalle_tw", detalle);
-        }
-
-        [HttpGet]
-        public async Task<IActionResult> Pago(int id, string? returnUrl)
-        {
-            var pago = await _service.ObtenerPagoAsync(id);
-            RecordarVuelta(returnUrl);
-            return pago is null ? NotFound() : View("Pago_tw", pago);
-        }
-
-        [HttpGet]
-        public async Task<IActionResult> EstadoCuenta(int proveedorId)
-        {
-            var cuenta = await _service.ObtenerEstadoCuentaAsync(proveedorId);
-            if (cuenta is null)
-                return NotFound();
-
-            return View("EstadoCuenta_tw", new EstadoCuentaViewModel
-            {
-                Cuenta = cuenta,
-                Pendientes = await _service.ObtenerPendientesAsync(proveedorId),
-                Pagos = await _service.ListarPagosAsync(proveedorId),
-                Anticipos = await _service.ListarAnticiposAsync(proveedorId),
-                PuedeRegistrarComprobantes = User.TienePermiso("cuentasporpagar", "createinvoice"),
-                PuedeRegistrarPagos = User.TienePermiso("cuentasporpagar", "pay"),
-                Deuda = await _service.ObtenerDeudaAsync(proveedorId)
-            });
         }
 
         [HttpGet]
@@ -288,14 +262,6 @@ namespace TheBuryProject.Controllers
 
         // ---------- anticipos (Tesorería administrativa) ----------
 
-        [HttpGet]
-        public async Task<IActionResult> Anticipo(int id, string? returnUrl)
-        {
-            var anticipo = await _service.ObtenerAnticipoAsync(id);
-            RecordarVuelta(returnUrl);
-            return anticipo is null ? NotFound() : View("Anticipo_tw", anticipo);
-        }
-
         // Tanda 3 de Proveedores: «Adelantar dinero», el otro modo de «Registrar pago» (CXP-16). Envía a Anticipar, como siempre.
         [HttpGet]
         [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "pay")]
@@ -340,8 +306,8 @@ namespace TheBuryProject.Controllers
         {
             var resultado = await _service.AnularAnticipoAsync(id, motivo, _currentUser.GetUsername());
             Avisar(resultado, await AnticipoAsync(id) is { } anticipo
-                ? CuentaPorPagarUiHelper.Frase($"Anulaste el anticipo de {CuentaPorPagarUiHelper.Moneda(anticipo.Monto)} a {anticipo.ProveedorNombre}")
-                : "Anulaste el anticipo.");
+                ? CuentaPorPagarUiHelper.Frase($"Anulaste el adelanto de {CuentaPorPagarUiHelper.Moneda(anticipo.Monto)} a {anticipo.ProveedorNombre}")
+                : "Anulaste el adelanto.");
             return IrConLaVuelta(nameof(Anticipo), id, returnUrl);
         }
 
@@ -398,7 +364,7 @@ namespace TheBuryProject.Controllers
             var anticipo = await _service.ObtenerAnticipoAsync(anticipoId);
             var aplicacion = anticipo?.Aplicaciones.FirstOrDefault(a => a.Id == id);
             Avisar(resultado, aplicacion is not null
-                ? $"Anulaste la aplicación del anticipo a la factura {aplicacion.ComprobanteNumero} de {anticipo!.ProveedorNombre}: los saldos fueron restituidos."
+                ? $"Anulaste la aplicación del adelanto a la factura {aplicacion.ComprobanteNumero} de {anticipo!.ProveedorNombre}: los saldos fueron restituidos."
                 : "Anulaste la aplicación: los saldos fueron restituidos.");
             return aplicacion is not null
                 ? IrConLaVuelta(nameof(Anticipo), anticipoId, returnUrl)

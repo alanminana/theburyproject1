@@ -55,7 +55,7 @@
     {
         <p class="mt-3">
             Entrega de dinero antes de recibir la factura. Queda como saldo a favor del proveedor y después se usa en una o varias de sus facturas.
-            Registro administrativo: sale de un origen de fondos de Tesorería, no de la Caja de ventas.
+            Registro administrativo: sale de una cuenta de pago, no de la Caja de ventas.
         </p>
     }
     else
@@ -102,11 +102,11 @@
             @foreach (var a in Model.AnticiposAFavor)
             {
                 <li class="cxp-a-favor__item">
-                    <span>Adelanto del @CuentaPorPagarUiHelper.Fecha(a.Fecha) · <strong>@CuentaPorPagarUiHelper.Moneda(a.SaldoSinAplicar)</strong></span>
+                    <span>@CuentaPorPagarUiHelper.NumeroAdelanto(a.Id) del @CuentaPorPagarUiHelper.Fecha(a.Fecha) · <strong>@CuentaPorPagarUiHelper.Moneda(a.SaldoSinAplicar)</strong></span>
                     @if (hayFacturas)
                     {
                         <a asp-action="AplicarAnticipo" asp-route-id="@a.Id" asp-route-returnUrl="@aca" class="btn-erp-secondary btn-erp-sm">
-                            Usar en facturas<span class="sr-only"> el adelanto del @CuentaPorPagarUiHelper.Fecha(a.Fecha)</span>
+                            Usar en facturas<span class="sr-only"> el @CuentaPorPagarUiHelper.NumeroAdelanto(a.Id).ToLowerInvariant() del @CuentaPorPagarUiHelper.Fecha(a.Fecha)</span>
                         </a>
                     }
                 </li>

@@ -25,9 +25,9 @@ namespace TheBuryProject.Services
                 .Where(o => o.Id == origenFondosId && !o.IsDeleted)
                 .Select(o => new { o.Activo }).FirstOrDefaultAsync();
             if (origen is null)
-                return "El origen de fondos no existe.";
+                return "La cuenta de pago no existe.";
             if (!origen.Activo)
-                return "El origen de fondos está inactivo: elegí otro.";
+                return "La cuenta de pago está inactiva: elegí otra.";
             return null;
         }
 
@@ -53,7 +53,7 @@ namespace TheBuryProject.Services
             var usadoPorAnticipo = await _context.AnticiposProveedor.AsNoTracking()
                 .AnyAsync(a => a.ChequeId == chequeId && !a.Anulado && !a.IsDeleted);
             if (usadoPorPago || usadoPorAnticipo)
-                return $"El cheque Nº {cheque.Numero} ya respalda otro pago o anticipo vigente. Un cheque físico se asocia a un único pago (puede imputarse a varias facturas); anulá ese pago para liberarlo.";
+                return $"El cheque Nº {cheque.Numero} ya respalda otro pago o adelanto vigente. Un cheque físico se asocia a un único pago (puede imputarse a varias facturas); anulá ese pago para liberarlo.";
 
             return null;
         }
@@ -94,15 +94,15 @@ namespace TheBuryProject.Services
             if (!Enum.IsDefined(request.Medio))
                 return ResultadoCxp.Falla("El medio de pago no es válido.");
             if (request.Fecha is null || request.Fecha.Value.Year < 2000)
-                return ResultadoCxp.Falla("La fecha del anticipo es obligatoria.");
+                return ResultadoCxp.Falla("La fecha del adelanto es obligatoria.");
             if (EsPosteriorAManana(request.Fecha.Value))
-                return ResultadoCxp.Falla("La fecha del anticipo no puede ser posterior a mañana.");
+                return ResultadoCxp.Falla("La fecha del adelanto no puede ser posterior a mañana.");
             if (request.Monto <= 0 || !TieneMaximoDosDecimales(request.Monto) || request.Monto > ImporteMaximo)
-                return ResultadoCxp.Falla("El monto del anticipo debe ser mayor que cero (máximo 2 decimales).");
+                return ResultadoCxp.Falla("El monto del adelanto debe ser mayor que cero (máximo 2 decimales).");
             if (request.ChequeId.HasValue && request.Medio != MedioPagoProveedor.Cheque)
-                return ResultadoCxp.Falla("Solo un anticipo con medio Cheque puede referenciar un cheque.");
+                return ResultadoCxp.Falla("Solo un adelanto con medio Cheque puede referenciar un cheque.");
             if (request.OrigenFondosId is null or <= 0)
-                return ResultadoCxp.Falla("Elegí el origen de los fondos del anticipo.");
+                return ResultadoCxp.Falla("Elegí la cuenta de donde sale el adelanto.");
 
             var clave = RecortarOpcional(request.ClaveIdempotencia, 64);
             var referencia = RecortarOpcional(request.Referencia, 100);
@@ -129,7 +129,7 @@ namespace TheBuryProject.Services
 
                 if (request.ChequeId.HasValue)
                 {
-                    var errorCheque = await ValidarChequeParaEgresoAsync(request.ChequeId.Value, request.ProveedorId, request.Monto, "anticipo");
+                    var errorCheque = await ValidarChequeParaEgresoAsync(request.ChequeId.Value, request.ProveedorId, request.Monto, "adelanto");
                     if (errorCheque is not null)
                         return ResultadoCxp.Falla(errorCheque);
                 }
@@ -167,19 +167,19 @@ namespace TheBuryProject.Services
             var proveedorId = await _context.AnticiposProveedor.AsNoTracking()
                 .Where(a => a.Id == anticipoId).Select(a => (int?)a.ProveedorId).FirstOrDefaultAsync();
             if (proveedorId is null)
-                return ResultadoCxp.Falla("El anticipo no existe.");
+                return ResultadoCxp.Falla("El adelanto no existe.");
 
             return await EnTransaccionAsync(proveedorId.Value, async () =>
             {
                 var anticipo = await _context.AnticiposProveedor.FirstOrDefaultAsync(a => a.Id == anticipoId);
                 if (anticipo is null)
-                    return ResultadoCxp.Falla("El anticipo no existe.");
+                    return ResultadoCxp.Falla("El adelanto no existe.");
                 if (anticipo.Anulado)
-                    return ResultadoCxp.Falla("El anticipo ya está anulado.");
+                    return ResultadoCxp.Falla("El adelanto ya está anulado.");
 
                 var aplicado = (await CalcularSaldosAnticiposAsync(new[] { anticipoId })).GetValueOrDefault(anticipoId);
                 if (aplicado > 0m)
-                    return ResultadoCxp.Falla("No se puede anular un anticipo con aplicaciones vigentes. Anulá primero esas aplicaciones.");
+                    return ResultadoCxp.Falla("No se puede anular un adelanto que ya se usó en facturas. Anulá primero esas aplicaciones.");
 
                 anticipo.Anulado = true;
                 anticipo.AnuladoPor = usuario;
@@ -200,14 +200,14 @@ namespace TheBuryProject.Services
             if (errorImputaciones is not null)
                 return ResultadoCxp.Falla(errorImputaciones);
             if (imputaciones.Count == 0)
-                return ResultadoCxp.Falla("Indicá a qué facturas se aplica el anticipo.");
+                return ResultadoCxp.Falla("Indicá en qué facturas se usa el adelanto.");
 
             var clave = RecortarOpcional(claveIdempotencia, 64);
 
             var proveedorId = await _context.AnticiposProveedor.AsNoTracking()
                 .Where(a => a.Id == anticipoId).Select(a => (int?)a.ProveedorId).FirstOrDefaultAsync();
             if (proveedorId is null)
-                return ResultadoCxp.Falla("El anticipo no existe.");
+                return ResultadoCxp.Falla("El adelanto no existe.");
 
             return await EnTransaccionAsync(proveedorId.Value, async () =>
             {
@@ -221,9 +221,9 @@ namespace TheBuryProject.Services
 
                 var anticipo = await _context.AnticiposProveedor.AsNoTracking().FirstOrDefaultAsync(a => a.Id == anticipoId);
                 if (anticipo is null)
-                    return ResultadoCxp.Falla("El anticipo no existe.");
+                    return ResultadoCxp.Falla("El adelanto no existe.");
                 if (anticipo.Anulado)
-                    return ResultadoCxp.Falla("El anticipo está anulado.");
+                    return ResultadoCxp.Falla("El adelanto está anulado.");
 
                 var ids = imputaciones.Select(i => i.ComprobanteId).ToList();
                 var destinos = await _context.ComprobantesProveedor.AsNoTracking().Where(c => ids.Contains(c.Id)).ToListAsync();
@@ -237,9 +237,9 @@ namespace TheBuryProject.Services
                 {
                     var d = destinos.Single(x => x.Id == imp.ComprobanteId);
                     if (d.ProveedorId != anticipo.ProveedorId)
-                        return ResultadoCxp.Falla($"El comprobante {d.NumeroComprobante} pertenece a otro proveedor: un anticipo solo se aplica a facturas del mismo proveedor.");
+                        return ResultadoCxp.Falla($"El comprobante {d.NumeroComprobante} pertenece a otro proveedor: un adelanto solo se usa en facturas del mismo proveedor.");
                     if (d.Tipo == TipoComprobanteProveedor.NotaCredito)
-                        return ResultadoCxp.Falla($"El comprobante {d.NumeroComprobante} es una nota de crédito: un anticipo solo se aplica a facturas o notas de débito.");
+                        return ResultadoCxp.Falla($"El comprobante {d.NumeroComprobante} es una nota de crédito: un adelanto solo se usa en facturas o notas de débito.");
                     if (d.Estado == EstadoComprobanteProveedor.Anulado)
                         return ResultadoCxp.Falla($"El comprobante {d.NumeroComprobante} está anulado.");
 
@@ -251,7 +251,7 @@ namespace TheBuryProject.Services
 
                 var total = imputaciones.Sum(i => i.Monto);
                 if (total > saldoAnticipo)
-                    return ResultadoCxp.Falla($"La aplicación supera el saldo a favor del anticipo ({saldoAnticipo:N2}).");
+                    return ResultadoCxp.Falla($"La aplicación supera el saldo a favor del adelanto ({saldoAnticipo:N2}).");
 
                 foreach (var imp in imputaciones)
                 {
@@ -286,7 +286,7 @@ namespace TheBuryProject.Services
                 .Where(a => a.Id == aplicacionId)
                 .Select(a => new { a.Anticipo.ProveedorId }).FirstOrDefaultAsync();
             if (origen is null)
-                return ResultadoCxp.Falla("La aplicación de anticipo no existe.");
+                return ResultadoCxp.Falla("La aplicación del adelanto no existe.");
 
             return await EnTransaccionAsync(origen.ProveedorId, async () =>
             {
@@ -294,7 +294,7 @@ namespace TheBuryProject.Services
                     return ResultadoCxp.Falla("El proveedor está dado de baja: la anulación reabriría deuda o saldo a favor sobre un proveedor eliminado.");
                 var aplicacion = await _context.AnticipoAplicaciones.FirstOrDefaultAsync(a => a.Id == aplicacionId);
                 if (aplicacion is null)
-                    return ResultadoCxp.Falla("La aplicación de anticipo no existe.");
+                    return ResultadoCxp.Falla("La aplicación del adelanto no existe.");
                 if (aplicacion.Anulada)
                     return ResultadoCxp.Falla("La aplicación ya está anulada.");
 
@@ -316,14 +316,6 @@ namespace TheBuryProject.Services
         // =====================================================================================
         // Consultas
         // =====================================================================================
-
-        public async Task<AnticipoProveedorItem?> ObtenerAnticipoAsync(int anticipoId)
-        {
-            var a = await _context.AnticiposProveedor.AsNoTracking()
-                .Include(x => x.Proveedor).Include(x => x.OrigenFondos).Include(x => x.Cheque)
-                .FirstOrDefaultAsync(x => x.Id == anticipoId);
-            return a is null ? null : (await ToAnticipoItemsAsync(new[] { a })).Single();
-        }
 
         public async Task<List<AnticipoProveedorItem>> ListarAnticiposAsync(int proveedorId)
         {

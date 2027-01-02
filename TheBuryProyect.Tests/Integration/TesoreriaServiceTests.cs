@@ -178,7 +178,7 @@ public class TesoreriaServiceTests : IDisposable
 
         var eliminar = await _tes.EliminarOrigenAsync(origen, "admin");
         Assert.False(eliminar.Ok);
-        Assert.Contains("desactivalo", eliminar.Error);
+        Assert.Contains("desactivala", eliminar.Error);
         Assert.Equal(1, (await _tes.ObtenerOrigenAsync(origen))!.Movimientos);
 
         var o = (await _tes.ObtenerOrigenAsync(origen))!;
@@ -224,9 +224,9 @@ public class TesoreriaServiceTests : IDisposable
 
         var sinOrigen = Pago(prov.Id, 100m, 0, null, (f, 100m));
         sinOrigen.OrigenFondosId = null;
-        Assert.Contains("origen", (await _cxp.RegistrarPagoAsync(sinOrigen, "t")).Error);
+        Assert.Contains("cuenta de donde sale", (await _cxp.RegistrarPagoAsync(sinOrigen, "t")).Error);
         Assert.Contains("no existe", (await _cxp.RegistrarPagoAsync(Pago(prov.Id, 100m, 99999, null, (f, 100m)), "t")).Error);
-        Assert.Contains("inactivo", (await _cxp.RegistrarPagoAsync(Pago(prov.Id, 100m, inactivo, null, (f, 100m)), "t")).Error);
+        Assert.Contains("inactiva", (await _cxp.RegistrarPagoAsync(Pago(prov.Id, 100m, inactivo, null, (f, 100m)), "t")).Error);
         Assert.Empty(await _context.PagosProveedor.ToListAsync());
 
         var ok = await _cxp.RegistrarPagoAsync(Pago(prov.Id, 100m, activo, null, (f, 100m)), "t");
@@ -258,6 +258,131 @@ public class TesoreriaServiceTests : IDisposable
         Assert.Equal((300m, 200m, 2), (b.Pagos, b.Anticipos, b.Cantidad));
         Assert.Equal((0m, 50m, 1), (e.Pagos, e.Anticipos, e.Cantidad));
         Assert.Equal(550m, resumen.Total);
+    }
+
+    // ── «Pagos hechos» (tanda 7 de Proveedores): la lista suma lo mismo que el resumen ─────────────
+
+    // Lo del resumen de arriba, más un pago anterior a las cuentas de pago (sin cuenta, como los que dejó la migración).
+    private async Task<(int Banco, int Efectivo, int Anulado, Proveedor Prov)> SembrarPeriodoAsync()
+    {
+        var banco = await NuevoOrigenAsync("BCO", "Banco");
+        var efectivo = await NuevoOrigenAsync("EFE", "Efectivo");
+        var prov = await NuevoProveedorAsync("Distribuidora Norte");
+        var f = await NuevaFacturaAsync(prov.Id, "F-1", 1000m);
+
+        Assert.True((await _cxp.RegistrarPagoAsync(Pago(prov.Id, 300m, banco, null, (f, 300m)), "t")).Ok);
+        var anulado = (await _cxp.RegistrarPagoAsync(Pago(prov.Id, 100m, banco, null, (f, 100m)), "t")).Id!.Value;
+        Assert.True((await _cxp.AnularPagoAsync(anulado, "error", "t")).Ok);
+        Assert.True((await _cxp.RegistrarAnticipoAsync(Anticipo(prov.Id, 200m, banco), "t")).Ok);
+        Assert.True((await _cxp.RegistrarAnticipoAsync(Anticipo(prov.Id, 50m, efectivo), "t")).Ok);
+        var fuera = Anticipo(prov.Id, 999m, efectivo);
+        fuera.Fecha = new DateTime(2026, 9, 1);
+        Assert.True((await _cxp.RegistrarAnticipoAsync(fuera, "t")).Ok);
+        _context.PagosProveedor.Add(new PagoProveedor
+        {
+            ProveedorId = prov.Id, Fecha = new DateTime(2026, 11, 2), Monto = 70m, Medio = MedioPagoProveedor.Efectivo, OrigenFondosId = null
+        });
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+        return (banco, efectivo, anulado, prov);
+    }
+
+    [Fact]
+    public async Task PagosHechos_SumanLoMismoQueElResumen_YCadaCuentaLoDeSuFila()
+    {
+        await SembrarPeriodoAsync();
+        var desde = new DateTime(2026, 11, 1);
+        var hasta = new DateTime(2026, 11, 30);
+        var resumen = await _tes.ObtenerResumenAsync(desde, hasta);
+
+        var todo = await _tes.ListarPagosHechosAsync(new PagosHechosFiltro { Desde = desde, Hasta = hasta });
+
+        Assert.Equal(620m, resumen.Total); // 300 + 200 + 50 + 70 sin cuenta
+        Assert.Equal(resumen.Total, todo.Suma);
+        Assert.Equal(resumen.Origenes.Sum(o => o.Cantidad), todo.Total - todo.Anulados);
+        Assert.Equal((5, 1), (todo.Total, todo.Anulados)); // el anticipo de septiembre queda afuera
+        foreach (var fila in resumen.Origenes.Where(o => o.Cantidad > 0))
+        {
+            var cuenta = await _tes.ListarPagosHechosAsync(new PagosHechosFiltro
+            {
+                Desde = desde, Hasta = hasta, Cuenta = fila.OrigenFondosId ?? PagosHechosFiltro.SinCuenta
+            });
+            Assert.Equal(fila.Total, cuenta.Suma);
+            Assert.Equal(fila.Cantidad, cuenta.Total - cuenta.Anulados);
+        }
+        var sinCuenta = await _tes.ListarPagosHechosAsync(new PagosHechosFiltro { Desde = desde, Hasta = hasta, Cuenta = PagosHechosFiltro.SinCuenta });
+        var item = Assert.Single(sinCuenta.Items);
+        Assert.Equal((70m, (int?)null, (string?)null, false), (item.Monto, item.OrigenFondosId, item.CuentaNombre, item.EsAdelanto));
+    }
+
+    [Fact]
+    public async Task PagosHechos_ListanLosAnuladosMarcados_SinSumarlos_ConSuProveedorYSuCuenta()
+    {
+        var (banco, _, anulado, prov) = await SembrarPeriodoAsync();
+
+        var lista = await _tes.ListarPagosHechosAsync(new PagosHechosFiltro
+        {
+            Desde = new DateTime(2026, 11, 1), Hasta = new DateTime(2026, 11, 30), Cuenta = banco
+        });
+
+        Assert.Equal((3, 1, 500m), (lista.Total, lista.Anulados, lista.Suma));
+        var marcado = Assert.Single(lista.Items, i => i.Anulado);
+        Assert.Equal((anulado, false, 100m), (marcado.Id, marcado.EsAdelanto, marcado.Monto));
+        Assert.All(lista.Items, i => Assert.Equal(("Distribuidora Norte", prov.Id, "Banco"), (i.ProveedorNombre, i.ProveedorId, i.CuentaNombre)));
+        Assert.Single(lista.Items, i => i.EsAdelanto);
+    }
+
+    [Fact]
+    public async Task PagosHechos_BuscanPorProveedorReferenciaONumero_DelMasNuevoAlMasViejo_EnPaginas()
+    {
+        var banco = await NuevoOrigenAsync("BCO", "Banco");
+        var norte = await NuevoProveedorAsync("Distribuidora Norte");
+        var sur = await NuevoProveedorAsync("Mayorista Sur");
+        var ids = new List<int>();
+        for (var dia = 1; dia <= 4; dia++)
+        {
+            var adelanto = Anticipo(dia % 2 == 0 ? sur.Id : norte.Id, 10m * dia, banco);
+            adelanto.Fecha = new DateTime(2026, 11, dia);
+            adelanto.Referencia = $"TRF-{dia:00}";
+            var r = await _cxp.RegistrarAnticipoAsync(adelanto, "t");
+            Assert.True(r.Ok, r.Error);
+            ids.Add(r.Id!.Value);
+        }
+        var f = await NuevaFacturaAsync(norte.Id, "F-9", 500m);
+        var pago = Pago(norte.Id, 50m, banco, null, (f, 50m));
+        pago.Fecha = new DateTime(2026, 11, 5);
+        Assert.True((await _cxp.RegistrarPagoAsync(pago, "t")).Ok);
+
+        var desde = new DateTime(2026, 11, 1);
+        var hasta = new DateTime(2026, 11, 15);
+        async Task<PagosHechosPagina> Buscar(string? texto, int pagina = 1, int tamano = 25) =>
+            await _tes.ListarPagosHechosAsync(new PagosHechosFiltro { Desde = desde, Hasta = hasta, Busqueda = texto, Pagina = pagina, TamanoPagina = tamano });
+
+        Assert.Equal((3, 90m), ((await Buscar("Norte")).Total, (await Buscar("Norte")).Suma)); // 10 + 30 + el pago de 50
+        Assert.Equal(20m, Assert.Single((await Buscar("TRF-02")).Items).Monto);
+        Assert.Contains((await Buscar(ids[3].ToString())).Items, i => i.EsAdelanto && i.Id == ids[3]);
+        Assert.Equal(0, (await Buscar("nadie")).Total);
+
+        var primera = await Buscar(null, 1, 2);
+        Assert.Equal((5, 3, 150m), (primera.Total, primera.TotalPaginas, primera.Suma)); // la suma es de todo, no de la página
+        Assert.Equal(new[] { new DateTime(2026, 11, 5), new DateTime(2026, 11, 4) }, primera.Items.Select(i => i.Fecha));
+        Assert.False(primera.Items[0].EsAdelanto);
+        var ultima = await Buscar(null, 99, 2);
+        Assert.Equal(3, ultima.Pagina); // una página de más va a la última
+        Assert.Equal(new DateTime(2026, 11, 1), Assert.Single(ultima.Items).Fecha);
+    }
+
+    [Fact]
+    public async Task PagosHechos_ElPeriodoEsElDelResumen_SinFechasElMesDeHoyYConFechasAlRevesSeDanVuelta()
+    {
+        var sinFechas = await _tes.ListarPagosHechosAsync(new PagosHechosFiltro());
+        var resumen = await _tes.ObtenerResumenAsync(null, null);
+        Assert.Equal((new DateTime(2026, 11, 1), new DateTime(2026, 11, 15)), (sinFechas.Desde, sinFechas.Hasta));
+        Assert.Equal((resumen.Desde, resumen.Hasta), (sinFechas.Desde, sinFechas.Hasta));
+        Assert.Equal((0, 0m, 1, 1), (sinFechas.Total, sinFechas.Suma, sinFechas.Pagina, sinFechas.TotalPaginas));
+
+        var alReves = await _tes.ListarPagosHechosAsync(new PagosHechosFiltro { Desde = new DateTime(2026, 10, 31), Hasta = new DateTime(2026, 10, 1) });
+        Assert.Equal((new DateTime(2026, 10, 1), new DateTime(2026, 10, 31)), (alReves.Desde, alReves.Hasta));
     }
 
     // ── anticipos ───────────────────────────────────────────────────────
@@ -427,7 +552,7 @@ public class TesoreriaServiceTests : IDisposable
         Assert.True((await _cxp.AplicarAnticipoAsync(anticipo, Aplica((f, 100m)), null, "t")).Ok);
 
         Assert.Contains("motivo", (await _cxp.AnularAnticipoAsync(anticipo, null, "t")).Error);
-        Assert.Contains("aplicaciones vigentes", (await _cxp.AnularAnticipoAsync(anticipo, "error", "t")).Error);
+        Assert.Contains("ya se usó en facturas", (await _cxp.AnularAnticipoAsync(anticipo, "error", "t")).Error);
 
         var aplicacion = (await _cxp.ObtenerAnticipoAsync(anticipo))!.Aplicaciones.Single().Id;
         Assert.True((await _cxp.AnularAplicacionAnticipoAsync(aplicacion, "revertir", "t")).Ok);
@@ -526,7 +651,7 @@ public class TesoreriaServiceTests : IDisposable
         Assert.True(pago.Ok, pago.Error);
         var comoAnticipo = await _cxp.RegistrarAnticipoAsync(Anticipo(prov.Id, 500m, origen, cheque), "t");
         Assert.False(comoAnticipo.Ok);
-        Assert.Contains("ya respalda otro pago o anticipo vigente", comoAnticipo.Error);
+        Assert.Contains("ya respalda otro pago o adelanto vigente", comoAnticipo.Error);
         Assert.Empty(await _cxp.ObtenerChequesAsync(prov.Id)); // ya no se ofrece
 
         Assert.True((await _cxp.AnularPagoAsync(pago.Id!.Value, "error de carga", "t")).Ok);

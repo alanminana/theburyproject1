@@ -1,11 +1,13 @@
 @model TheBuryProject.ViewModels.CuentaPorPagarIndexViewModel
 @using TheBuryProject.Models.Enums
-@* C01 Cuentas por pagar, con el formato del listado de Clientes: una sola tarjeta con las pestañas del módulo, «Le debés»,
-   la búsqueda en un renglón (lupa adentro, «Más filtros» y «Nuevo comprobante») y los resultados. Lo demás (proveedor,
-   tipo, fechas) va en «Más filtros» (H-26). Los filtros rápidos, el conteo, la tabla y las páginas son _CxpResultados: la
-   búsqueda en vivo (erp-listado.js) los vuelve a pedir con ?parcial=true y cuenta-por-pagar-listado.js pone al día la cantidad. *@
+@* C01 Facturas (la vista «Facturas» de «Facturas y pagos», tanda 7 de Proveedores), con el formato del listado de Clientes: una
+   sola tarjeta con las pestañas del módulo, «Le debés», la búsqueda en un renglón (lupa adentro, «Más filtros» y «Nuevo
+   comprobante») y los resultados. La búsqueda encuentra el número o el proveedor, por razón social o nombre de fantasía (P-21). Lo
+   demás (proveedor, tipo, estado, notas de crédito sin usar, fechas) va en «Más filtros» (H-26). «Por proveedor» es la otra vista
+   (sub-pestaña), no un botón. Los filtros rápidos, el conteo, la tabla y las páginas son _CxpResultados: la búsqueda en vivo
+   (erp-listado.js) los vuelve a pedir con ?parcial=true y cuenta-por-pagar-listado.js pone al día la cantidad. *@
 @{
-    ViewData["Title"] = "Cuentas por pagar";
+    ViewData["Title"] = "Facturas";
     ViewData["MetaDescription"] = "Libro administrativo de comprobantes de proveedores, pagos y saldos pendientes.";
     // Las pestañas del módulo van en la tarjeta del listado, como en Clientes (no en la barra del layout).
     ViewData["SinBarraModulo"] = true;
@@ -15,23 +17,18 @@
     var l = Model.Listado;
     // S-11: «Registrar pago» y «Nuevo comprobante» llevan la vuelta a este mismo lugar, con la búsqueda y los filtros.
     var aca = Context.Request.DireccionActual();
-    var enPanel = new[] { f.ProveedorId.HasValue, f.Tipo.HasValue, f.Estado.HasValue, f.VencimientoDesde.HasValue, f.VencimientoHasta.HasValue }.Count(x => x);
+    var enPanel = new[] { f.ProveedorId.HasValue, f.Tipo.HasValue, f.Estado.HasValue, f.SoloNotasCreditoSinUsar, f.VencimientoDesde.HasValue, f.VencimientoHasta.HasValue }.Count(x => x);
 }
 
 <div class="erp-legible erp-listado cxp-listado">
-    <h1 class="sr-only">Cuentas por pagar</h1>
+    <h1 class="sr-only">Facturas</h1>
 
     <partial name="_CxpAlertas" />
 
     <section class="card-erp-panel" aria-labelledby="cxp-listado-titulo">
         <h2 id="cxp-listado-titulo" class="sr-only">Listado de comprobantes de proveedores</h2>
 
-        @if (barra is not null)
-        {
-            <div class="modulo-cabeza erp-listado__cabeza">
-                <partial name="_ModuloTabsNav" model="barra" />
-            </div>
-        }
+        <partial name="_FacturasYPagosPestanas" model="barra" />
 
         @* «Le debés» (S-02): con todos los proveedores, o con el de «Más filtros». Es la misma cifra que la cuenta corriente y no
            depende de la búsqueda ni del estado elegido. Al lado, lo vencido y lo que vence en la semana, y la cantidad de
@@ -56,25 +53,32 @@
                         <dd data-cxp-resumen-cantidad>@l.Total</dd>
                     </div>
                 </dl>
-                <div class="erp-encabezado__acciones">
-                    @if (Model.PuedeRegistrarPagos)
-                    {
+                @* «Registrar pago» a la vista y, en «Más», «Adelantar dinero» (el otro modo de la misma pantalla, CXP-16): los dos con
+                   cuentasporpagar.pay y la vuelta a este lugar. *@
+                @if (Model.PuedeRegistrarPagos)
+                {
+                    <div class="erp-encabezado__acciones">
                         <a asp-action="Pagar" asp-route-proveedorId="@f.ProveedorId" asp-route-returnUrl="@aca" data-cxp-vuelta class="btn-erp-secondary">
                             <span class="material-symbols-outlined" aria-hidden="true">payments</span>
                             Registrar pago
                         </a>
-                    }
-                    <a asp-action="Antiguedad" asp-route-proveedorId="@f.ProveedorId" class="btn-erp-secondary" data-ayuda-ancla="proveedores-antiguedad">
-                        <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
-                        Antigüedad de deuda
-                    </a>
-                </div>
+                        <button type="button" class="btn-erp-secondary" popovertarget="cxp-pagos-mas">
+                            Más <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+                        </button>
+                        <div id="cxp-pagos-mas" class="erp-menu" popover="auto" role="group" aria-label="Más formas de pagar">
+                            <a asp-action="Anticipar" asp-route-proveedorId="@f.ProveedorId" asp-route-returnUrl="@aca" data-cxp-vuelta class="erp-menu__item">
+                                <span class="material-symbols-outlined" aria-hidden="true">savings</span>
+                                Adelantar dinero
+                            </a>
+                        </div>
+                    </div>
+                }
             </div>
             <p class="erp-campo__ayuda mt-3">Registro administrativo: no mueve Caja, stock ni costos.</p>
         </div>
 
         <div class="erp-listado__barra erp-listado__barra--busqueda">
-            @* Búsqueda en vivo (erp-listado.js): filtra mientras se escribe y Enter envía. Los filtros rápidos «Por pagar» y «Vencidos»
+            @* Búsqueda en vivo (erp-listado.js): filtra mientras se escribe y Enter envía. Los filtros rápidos «Por pagar» y «Vencidas»
                viajan ocultos; proveedor, tipo, estado y fechas, en «Más filtros». Cambiar algo vuelve a la página 1. *@
             <form id="cxp-buscar-form" data-ayuda-ancla="proveedores-cuentas-buscar" asp-action="Index" method="get" data-listado="cxp-resultados"
                   class="erp-listado__buscar" role="search" aria-label="Buscar comprobantes">
@@ -88,9 +92,9 @@
                 }
                 <div class="erp-listado__campo">
                     <span class="material-symbols-outlined" aria-hidden="true">search</span>
-                    <label class="sr-only" for="f-busqueda">Número de comprobante</label>
+                    <label class="sr-only" for="f-busqueda">Buscar por número de comprobante o por proveedor (razón social o nombre de fantasía)</label>
                     <input id="f-busqueda" class="input-erp" type="search" name="Busqueda" value="@f.Busqueda" maxlength="50" autocomplete="off"
-                           placeholder="Número de comprobante" />
+                           placeholder="Número o proveedor" />
                 </div>
                 <button type="button" class="btn-erp-ghost" data-ayuda-ancla="proveedores-cuentas-mas-filtros" popovertarget="cxp-filtros">
                     <span class="material-symbols-outlined" aria-hidden="true">tune</span>
@@ -130,6 +134,11 @@
                                 <option value="@EstadoComprobanteProveedor.Anulado" selected="@(f.Estado == EstadoComprobanteProveedor.Anulado)">Anulada</option>
                             </select>
                         </div>
+                        @* Las vigentes con saldo: las mismas que ofrece «Usar saldo a favor». Con esta marca, «Por pagar» y «Vencidas» no se aplican. *@
+                        <label class="erp-opcion erp-campo--ancho">
+                            <input type="checkbox" name="SoloNotasCreditoSinUsar" value="true" checked="@f.SoloNotasCreditoSinUsar" />
+                            Notas de crédito sin usar
+                        </label>
                         <div class="erp-campo">
                             <label for="f-desde">Vence desde</label>
                             <input id="f-desde" type="date" name="VencimientoDesde" value="@f.VencimientoDesde?.ToString("yyyy-MM-dd")" class="input-erp" />
