@@ -3,8 +3,9 @@
  *
  * Shared frontend module for Proveedor pages.
  * Keeps page-specific wrappers small while centralizing:
- * - delegated modal actions
- * - los plegables del drawer (qué tiene cada uno, y abrirlo si un error del servidor cae adentro)
+ * - delegated modal actions ([data-proveedor-modal-action] con data-proveedor-modal, data-proveedor-id y, si se quiere abrir el panel
+ *   en una sección, data-proveedor-modal-seccion = contacto | direccion | productos)
+ * - los plegables del panel (qué tiene cada uno en una línea, y abrirlo si un error del servidor cae adentro)
  * - details AJAX loading
  */
 (() => {
@@ -31,19 +32,21 @@
         return null;
     }
 
-    function invokeModalAction(target, action, proveedorId) {
+    // seccion: la clave de data-proveedor-modal-seccion (el panel abre con esa sección a la vista); sin ella, abre como siempre.
+    function invokeModalAction(target, action, proveedorId, seccion) {
         const api = getModalApi(target);
         if (!api) return;
 
         if (action === 'open' && typeof api.open === 'function') {
+            const opciones = seccion ? { seccion } : undefined;
             if (target === 'edit') {
                 if (Number.isFinite(proveedorId) && proveedorId > 0) {
-                    api.open(proveedorId);
+                    api.open(proveedorId, opciones);
                 }
                 return;
             }
 
-            api.open();
+            api.open(opciones);
             return;
         }
 
@@ -76,17 +79,31 @@
             const modalTrigger = event.target.closest('[data-proveedor-modal-action]');
             if (modalTrigger) {
                 event.preventDefault();
-                // Desde el menú «Más» (fila o encabezado): el menú se cierra antes de abrir el drawer, que si no queda tapado.
+                // Desde el menú «Más» (fila o encabezado): el menú se cierra antes de abrir el panel, que si no queda tapado. El foco
+                // vuelve a «Más», y ahí lo devuelve el <dialog> al cerrarse.
                 const menu = modalTrigger.closest('[popover]');
                 if (menu && menu.matches(':popover-open')) menu.hidePopover();
 
                 const action = modalTrigger.getAttribute('data-proveedor-modal-action');
                 const target = modalTrigger.getAttribute('data-proveedor-modal');
                 const proveedorId = Number(modalTrigger.getAttribute('data-proveedor-id'));
+                const seccion = modalTrigger.getAttribute('data-proveedor-modal-seccion') || '';
 
-                invokeModalAction(target, action, proveedorId);
+                invokeModalAction(target, action, proveedorId, seccion);
                 return;
             }
+        });
+
+        // Con otro ancho entran más o menos nombres en el resumen de cada plegable.
+        let reajuste = 0;
+        window.addEventListener('resize', () => {
+            if (reajuste) return;
+            reajuste = requestAnimationFrame(() => {
+                reajuste = 0;
+                document.querySelectorAll('dialog[open] form').forEach(form => {
+                    if (form.querySelector('details[data-prov-plegable]')) resumirPlegables(form);
+                });
+            });
         });
 
         // Lo que dice cada plegable cerrado se mantiene al día mientras se completa el formulario.
@@ -103,8 +120,43 @@
         }, true);
     }
 
-    // ── Plegables del drawer (Dirección, Qué le compramos, Más datos y notas) ─────────
+    // ── Plegables del panel (Dirección, Qué le compramos, Más datos y notas) ─────────
     const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+    // Más nombres que estos no entran en un renglón: ni se prueban.
+    const MAX_NOMBRES = 12;
+
+    // grupos: [{ cabeza, nombres }]. Un grupo se escribe «cabeza: nombre, nombre, …» (sin cabeza, solo los nombres); entre grupos, « · ».
+    // visibles: cuántos nombres de cada grupo se escriben; los que quedan afuera se dicen con «…».
+    function textoResumen(grupos, visibles) {
+        return grupos.map((grupo, i) => {
+            const k = visibles[i];
+            const faltan = k < grupo.nombres.length;
+            const nombres = grupo.nombres.slice(0, k).join(', ') + (faltan && k ? ', …' : '');
+            if (!grupo.cabeza) return nombres;
+            return k ? `${grupo.cabeza}: ${nombres}` : grupo.cabeza;
+        }).filter(Boolean).join(' · ');
+    }
+
+    // Lo elegido, en un renglón (P-14): mientras no entra, el grupo con más nombres a la vista pierde el último, entero (sin cortar
+    // una palabra por la mitad). La cantidad de cada grupo siempre queda. Si ni así entra, corta el navegador (text-overflow).
+    // Con el panel cerrado no se puede medir: se vuelve a escribir al abrirlo.
+    function escribirResumen(el, grupos) {
+        const visibles = grupos.map(grupo => Math.min(grupo.nombres.length, MAX_NOMBRES));
+        // Un grupo sin cantidad (la dirección) conserva al menos un dato: si no, no diría nada.
+        const minimo = grupos.map(grupo => (grupo.cabeza ? 0 : Math.min(1, grupo.nombres.length)));
+        const escribir = () => { el.textContent = textoResumen(grupos, visibles) || 'Sin cargar'; };
+        escribir();
+        if (!el.clientWidth) return;
+        while (el.scrollWidth > el.clientWidth) {
+            let elegido = -1;
+            visibles.forEach((k, i) => {
+                if (k > minimo[i] && (elegido < 0 || k >= visibles[elegido])) elegido = i;
+            });
+            if (elegido < 0) return;
+            visibles[elegido] -= 1;
+            escribir();
+        }
+    }
 
     function resumirPlegables(form) {
         if (!form) return;
@@ -112,34 +164,59 @@
             const el = form.elements.namedItem(name);
             return el && typeof el.value === 'string' ? el.value.trim() : '';
         };
-        const marcadas = name => form.querySelectorAll(`input[type="checkbox"][name="${name}"]:checked`).length;
-        const textos = {
-            direccion: () => [valor('Direccion'), valor('Ciudad'), valor('Provincia'), valor('CodigoPostal') ? `CP ${valor('CodigoPostal')}` : '']
-                .filter(Boolean).join(', '),
+        const marcadas = name => [...form.querySelectorAll(`input[type="checkbox"][name="${name}"]:checked`)]
+            .map(box => (box.closest('label')?.textContent || '').trim());
+        const grupo = (nombres, uno, varios, cantidad = nombres.length) => (cantidad ? [{ cabeza: plural(cantidad, uno, varios), nombres }] : []);
+        const grupos = {
+            direccion: () => [{
+                cabeza: '',
+                nombres: [valor('Direccion'), valor('Ciudad'), valor('Provincia'), valor('CodigoPostal') ? `CP ${valor('CodigoPostal')}` : ''].filter(Boolean)
+            }],
             compra: () => {
-                const partes = [];
-                const productos = form.querySelectorAll('.picker-hidden-inputs input').length;
-                const categorias = marcadas('CategoriasSeleccionadas');
-                const marcas = marcadas('MarcasSeleccionadas');
-                if (productos) partes.push(plural(productos, 'producto', 'productos'));
-                if (categorias) partes.push(plural(categorias, 'categoría', 'categorías'));
-                if (marcas) partes.push(plural(marcas, 'marca', 'marcas'));
-                return partes.join(' · ');
+                // Los nombres los da el buscador de productos; la cantidad, lo que viaja en el formulario.
+                const picker = form.querySelector('.proveedor-product-picker');
+                const productos = picker && picker._picker && typeof picker._picker.nombres === 'function' ? picker._picker.nombres() : [];
+                return [
+                    ...grupo(productos, 'producto', 'productos', form.querySelectorAll('.picker-hidden-inputs input').length),
+                    ...grupo(marcadas('CategoriasSeleccionadas'), 'categoría', 'categorías'),
+                    ...grupo(marcadas('MarcasSeleccionadas'), 'marca', 'marcas')
+                ];
             },
-            notas: () => [valor('NombreFantasia'), valor('Contacto'), valor('Aclaraciones') ? 'con aclaraciones' : ''].filter(Boolean).join(' · ')
+            // El contacto ya no está en este plegable: va a la vista, junto a la razón social.
+            notas: () => [{ cabeza: '', nombres: [valor('NombreFantasia'), valor('Aclaraciones') ? 'con aclaraciones' : ''].filter(Boolean) }]
         };
         form.querySelectorAll('details[data-prov-plegable]').forEach(details => {
             const resumen = details.querySelector('[data-prov-resumen]');
-            const texto = textos[details.dataset.provPlegable];
-            if (resumen && texto) resumen.textContent = texto() || 'Sin cargar';
+            const armar = grupos[details.dataset.provPlegable];
+            if (resumen && armar) escribirResumen(resumen, armar());
         });
     }
 
-    // Al abrir el drawer los plegables arrancan cerrados, cada uno diciendo qué tiene.
+    // Al abrir el panel los plegables arrancan cerrados, cada uno diciendo qué tiene.
     function prepararPlegables(form) {
         if (!form) return;
         form.querySelectorAll('details[data-prov-plegable]').forEach(details => { details.open = false; });
         resumirPlegables(form);
+    }
+
+    // Abrir el panel en una sección (data-proveedor-modal-seccion): abre su plegable, la trae a la vista y pone el foco en su primer
+    // campo. Claves (data-prov-seccion de _ProveedorFormFields): contacto, direccion y productos.
+    const CAMPO = 'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])';
+
+    function abrirSeccion(form, clave) {
+        if (!form || !clave) return false;
+        // Se compara el valor (no se arma un selector con lo que trae el botón).
+        const seccion = [...form.querySelectorAll('[data-prov-seccion]')].find(el => el.dataset.provSeccion === clave);
+        if (!seccion) return false;
+        const plegable = seccion.matches('details') ? seccion : seccion.closest('details');
+        if (plegable) plegable.open = true;
+        const campo = seccion.querySelector(CAMPO);
+        // En el cuadro siguiente: después del foco inicial del panel, que va a su primer campo.
+        requestAnimationFrame(() => {
+            seccion.scrollIntoView({ block: 'start' });
+            if (campo) campo.focus({ preventScroll: true });
+        });
+        return true;
     }
 
     // Un error del servidor en un campo de un plegable cerrado: se abre para que se vea junto al campo (formularioModal.mostrarCampos).
@@ -309,6 +386,7 @@
         initDetails,
         prepararPlegables,
         resumirPlegables,
+        abrirSeccion,
         mostrarCampos
     };
 })();

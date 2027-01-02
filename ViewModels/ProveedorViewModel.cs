@@ -118,7 +118,7 @@ namespace TheBuryProject.ViewModels
     }
 
     /// <summary>
-    /// Datos que necesitan los drawers de alta/edición de proveedor (Index y Details los comparten).
+    /// Datos que necesitan los paneles de alta y edición de proveedor (Index y Details los comparten).
     /// </summary>
     public class ProveedorModalesViewModel
     {
@@ -130,12 +130,18 @@ namespace TheBuryProject.ViewModels
     }
 
     /// <summary>
-    /// Campos del formulario de proveedor; <see cref="Prefix"/> distingue los ids del drawer de alta y el de edición.
+    /// Campos del formulario de proveedor; <see cref="Prefix"/> distingue los ids del panel de alta y el de edición.
     /// </summary>
     public class ProveedorFormFieldsViewModel
     {
         public string Prefix { get; set; } = string.Empty;
         public bool ActivoPorDefecto { get; set; }
+
+        /// <summary>
+        /// La casilla «Proveedor activo». El alta no la muestra (P-14): un proveedor nuevo arranca activo y se desactiva desde su
+        /// ficha; el formulario igual envía Activo=true, así CreateAjax no lo recibe como desmarcado.
+        /// </summary>
+        public bool MostrarActivo { get; set; } = true;
         public List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem> Categorias { get; set; } = new();
         public List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem> Marcas { get; set; } = new();
     }

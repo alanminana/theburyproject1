@@ -3,10 +3,12 @@
 @{
     var p = Model.Prefix;
 }
-@* Campos compartidos por los drawers "Nuevo proveedor" / "Editar proveedor" (Index y Details).
-   Solo cambia el prefijo de los ids y el valor inicial de Activo. Cada campo lleva un <p data-field-error> dentro de su .prov-field,
-   donde modal-form-base.js muestra el error del servidor junto al campo. Arriba va solo lo necesario; el resto, en plegables cerrados
-   (proveedor-module.js dice en cada uno qué tiene y lo abre si un error del servidor cae adentro). *@
+@* Campos compartidos por los paneles «Nuevo proveedor» y «Editar proveedor» (Index y Details). Solo cambian el prefijo de los ids
+   y la casilla «Proveedor activo» (solo en Editar). Cada campo lleva un <p data-field-error> dentro de su .prov-field, donde
+   modal-form-base.js muestra el error del servidor junto al campo. Arriba va lo que se usa siempre: razón social, CUIT y el contacto
+   (P-14). El resto, en plegables cerrados: proveedor-module.js dice en una línea qué tiene cada uno y lo abre si un error del
+   servidor cae adentro. data-prov-seccion: la sección que abre un botón con data-proveedor-modal-seccion (contacto, direccion,
+   productos). *@
 
 <p class="prov-obligatorios">Los campos con <span aria-hidden="true">*</span><span class="sr-only">asterisco</span> son obligatorios.</p>
 
@@ -26,13 +28,19 @@
         <p id="@(p)-Cuit-hint" class="erp-campo__ayuda prov-hint">11 dígitos, sin guiones.</p>
         <p data-field-error class="erp-campo__error prov-field-error" role="alert" hidden></p>
     </div>
+    <div class="erp-campo prov-field" data-prov-seccion="contacto">
+        <label for="@(p)-Contacto">Persona de contacto</label>
+        <input data-rule="nombre" data-max-words="5" type="text" name="Contacto" id="@(p)-Contacto" maxlength="200" autocomplete="off"
+               class="input-erp" placeholder="Ej.: Juan Pérez" />
+        <p data-field-error class="erp-campo__error prov-field-error" role="alert" hidden></p>
+    </div>
     <div class="erp-campo prov-field">
         <label for="@(p)-Telefono">Teléfono</label>
         <input data-rule="telefono" type="tel" name="Telefono" id="@(p)-Telefono" maxlength="50" autocomplete="off"
                class="input-erp" placeholder="Ej.: 0223 400-1234" />
         <p data-field-error class="erp-campo__error prov-field-error" role="alert" hidden></p>
     </div>
-    <div class="erp-campo erp-campo--ancho prov-field">
+    <div class="erp-campo prov-field">
         <label for="@(p)-Email">Email</label>
         <input type="email" name="Email" id="@(p)-Email" maxlength="100" autocomplete="off"
                class="input-erp" placeholder="Ej.: compras@empresa.com" />
@@ -41,7 +49,7 @@
 </div>
 
 <div class="erp-seccion erp-plegables prov-plegables" data-ayuda-ancla="proveedores-mas-datos">
-    <details data-prov-plegable="direccion">
+    <details data-prov-plegable="direccion" data-prov-seccion="direccion">
         <summary>Dirección <span class="erp-seccion__resumen" data-prov-resumen></span></summary>
         <div class="erp-seccion__cuerpo">
             <div class="erp-campos">
@@ -75,7 +83,7 @@
         </div>
     </details>
 
-    <details data-prov-plegable="compra">
+    <details data-prov-plegable="compra" data-prov-seccion="productos">
         <summary>Qué le compramos <span class="erp-seccion__resumen" data-prov-resumen></span></summary>
         <div class="erp-seccion__cuerpo prov-compra">
             <p class="erp-campo__ayuda">Productos, categorías y marcas que trae este proveedor. Se ven en el listado y en su ficha.</p>
@@ -89,7 +97,7 @@
                                class="picker-search-input input-erp prov-search-input"
                                placeholder="Nombre, código, marca o categoría"
                                autocomplete="off">
-                        @* El dropdown se mueve al body vía JS (portal) para escapar del overflow del drawer *@
+                        @* La lista queda dentro del panel: es un popover manual en la capa superior, encima del <dialog> (proveedor-product-picker.js) *@
                         <div class="picker-dropdown" hidden></div>
                     </div>
                     <div class="picker-chips-container"></div>
@@ -166,12 +174,6 @@
                     <p data-field-error class="erp-campo__error prov-field-error" role="alert" hidden></p>
                 </div>
                 <div class="erp-campo prov-field">
-                    <label for="@(p)-Contacto">Persona de contacto</label>
-                    <input data-rule="nombre" data-max-words="5" type="text" name="Contacto" id="@(p)-Contacto" maxlength="200" autocomplete="off"
-                           class="input-erp" placeholder="Ej.: Juan Pérez" />
-                    <p data-field-error class="erp-campo__error prov-field-error" role="alert" hidden></p>
-                </div>
-                <div class="erp-campo erp-campo--ancho prov-field">
                     <label for="@(p)-Aclaraciones">Aclaraciones</label>
                     <textarea name="Aclaraciones" id="@(p)-Aclaraciones" maxlength="2000" rows="3"
                               class="input-erp"
@@ -183,10 +185,19 @@
     </details>
 </div>
 
-<label class="erp-opcion prov-activo" data-ayuda-ancla="proveedores-activo">
-    <input type="checkbox" name="Activo" id="@(p)-Activo" value="true" @(Model.ActivoPorDefecto ? "checked" : null) />
-    <span>
-        <span class="prov-activo__titulo">Proveedor activo</span>
-        <span class="erp-campo__ayuda">Los inactivos no se ofrecen al crear órdenes de compra.</span>
-    </span>
-</label>
+@if (Model.MostrarActivo)
+{
+    <label class="erp-opcion prov-activo" data-ayuda-ancla="proveedores-activo">
+        <input type="checkbox" name="Activo" id="@(p)-Activo" value="true" @(Model.ActivoPorDefecto ? "checked" : null) />
+        <span>
+            <span class="prov-activo__titulo">Proveedor activo</span>
+            <span class="erp-campo__ayuda">Los inactivos no se ofrecen al crear órdenes de compra.</span>
+        </span>
+    </label>
+}
+else
+{
+    @* El alta no pregunta: un proveedor nuevo arranca activo (se desactiva desde su ficha). Sin este campo, el formulario mandaría
+       Activo=false (createProveedorModal completa la casilla desmarcada). *@
+    <input type="hidden" name="Activo" id="@(p)-Activo" value="true" />
+}
