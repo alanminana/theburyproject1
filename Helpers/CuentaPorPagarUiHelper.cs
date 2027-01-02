@@ -25,6 +25,11 @@ namespace TheBuryProject.Helpers
         /// </summary>
         public static string Frase(string texto) => texto.EndsWith('.') ? texto : texto + ".";
 
+        /// <summary>P-22 (tandas 5 y 7 de Proveedores): el pago y el adelanto se nombran por su número en todo el módulo.</summary>
+        public static string NumeroPago(int pagoId) => $"Pago n.º {pagoId}";
+
+        public static string NumeroAdelanto(int anticipoId) => $"Adelanto n.º {anticipoId}";
+
         public static string? DesgloseDeuda(DeudaConProveedor deuda)
         {
             if (deuda.AFavorSinUsar == 0m)

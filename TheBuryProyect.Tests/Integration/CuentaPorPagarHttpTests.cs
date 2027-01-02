@@ -291,7 +291,7 @@ public partial class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicatio
 
         var sinAnticipos = await DetalleAsync(anulador);
         // Tanda 5 (S-10 c): una sección sin nada no se dibuja.
-        Assert.DoesNotContain("Anticipos aplicados", sinAnticipos);
+        Assert.DoesNotContain("Adelantos aplicados", sinAnticipos);
         Assert.Contains($"/CuentaPorPagar/Anular/{factura}", sinAnticipos);
 
         var alta = await PostFormAsync(operador, "/CuentaPorPagar/Anticipar", ("ProveedorId", prov.ToString()), ("ClaveIdempotencia", "ant-det-" + prov),
@@ -307,12 +307,12 @@ public partial class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicatio
         foreach (var client in new[] { soloLectura, anulador })
         {
             var html = await DetalleAsync(client);
-            Assert.Contains("Anticipos aplicados", html);
+            Assert.Contains("Adelantos aplicados", html);
             Assert.Contains($"href=\"/CuentaPorPagar/Anticipo/{anticipoId}?returnUrl=", html);
-            Assert.Contains($"Anticipo n.º {anticipoId} del ", html);
+            Assert.Contains($"Adelanto n.º {anticipoId} del ", html);
             Assert.DoesNotContain($"/CuentaPorPagar/Anular/{factura}", html);
         }
-        Assert.Contains("tiene pagos, anticipos o notas de crédito aplicados", await DetalleAsync(anulador));
+        Assert.Contains("tiene pagos, adelantos o notas de crédito aplicados", await DetalleAsync(anulador));
         Assert.Equal(HttpStatusCode.Redirect, (await PostFormAsync(anulador, $"/CuentaPorPagar/Anular/{factura}", ("motivo", "forzado"))).StatusCode);
         Assert.Equal(EstadoComprobanteProveedor.Pagado, (await LeerComprobanteAsync(factura)).Estado);
 

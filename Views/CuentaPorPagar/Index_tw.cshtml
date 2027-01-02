@@ -26,12 +26,7 @@
     <section class="card-erp-panel" aria-labelledby="cxp-listado-titulo">
         <h2 id="cxp-listado-titulo" class="sr-only">Listado de comprobantes de proveedores</h2>
 
-        @if (barra is not null)
-        {
-            <div class="modulo-cabeza erp-listado__cabeza">
-                <partial name="_ModuloTabsNav" model="barra" />
-            </div>
-        }
+        <partial name="_FacturasYPagosPestanas" model="barra" />
 
         @* «Le debés» (S-02): con todos los proveedores, o con el de «Más filtros». Es la misma cifra que la cuenta corriente y no
            depende de la búsqueda ni del estado elegido. Al lado, lo vencido y lo que vence en la semana, y la cantidad de

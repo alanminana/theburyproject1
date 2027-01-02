@@ -17,7 +17,7 @@ namespace TheBuryProject.Controllers
     /// </summary>
     [Authorize]
     [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "view")]
-    public class CuentaPorPagarController : Controller
+    public partial class CuentaPorPagarController : Controller
     {
         private readonly ICuentaPorPagarService _service;
         private readonly ICurrentUserService _currentUser;
@@ -59,33 +59,6 @@ namespace TheBuryProject.Controllers
             var detalle = await _service.ObtenerComprobanteAsync(id);
             RecordarVuelta(returnUrl);
             return detalle is null ? NotFound() : View("Detalle_tw", detalle);
-        }
-
-        [HttpGet]
-        public async Task<IActionResult> Pago(int id, string? returnUrl)
-        {
-            var pago = await _service.ObtenerPagoAsync(id);
-            RecordarVuelta(returnUrl);
-            return pago is null ? NotFound() : View("Pago_tw", pago);
-        }
-
-        [HttpGet]
-        public async Task<IActionResult> EstadoCuenta(int proveedorId)
-        {
-            var cuenta = await _service.ObtenerEstadoCuentaAsync(proveedorId);
-            if (cuenta is null)
-                return NotFound();
-
-            return View("EstadoCuenta_tw", new EstadoCuentaViewModel
-            {
-                Cuenta = cuenta,
-                Pendientes = await _service.ObtenerPendientesAsync(proveedorId),
-                Pagos = await _service.ListarPagosAsync(proveedorId),
-                Anticipos = await _service.ListarAnticiposAsync(proveedorId),
-                PuedeRegistrarComprobantes = User.TienePermiso("cuentasporpagar", "createinvoice"),
-                PuedeRegistrarPagos = User.TienePermiso("cuentasporpagar", "pay"),
-                Deuda = await _service.ObtenerDeudaAsync(proveedorId)
-            });
         }
 
         [HttpGet]
@@ -287,14 +260,6 @@ namespace TheBuryProject.Controllers
         }
 
         // ---------- anticipos (Tesorería administrativa) ----------
-
-        [HttpGet]
-        public async Task<IActionResult> Anticipo(int id, string? returnUrl)
-        {
-            var anticipo = await _service.ObtenerAnticipoAsync(id);
-            RecordarVuelta(returnUrl);
-            return anticipo is null ? NotFound() : View("Anticipo_tw", anticipo);
-        }
 
         // Tanda 3 de Proveedores: «Adelantar dinero», el otro modo de «Registrar pago» (CXP-16). Envía a Anticipar, como siempre.
         [HttpGet]

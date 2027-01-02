@@ -317,14 +317,6 @@ namespace TheBuryProject.Services
         // Consultas
         // =====================================================================================
 
-        public async Task<AnticipoProveedorItem?> ObtenerAnticipoAsync(int anticipoId)
-        {
-            var a = await _context.AnticiposProveedor.AsNoTracking()
-                .Include(x => x.Proveedor).Include(x => x.OrigenFondos).Include(x => x.Cheque)
-                .FirstOrDefaultAsync(x => x.Id == anticipoId);
-            return a is null ? null : (await ToAnticipoItemsAsync(new[] { a })).Single();
-        }
-
         public async Task<List<AnticipoProveedorItem>> ListarAnticiposAsync(int proveedorId)
         {
             var anticipos = await _context.AnticiposProveedor.AsNoTracking()

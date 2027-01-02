@@ -150,7 +150,7 @@ namespace TheBuryProject.Services.Models
         public List<ImputacionNotaCreditoItem> NotasCredito { get; set; } = new();
     }
 
-    public class PagoProveedorItem
+    public partial class PagoProveedorItem
     {
         public int Id { get; set; }
         public int ProveedorId { get; set; }
@@ -184,7 +184,7 @@ namespace TheBuryProject.Services.Models
         AnulacionAnticipo = 8
     }
 
-    public class MovimientoCuentaPorPagar
+    public partial class MovimientoCuentaPorPagar
     {
         public DateTime Fecha { get; set; }
         public TipoMovimientoCuentaPorPagar Tipo { get; set; }
@@ -199,7 +199,7 @@ namespace TheBuryProject.Services.Models
         public int? AnticipoId { get; set; }
     }
 
-    public class EstadoCuentaProveedor
+    public partial class EstadoCuentaProveedor
     {
         public int ProveedorId { get; set; }
         public string ProveedorNombre { get; set; } = string.Empty;
@@ -347,7 +347,7 @@ namespace TheBuryProject.Services.Models
         public string? MotivoAnulacion { get; set; }
     }
 
-    public class AnticipoProveedorItem
+    public partial class AnticipoProveedorItem
     {
         public int Id { get; set; }
         public int ProveedorId { get; set; }

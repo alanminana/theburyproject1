@@ -1,0 +1,18 @@
+@model BarraModulo?
+@* Tanda 7 de Proveedores (S-09, A-1): las pestañas del módulo y las vistas de «Facturas y pagos» (Facturas · Pagos hechos · Por
+   proveedor) en la tarjeta de cada vista, con el formato de Clientes (.modulo-cabeza se comporta como la barra del layout). La
+   pantalla pone ViewData["SinBarraModulo"] = true. Con un solo permiso de los dos quedan solo las vistas permitidas; con uno solo de
+   todo, nada (NavegacionModulos.Barra no arma una barra de una pestaña). *@
+@if (Model is not null)
+{
+    <div class="modulo-cabeza erp-listado__cabeza">
+        @if (Model.Pestanas.Count > 0)
+        {
+            <partial name="_ModuloTabsNav" model="Model" />
+        }
+        @if (Model.SubPestanas.Count > 0)
+        {
+            <partial name="_ModuloSubTabsNav" model="Model" />
+        }
+    </div>
+}

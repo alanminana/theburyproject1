@@ -128,8 +128,19 @@ public static class NavegacionModulos
             [
                 Fija("proveedores", "Proveedores", "local_shipping", Permiso("proveedores", "view"), new("Proveedor"), ["Proveedor/Index"]),
                 Fija("ordenes", "Órdenes de compra", "shopping_cart", Permiso("ordenescompra", "view"), new("OrdenCompra"), ["OrdenCompra/Index"]),
-                Fija("cxp", "Cuentas por pagar", "account_balance_wallet", Permiso("cuentasporpagar", "view"), new("CuentaPorPagar"), ["CuentaPorPagar/Index"]),
-                Fija("tesoreria", "Tesorería", "account_balance", Permiso("tesoreria", "view"), new("Tesoreria"), ["Tesoreria/Index"])
+                // Tanda 7 de Proveedores (S-09, A-1): Tesorería deja de ser una pestaña y pasa a «Facturas y pagos › Pagos hechos».
+                // La pestaña se ve con cualquiera de los dos permisos y abre la primera vista permitida; cada vista conserva el
+                // permiso de su controller (Pagos hechos sigue pidiendo tesoreria.view), así un rol a medida no gana ni pierde acceso.
+                new("cxp", "Facturas y pagos", "account_balance_wallet",
+                    u => u.TienePermiso("cuentasporpagar", "view") || u.TienePermiso("tesoreria", "view"),
+                    u => u.TienePermiso("cuentasporpagar", "view") ? new DestinoNav("CuentaPorPagar") : new DestinoNav("Tesoreria"),
+                    ["CuentaPorPagar/Index", "CuentaPorPagar/Antiguedad", "Tesoreria/Index"],
+                    [
+                        Fija("cxp-facturas", "Facturas", "receipt_long", Permiso("cuentasporpagar", "view"), new("CuentaPorPagar"), ["CuentaPorPagar/Index"]),
+                        Fija("cxp-pagos", "Pagos hechos", "payments", Permiso("tesoreria", "view"), new("Tesoreria"), ["Tesoreria/Index"]),
+                        Fija("cxp-por-proveedor", "Por proveedor", "groups", Permiso("cuentasporpagar", "view"),
+                            new("CuentaPorPagar", "Antiguedad"), ["CuentaPorPagar/Antiguedad"])
+                    ])
             ]),
 
         new("reportes", "Reportes", "leaderboard", "Análisis", ["Reporte", "ValoracionStock"],

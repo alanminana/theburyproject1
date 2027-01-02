@@ -39,7 +39,10 @@ public class CuentaPorPagarUiContractTests
     {
         var codigo = Leer("Controllers", "CuentaPorPagarController.cs").Replace("\r\n", "\n");
 
-        Assert.Contains("[PermisoRequerido(Modulo = \"cuentasporpagar\", Accion = \"view\")]\n    public class CuentaPorPagarController", codigo);
+        // Tanda 7: la clase es partial (la cuenta corriente, el pago y el adelanto, en CuentaPorPagarController.CuentaCorriente.cs); los
+        // atributos de la clase están en este archivo y valen para las dos partes.
+        Assert.Contains("[PermisoRequerido(Modulo = \"cuentasporpagar\", Accion = \"view\")]\n    public partial class CuentaPorPagarController", codigo);
+        Assert.DoesNotContain("PermisoRequerido(Modulo = \"cuentasporpagar\", Accion = \"view\")", Leer("Controllers", "CuentaPorPagarController.CuentaCorriente.cs"));
         foreach (var (accion, permiso) in new[]
                  {
                      ("Crear", "createinvoice"), ("Pagar", "pay"), ("ImputarNotaCredito", "pay"),
@@ -55,7 +58,7 @@ public class CuentaPorPagarUiContractTests
     [Fact]
     public void ElControllerNoContieneLogicaDeNegocio()
     {
-        var codigo = Leer("Controllers", "CuentaPorPagarController.cs");
+        var codigo = Leer("Controllers", "CuentaPorPagarController.cs") + Leer("Controllers", "CuentaPorPagarController.CuentaCorriente.cs");
 
         Assert.DoesNotContain("AppDbContext", codigo);
         Assert.DoesNotContain("decimal.Round", codigo);
@@ -432,7 +435,7 @@ public class CuentaPorPagarUiContractTests
         Assert.Contains("@if (!esNc && Model.Pagos.Any())", detalle);
         Assert.Contains("@if (!esNc && Model.Anticipos.Any())", detalle);
         Assert.Contains("@if (Model.NotasCredito.Any())", detalle);
-        Assert.Contains("Pago n.º @p.PagoId del @CuentaPorPagarUiHelper.Fecha(p.FechaPago)", detalle);
+        Assert.Contains("@CuentaPorPagarUiHelper.NumeroPago(p.PagoId) del @CuentaPorPagarUiHelper.Fecha(p.FechaPago)", detalle);
         Assert.Contains("User.TienePermiso(\"proveedores\", \"view\")", detalle);
     }
 
@@ -527,8 +530,9 @@ public class CuentaPorPagarUiContractTests
         // Las pestañas del módulo, dentro de la tarjeta del listado (no en la barra del layout), y el resumen en la misma tarjeta.
         Assert.Contains("ViewData[\"SinBarraModulo\"] = true;", index);
         Assert.Contains("NavegacionModulos.Barra(User, \"CuentaPorPagar\", \"Index\")", index);
-        Assert.Contains("<div class=\"modulo-cabeza erp-listado__cabeza\">", index);
-        var cabeza = index.IndexOf("<div class=\"modulo-cabeza erp-listado__cabeza\">", StringComparison.Ordinal);
+        // Tanda 7 (S-09): las pestañas y las vistas de «Facturas y pagos», con el parcial que comparten las tres vistas.
+        Assert.Contains("<div class=\"modulo-cabeza erp-listado__cabeza\">", Leer("Views", "CuentaPorPagar", "_FacturasYPagosPestanas.cshtml"));
+        var cabeza = index.IndexOf("<partial name=\"_FacturasYPagosPestanas\" model=\"barra\" />", StringComparison.Ordinal);
         var resumen = index.IndexOf("<dl class=\"erp-datos min-w-0 flex-1\" data-cxp-resumen-listado>", StringComparison.Ordinal);
         var busqueda = index.IndexOf("<div class=\"erp-listado__barra erp-listado__barra--busqueda\">", StringComparison.Ordinal);
         Assert.True(cabeza > 0 && cabeza < resumen && resumen < busqueda, "El resumen va dentro de la tarjeta, entre las pestañas y la búsqueda.");

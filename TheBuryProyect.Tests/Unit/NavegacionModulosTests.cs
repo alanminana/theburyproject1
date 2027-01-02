@@ -70,11 +70,42 @@ public class NavegacionModulosTests
     [Fact]
     public void LaBarra_MuestraSoloLasPestanasPermitidas()
     {
-        var barra = NavegacionModulos.Barra(Con("tesoreria.view", "cuentasporpagar.view"), "Tesoreria", "Index");
+        var barra = NavegacionModulos.Barra(Con("proveedores.view", "tesoreria.view", "cuentasporpagar.view"), "Tesoreria", "Index");
 
         Assert.NotNull(barra);
-        Assert.Equal(["Cuentas por pagar", "Tesorería"], barra!.Pestanas.Select(p => p.Titulo));
-        Assert.Equal("Tesorería", Assert.Single(barra.Pestanas, p => p.Activa).Titulo);
+        Assert.Equal(["Proveedores", "Facturas y pagos"], barra!.Pestanas.Select(p => p.Titulo));
+        Assert.Equal("Facturas y pagos", Assert.Single(barra.Pestanas, p => p.Activa).Titulo);
+        Assert.Equal(["Facturas", "Pagos hechos", "Por proveedor"], barra.SubPestanas.Select(p => p.Titulo));
+        Assert.Equal("Pagos hechos", Assert.Single(barra.SubPestanas, p => p.Activa).Titulo);
+    }
+
+    // Tanda 7 de Proveedores (S-09, A-1): «Facturas y pagos» se ve con cualquiera de los dos permisos y cada vista pide el suyo.
+    // Un rol a medida de cada lado conserva exactamente lo que veía: ni gana Pagos hechos ni pierde Facturas.
+    [Fact]
+    public void FacturasYPagos_ConSoloCuentasPorPagar_NoOfrecePagosHechos()
+    {
+        var u = Con("cuentasporpagar.view");
+
+        Assert.Equal("CuentaPorPagar/Index", Ruta(Assert.Single(NavegacionModulos.Menu(u, null)).Destino));
+        var barra = NavegacionModulos.Barra(u, "CuentaPorPagar", "Antiguedad");
+        Assert.NotNull(barra);
+        Assert.Empty(barra!.Pestanas);
+        Assert.Equal(["Facturas", "Por proveedor"], barra.SubPestanas.Select(p => p.Titulo));
+        Assert.Equal("Por proveedor", Assert.Single(barra.SubPestanas, p => p.Activa).Titulo);
+    }
+
+    [Fact]
+    public void FacturasYPagos_ConSoloTesoreria_AbrePagosHechosSinBarra()
+    {
+        var u = Con("tesoreria.view", "proveedores.view");
+
+        var menu = Assert.Single(NavegacionModulos.Menu(u, null));
+        Assert.Equal("Proveedor/Index", Ruta(menu.Destino));
+        var barra = NavegacionModulos.Barra(u, "Tesoreria", "Index");
+        Assert.Equal(["Proveedores", "Facturas y pagos"], barra!.Pestanas.Select(p => p.Titulo));
+        Assert.Equal("Tesoreria/Index", Ruta(Assert.Single(barra.Pestanas, p => p.Activa).Destino));
+        Assert.Empty(barra.SubPestanas);
+        Assert.DoesNotContain(barra.Pestanas, p => p.Titulo == "Tesorería");
     }
 
     [Fact]

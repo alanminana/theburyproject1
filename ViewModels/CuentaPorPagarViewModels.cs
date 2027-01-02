@@ -219,7 +219,7 @@ namespace TheBuryProject.ViewModels
     /// </summary>
     public sealed record LeDebesViewModel(DeudaConProveedor Deuda, bool Todos = false);
 
-    public class EstadoCuentaViewModel
+    public partial class EstadoCuentaViewModel
     {
         public EstadoCuentaProveedor Cuenta { get; set; } = new();
         public List<ComprobanteProveedorItem> Pendientes { get; set; } = new();
