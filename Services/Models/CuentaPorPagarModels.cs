@@ -60,11 +60,48 @@ namespace TheBuryProject.Services.Models
         public bool SoloVencidos { get; set; }
         /// <summary>Solo facturas/notas de débito con saldo: sin pagar o con pago parcial, vencidas o no.</summary>
         public bool SoloPorPagar { get; set; }
+        /// <summary>Tanda 7 de Proveedores (S-09): solo notas de crédito vigentes con saldo, las que todavía no se usaron del todo.</summary>
+        public bool SoloNotasCreditoSinUsar { get; set; }
         public DateTime? VencimientoDesde { get; set; }
         public DateTime? VencimientoHasta { get; set; }
+        /// <summary>Número del comprobante, o razón social o nombre de fantasía del proveedor (P-21).</summary>
         public string? Busqueda { get; set; }
         public int Pagina { get; set; } = 1;
         public int TamanoPagina { get; set; } = 25;
+
+        /// <summary>
+        /// Lo que falta pagar va por vencimiento: el más cercano primero y lo que no vence al final. Lo demás (pagadas, todas, notas
+        /// de crédito y anuladas), por la emisión más reciente.
+        /// </summary>
+        public bool OrdenaPorVencimiento => SoloPorPagar || SoloVencidos
+            || (!SoloNotasCreditoSinUsar && Estado is EstadoComprobanteProveedor.Pendiente or EstadoComprobanteProveedor.ParcialmentePagado);
+
+        /// <summary>
+        /// Un estado elegido en «Más filtros» reemplaza al filtro rápido cuando juntos no pueden traer nada: «Por pagar» y «Vencidas»
+        /// viajan ocultos en el formulario, y con «Notas de crédito sin usar», «Pagada o aplicada» o «Anulada» la lista quedaría
+        /// vacía. «Sin pagar» o «Pago parcial» con «Vencidas» sí se combinan. Cambia este mismo filtro (lo lee la pantalla) y lo devuelve.
+        /// </summary>
+        public FiltroComprobantesProveedor SinContradicciones()
+        {
+            if (SoloNotasCreditoSinUsar && Estado is EstadoComprobanteProveedor.Pagado or EstadoComprobanteProveedor.Anulado)
+                Estado = null;
+            if (SoloNotasCreditoSinUsar || Estado is EstadoComprobanteProveedor.Pagado or EstadoComprobanteProveedor.Anulado)
+            {
+                SoloPorPagar = false;
+                SoloVencidos = false;
+            }
+            return this;
+        }
+    }
+
+    /// <summary>
+    /// Tanda 7 de Proveedores (P-33): cuántos comprobantes traen las dos colas de trabajo, «Por pagar» y «Vencidas», con la búsqueda, el
+    /// proveedor, el tipo y las fechas elegidos. Cada cifra es la misma que daría la lista con ese filtro.
+    /// </summary>
+    public class ConteosComprobantesProveedor
+    {
+        public int PorPagar { get; set; }
+        public int Vencidas { get; set; }
     }
 
     public class ComprobanteProveedorItem
@@ -93,6 +130,10 @@ namespace TheBuryProject.Services.Models
         /// <summary>Suma de saldos de facturas/notas de débito vigentes que cumplen el filtro (no solo la página).</summary>
         public decimal SaldoDeuda { get; set; }
         public int TotalPaginas => TamanoPagina <= 0 ? 1 : Math.Max(1, (int)Math.Ceiling(Total / (double)TamanoPagina));
+        /// <summary>Los filtros rápidos con su cantidad (tanda 7).</summary>
+        public ConteosComprobantesProveedor Conteos { get; set; } = new();
+        /// <summary>Si la lista va por vencimiento (<see cref="FiltroComprobantesProveedor.OrdenaPorVencimiento"/>) o por emisión.</summary>
+        public bool PorVencimiento { get; set; }
     }
 
     public class ImputacionPagoItem

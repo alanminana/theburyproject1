@@ -554,10 +554,80 @@ public class CuentaPorPagarUiContractTests
 
         // El conteo siempre a la vista, con un botón por cada filtro aplicado que lo quita.
         Assert.Contains("<p id=\"cxp-conteo\" class=\"erp-listado__aplicados erp-listado__conteo\" role=\"status\">", resultados);
-        foreach (var filtro in new[] { "Busqueda", "ProveedorId", "Tipo", "Estado", "SoloPorPagar", "SoloVencidos", "VencimientoDesde", "VencimientoHasta" })
+        foreach (var filtro in new[] { "Busqueda", "ProveedorId", "Tipo", "Estado", "SoloPorPagar", "SoloVencidos", "SoloNotasCreditoSinUsar", "VencimientoDesde", "VencimientoHasta" })
             Assert.Contains($"<a href=\"@Enlace((\"{filtro}\", null))\" class=\"erp-listado__quitar\"", resultados);
-        // El servicio no ordena por columna: no hay encabezados que ordenan.
+        // El servicio no ordena por la columna que se elige: no hay encabezados que ordenan. Tanda 7: el orden lo fija el filtro (lo que
+        // falta pagar, por vencimiento; lo demás, por emisión) y lo dicen aria-sort en esa columna y el conteo.
         Assert.DoesNotContain("erp-listado__orden", resultados);
+        Assert.Contains("<th scope=\"col\" data-col=\"fecha\" aria-sort=\"@(l.PorVencimiento ? null : \"descending\")\">Emisión</th>", resultados);
+        Assert.Contains("<th scope=\"col\" data-col=\"vence\" aria-sort=\"@(l.PorVencimiento ? \"ascending\" : null)\">Vencimiento</th>", resultados);
+        Assert.Contains("<span data-cxp-orden>", resultados);
+    }
+
+    [Fact]
+    public void ElListadoDeFacturas_BuscaPorNumeroOProveedor_CuentaCadaFiltroRapido_YLaFilaLlevaAlProveedor()
+    {
+        // Tanda 7 de Proveedores (S-09, P-21, P-33, CXP-05): «Facturas», la vista de «Facturas y pagos».
+        var index = Leer("Views", "CuentaPorPagar", "Index_tw.cshtml");
+        var resultados = Leer("Views", "CuentaPorPagar", "_CxpResultados.cshtml");
+        var controller = Leer("Controllers", "CuentaPorPagarController.cs");
+
+        Assert.Contains("ViewData[\"Title\"] = \"Facturas\";", index);
+        Assert.Contains("<h1 class=\"sr-only\">Facturas</h1>", index);
+        // La búsqueda dice qué encuentra: el número o el proveedor, por razón social o nombre de fantasía.
+        Assert.Contains("<label class=\"sr-only\" for=\"f-busqueda\">Buscar por número de comprobante o por proveedor (razón social o nombre de fantasía)</label>", index);
+        Assert.Contains("placeholder=\"Número o proveedor\"", index);
+        // «Por proveedor» es una vista (sub-pestaña): el listado ya no tiene el botón «Antigüedad de deuda».
+        Assert.DoesNotContain("asp-action=\"Antiguedad\"", index);
+        // «Adelantar dinero», en «Más» junto a «Registrar pago», con el mismo permiso y la vuelta a este lugar.
+        var pagar = index.IndexOf("Registrar pago", StringComparison.Ordinal);
+        var adelantar = index.IndexOf("<a asp-action=\"Anticipar\" asp-route-proveedorId=\"@f.ProveedorId\" asp-route-returnUrl=\"@aca\" data-cxp-vuelta class=\"erp-menu__item\">", StringComparison.Ordinal);
+        Assert.True(pagar > 0 && adelantar > pagar, "«Adelantar dinero» va en el «Más» de «Registrar pago».");
+        Assert.True(index.LastIndexOf("@if (Model.PuedeRegistrarPagos)", adelantar, StringComparison.Ordinal) > 0);
+        // «Notas de crédito sin usar» en «Más filtros»; «Sin pagar» y «Pago parcial» siguen, por separado, en el estado (Q-42).
+        Assert.Contains("<input type=\"checkbox\" name=\"SoloNotasCreditoSinUsar\" value=\"true\" checked=\"@f.SoloNotasCreditoSinUsar\" />", index);
+        Assert.Contains(">Sin pagar</option>", index);
+        Assert.Contains(">Pago parcial</option>", index);
+
+        // Los filtros rápidos: las dos colas de trabajo con su cantidad contada en el servidor, «Pagadas» y «Todas».
+        var rapidos = new[] { "(\"Por pagar\", null, false, true)", "(\"Vencidas\", null, true, false)", "(\"Pagadas\", EstadoComprobanteProveedor.Pagado, false, false)", "(\"Todas\", null, false, false)" };
+        var posiciones = rapidos.Select(r => resultados.IndexOf(r, StringComparison.Ordinal)).ToArray();
+        Assert.All(posiciones, p => Assert.True(p > 0));
+        Assert.Equal(posiciones.OrderBy(p => p), posiciones);
+        Assert.DoesNotContain("(\"Sin pagar\", EstadoComprobanteProveedor.Pendiente", resultados);
+        Assert.Contains("@r.Texto <span class=\"erp-filtros-rapidos__cantidad\">@l.Conteos.PorPagar.ToString(\"N0\")</span></a>", resultados);
+        Assert.Contains("@r.Texto <span class=\"erp-filtros-rapidos__cantidad\">@l.Conteos.Vencidas.ToString(\"N0\")</span></a>", resultados);
+
+        // El proveedor abre su ficha solo con proveedores.view, decidido en el servidor; el enlace queda por encima del que cubre la fila.
+        Assert.Contains("PuedeVerProveedores = User.TienePermiso(\"proveedores\", \"view\")", controller);
+        Assert.Contains("class=\"erp-enlace erp-listado__cliente cxp-listado__proveedor\" data-cxp-proveedor>@c.ProveedorNombre</a>", resultados);
+        Assert.Contains("a.cxp-listado__proveedor {", Leer("wwwroot", "css", "cuentaporpagar.css"));
+        // «Más» de la fila: ver el comprobante (si «Pagar» está a la vista), la cuenta corriente y la ficha del proveedor.
+        foreach (var opcion in new[] { "Ver el comprobante", "Cuenta corriente del proveedor", "Ficha del proveedor" })
+            Assert.Contains(opcion, resultados);
+    }
+
+    [Fact]
+    public void PorProveedor_EsUnaVistaDeFacturasYPagos_ConLeDebesYLoQueEstaAFavorEnSuColumna()
+    {
+        // Tanda 7 de Proveedores (S-09): la antigüedad es «Por proveedor», con las pestañas en su tarjeta y el formato de Clientes.
+        var vista = Leer("Views", "CuentaPorPagar", "Antiguedad_tw.cshtml");
+
+        Assert.Contains("ViewData[\"Title\"] = \"Por proveedor\";", vista);
+        Assert.Contains("ViewData[\"SinBarraModulo\"] = true;", vista);
+        Assert.Contains("NavegacionModulos.Barra(User, \"CuentaPorPagar\", \"Antiguedad\")", vista);
+        var cabeza = vista.IndexOf("<partial name=\"_FacturasYPagosPestanas\" model=\"barra\" />", StringComparison.Ordinal);
+        var resumen = vista.IndexOf("<dl class=\"erp-datos min-w-0 flex-1\" data-cxp-ant-deuda>", StringComparison.Ordinal);
+        var tabla = vista.IndexOf("<table ", StringComparison.Ordinal);
+        Assert.True(cabeza > 0 && cabeza < resumen && resumen < tabla, "Las pestañas van primero en la tarjeta, después «Le debés» y la tabla.");
+        Assert.Contains("<partial name=\"_LeDebes\" model=\"new LeDebesViewModel(Model.Deuda, Todos: !Model.ProveedorId.HasValue)\" />", vista);
+        Assert.DoesNotContain("A favor sin aplicar", vista);
+        Assert.Contains(">A favor sin usar</th>", vista);
+        // Cada fila lleva a la cuenta corriente del proveedor, con la vuelta a este lugar; lo vencido hace más de 60 días, también con texto.
+        Assert.Contains("<a asp-action=\"EstadoCuenta\" asp-route-proveedorId=\"@p.ProveedorId\" asp-route-returnUrl=\"@aca\"", vista);
+        Assert.Contains("Tiene deuda vencida hace más de 60 días", vista);
+        // Sin miga ni título propio: el título lo da la vista elegida en las pestañas.
+        Assert.DoesNotContain("Ruta de navegación", vista);
     }
 
     [Theory]
@@ -578,9 +648,13 @@ public class CuentaPorPagarUiContractTests
         Assert.DoesNotContain("overflow-x-auto", html);
         Assert.DoesNotContain("data-card=\"title\"", html);
         Assert.DoesNotContain("data-card=\"half\"", html);
-        // La primera columna no es un enlace subrayado: abre la fila (erp-listado__numero) o la nombra (erp-listado__cliente).
+        // La primera columna no es un enlace subrayado: abre la fila (erp-listado__numero) o la nombra (erp-listado__cliente). Tanda 7:
+        // otra columna sí puede llevar un enlace propio, por encima del de la fila (el proveedor del listado abre su ficha).
         var cuerpo = html[html.IndexOf("<tbody>", StringComparison.Ordinal)..];
-        Assert.DoesNotContain("class=\"erp-enlace", cuerpo);
+        foreach (Match primera in Regex.Matches(cuerpo, @"<td data-col=""numero"">.*?</td>", RegexOptions.Singleline))
+            Assert.DoesNotContain("class=\"erp-enlace", primera.Value);
+        foreach (Match enlace in Regex.Matches(cuerpo, @"class=""erp-enlace[^""]*"""))
+            Assert.Contains("cxp-listado__proveedor", enlace.Value);
         // Entre 640 y 1280 px erp-listado.css esconde la columna «fecha»: solo el listado la usa, con la copia debajo del número.
         if (vista != "_CxpResultados") Assert.DoesNotContain("data-col=\"fecha\"", html);
         // La columna de acciones es el pie de la tarjeta (erp-table-cards.js no lee el texto .sr-only).

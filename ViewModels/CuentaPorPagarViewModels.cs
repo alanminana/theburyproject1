@@ -14,6 +14,8 @@ namespace TheBuryProject.ViewModels
         public List<ProveedorOpcion> Proveedores { get; set; } = new();
         public bool PuedeRegistrarComprobantes { get; set; }
         public bool PuedeRegistrarPagos { get; set; }
+        /// <summary>Tanda 7 (CXP-05): con <c>proveedores.view</c>, el proveedor de cada fila es un enlace a su ficha.</summary>
+        public bool PuedeVerProveedores { get; set; }
         /// <summary>
         /// «Le debés» (S-02): con todos los proveedores o con el del filtro. No depende de la búsqueda ni del estado elegido; null en
         /// la respuesta parcial de la búsqueda en vivo, que no lo muestra.

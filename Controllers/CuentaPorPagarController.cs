@@ -43,7 +43,8 @@ namespace TheBuryProject.Controllers
                 Listado = await _service.ListarComprobantesAsync(filtro),
                 Proveedores = await _service.ObtenerProveedoresAsync(),
                 PuedeRegistrarComprobantes = User.TienePermiso("cuentasporpagar", "createinvoice"),
-                PuedeRegistrarPagos = User.TienePermiso("cuentasporpagar", "pay")
+                PuedeRegistrarPagos = User.TienePermiso("cuentasporpagar", "pay"),
+                PuedeVerProveedores = User.TienePermiso("proveedores", "view")
             };
             if (parcial)
                 return PartialView("_CxpResultados", vm);
