@@ -1,12 +1,13 @@
 @* Guía «Buscar y revisar documentos de clientes» (CatalogoAyuda: clientes-documentos-buscar). Única fuente del texto. Describe la pestaña
-   «Documentación» (Views/DocumentoCliente/Index_tw.cshtml: filtros «Cliente», «Tipo de documento», «Estado», «Pendientes», «Vencidos», «Buscar»,
-   «Limpiar filtros»; «Legajo documental — por cliente» con «Ver documentos», que abre un <dialog>; con un cliente elegido, la lista de documentos),
+   «Documentación» (Views/DocumentoCliente/Index_tw.cshtml: «Más filtros» con «Cliente», «Tipo de documento», «Estado», «Pendientes», «Vencidos» y
+   «Aplicar filtros»; el conteo con un botón por filtro aplicado; la lista por cliente con «Ver documentos», que abre un <dialog>; con un cliente
+   elegido, la lista de sus documentos),
    Views/DocumentoCliente/_DocumentoFila.cshtml («Ver», «Descargar») y Details_tw.cshtml («Vista previa»). Solo consulta: clientes.viewdocs. *@
 <p class="lp-lead">Ver qué documentos tiene cada cliente, cuáles faltan verificar y cuáles vencieron.</p>
 
 <ol class="lp-pasos">
     <li>En <strong>«Clientes»</strong>, entrá a <strong>«Documentación»</strong>. La lista muestra cada cliente con sus documentos pendientes, verificados, rechazados y vencidos.</li>
-    <li>Para filtrar, elegí el <strong>«Cliente»</strong>, el <strong>«Tipo de documento»</strong> o el <strong>«Estado»</strong>, o marcá <strong>«Pendientes»</strong> o <strong>«Vencidos»</strong>, y tocá <strong>«Buscar»</strong>. <strong>«Limpiar filtros»</strong> vuelve a la lista completa.</li>
+    <li>Para filtrar, tocá <strong>«Más filtros»</strong>, elegí el <strong>«Cliente»</strong>, el <strong>«Tipo de documento»</strong> o el <strong>«Estado»</strong>, o marcá <strong>«Pendientes»</strong> o <strong>«Vencidos»</strong>, y tocá <strong>«Aplicar filtros»</strong>. Cada filtro aplicado se ve arriba de la lista, con una cruz para quitarlo.</li>
     <li>Tocá <strong>«Ver documentos»</strong> en la fila del cliente para ver los suyos. Si elegiste un cliente en el filtro, la lista muestra directamente sus documentos.</li>
     <li>En cada documento, <strong>«Ver»</strong> abre el detalle con la <strong>«Vista previa»</strong> y <strong>«Descargar»</strong> baja el archivo.</li>
 </ol>

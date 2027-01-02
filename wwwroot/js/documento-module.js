@@ -17,27 +17,6 @@
         });
     }
 
-    function initClearFilters(root) {
-        var scope = root || document;
-        var form = scope.querySelector('[data-documento-filter-form]') || scope.getElementById('filterForm');
-        var button = scope.querySelector('[data-documento-clear-filters]') || scope.getElementById('btnLimpiar');
-
-        if (!form || !button || button.dataset.documentoBound === 'true') return;
-
-        button.dataset.documentoBound = 'true';
-        button.addEventListener('click', function () {
-            form.querySelectorAll('select').forEach(function (select) {
-                select.value = '';
-            });
-
-            form.querySelectorAll('input[type="checkbox"]').forEach(function (checkbox) {
-                checkbox.checked = false;
-            });
-
-            form.submit();
-        });
-    }
-
     // Mismo tope que anuncia la pantalla; el servidor sigue siendo quien valida tipo y contenido.
     var MAX_BYTES = 5 * 1024 * 1024;
 
@@ -104,10 +83,7 @@
     module.initCommon = initCommon;
     module.initDropzone = initDropzone;
     module.errorDeArchivo = errorDeArchivo;
-    module.initIndex = function (root) {
-        initCommon(root);
-        initClearFilters(root);
-    };
+    module.initIndex = initCommon;
     module.initDetails = initCommon;
     module.initUpload = initCommon;
 

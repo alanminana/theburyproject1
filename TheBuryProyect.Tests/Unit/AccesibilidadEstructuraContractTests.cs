@@ -53,7 +53,7 @@ public class AccesibilidadEstructuraContractTests
 
     [Theory]
     [InlineData("Views/Cliente/Create_tw.cshtml", "aria-level=\"2\">Recordá")]
-    [InlineData("Views/Credito/Index_tw.cshtml", "<h3 aria-level=\"2\">Sin resultados")]
+    [InlineData("Views/Credito/Index_tw.cshtml", "<h3 class=\"erp-vacio__titulo\" aria-level=\"2\">Sin resultados")]
     [InlineData("Views/Caja/Historial_tw.cshtml", "<h3 class=\"erp-vacio__titulo\">Sin cierres")]
     [InlineData("Views/Caja/RegistrarMovimiento_tw.cshtml", "aria-level=\"2\">Impacto en la caja")]
     [InlineData("Views/Caja/RegistrarMovimiento_tw.cshtml", "aria-level=\"2\">Buenas prácticas")]

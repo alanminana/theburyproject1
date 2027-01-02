@@ -278,6 +278,31 @@ public sealed class CreditoAdelantoPagoMultipleHttpTests : IClassFixture<CustomW
         Assert.Equal(before, await SnapshotAsync(escenario.CuotaId));
     }
 
+    // Búsqueda en vivo de la cartera (erp-listado.js): con parcial=true vuelve solo la región de resultados, sin el layout ni el
+    // formulario, con las tarjetas que usa el pago de varias cuotas; el detalle del crédito vuelve a la cartera con sus filtros.
+    [Fact]
+    public async Task Cartera_Parcial_DevuelveSoloLaRegionDeResultados_ConLasTarjetasDelPagoMultiple()
+    {
+        var escenario = await SeedMultipleAsync(5);
+        await _factory.SeedUserWithCreditoPayBothPermissionsAsync();
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CreditoPayBothPermsUserId);
+
+        var completa = await GetHtmlAsync(client, $"/Credito?ClienteId={escenario.ClienteId}");
+        Assert.Contains("data-listado=\"creditos-resultados\"", completa);
+        Assert.Contains("id=\"filterForm\"", completa);
+        Assert.Contains("id=\"creditos-resultados\"", completa);
+
+        var parcial = await GetHtmlAsync(client, $"/Credito?ClienteId={escenario.ClienteId}&parcial=true");
+        Assert.StartsWith("<div id=\"creditos-resultados\"", parcial.TrimStart());
+        Assert.DoesNotContain("<html", parcial);
+        Assert.DoesNotContain("id=\"filterForm\"", parcial);
+        Assert.Contains($"data-credito-cliente-id=\"{escenario.ClienteId}\"", parcial);
+        Assert.Contains("data-credito-cuota-selector", parcial);
+        Assert.Contains("data-conteo-creditos=\"1\"", parcial);
+        var vuelta = Uri.EscapeDataString($"/Credito?ClienteId={escenario.ClienteId}");
+        Assert.Contains($"/Credito/Details/{escenario.CreditoId}?returnUrl={vuelta}", WebUtility.HtmlDecode(parcial));
+    }
+
     // DEF-26: si la adelantable pasó a ser otra cuota, la pantalla la nombra con su versión vigente y no reenvía nada.
     [Fact]
     public async Task Adelanto_CuotaModificada_MuestraLaVigente_ConservaElFormulario_YSoloCobraSiSeConfirmaDeNuevo()

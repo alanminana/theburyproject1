@@ -23,7 +23,6 @@
     --doc-primary-soft: color-mix(in srgb, var(--pal-accent) 14%, transparent);
     --doc-radius: 0.875rem;
     --doc-table-min-flat: 56rem;
-    --doc-table-min-grouped: 56rem;
     --doc-table-min-modal: 56rem;
     --doc-focus: var(--pal-accent);
 }
@@ -61,12 +60,6 @@
    INDEX HEADER / ACTIONS
    ───────────────────────────────────────────────────────────── */
 
-.documento-index-filter-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
-}
-
 .documento-index-row-action-label {
     display: inline;
 }
@@ -82,27 +75,6 @@
     min-width: 0;
     overflow: hidden;
     border-radius: var(--doc-radius);
-}
-
-/* Filter panel */
-
-.documento-page .filter-panel-erp {
-    min-width: 0;
-}
-
-.documento-page .filter-panel-erp select,
-.documento-page .filter-panel-erp input:not([type="checkbox"]) {
-    min-height: 2.5rem;
-}
-
-/* Checkboxes: tamaño fijo, accent-color para dark theme */
-.documento-page .filter-panel-erp input[type="checkbox"] {
-    width: 1.125rem;
-    height: 1.125rem;
-    min-height: 0;
-    flex-shrink: 0;
-    accent-color: var(--doc-primary);
-    cursor: pointer;
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -171,13 +143,6 @@
    TABLES
    ───────────────────────────────────────────────────────────── */
 
-.documento-table-scroll {
-    width: 100%;
-    min-width: 0;
-    overflow-x: auto;
-    overflow-y: hidden;
-}
-
 .documento-responsive-table {
     width: 100%;
     border-collapse: collapse;
@@ -194,10 +159,6 @@
     top: 0;
     z-index: 1;
     background: color-mix(in srgb, var(--pal-neutral-800) 96%, transparent);
-}
-
-.documento-responsive-table--grouped {
-    min-width: var(--doc-table-min-grouped);
 }
 
 .documento-responsive-table--flat {
@@ -222,75 +183,30 @@
     white-space: nowrap;
 }
 
-/* Vista agrupada: diez columnas. Con padding compacto entran a 1440; más angosto hay scroll horizontal y la
-   columna de acción queda fija a la derecha para que no se pierda de vista. */
-
-@media (min-width: 900px) {
-    .documento-page .documento-responsive-table--grouped :is(th, td) {
-        padding-inline: 0.5rem;
-    }
-
-    .documento-page .documento-responsive-table--grouped :is(th, td):last-child {
-        position: sticky;
-        right: 0;
-    }
-
-    .documento-page .documento-responsive-table--grouped td:last-child {
-        background: var(--pal-neutral-900);
-    }
-
-    .documento-page .documento-responsive-table--grouped th:last-child {
-        z-index: 2;
-        background: var(--pal-neutral-800);
-    }
-}
-
-/* 1280-1439: la tabla agrupada entra sin desplazamiento (celdas y encabezados compactos, sin adornos). */
-
-@media (min-width: 1280px) and (max-width: 1439px) {
-    .documento-page .documento-responsive-table--grouped :is(th, td) {
-        padding-inline: 0.25rem;
-    }
-
-    .documento-page .documento-responsive-table--grouped thead th {
-        letter-spacing: 0;
-    }
-
-    .documento-page .documento-responsive-table--grouped td[data-label="Cliente"] > div > div:first-child,
-    .documento-page .documento-responsive-table--grouped td[data-label="Acciones"] .material-symbols-outlined {
-        display: none;
-    }
-
-    .documento-page .documento-responsive-table--grouped .documento-table-cell-strong {
-        max-width: 12rem;
-        white-space: normal;
-    }
-}
-
-/* 900-1279: ni las diez columnas de la agrupada ni las seis de la plana y del diálogo entran; cada fila pasa a una ficha
-   de dos líneas con sus rótulos, sin desplazamiento horizontal. */
+/* 900-1279: las seis columnas de la plana y del diálogo no entran; cada fila pasa a una ficha de dos líneas con sus rótulos,
+   sin desplazamiento horizontal. La lista por cliente es una tabla del listado (erp-listado.css). */
 
 @media (min-width: 900px) and (max-width: 1279px) {
-    .documento-page :is(.documento-responsive-table--grouped, .documento-responsive-table--flat, .documento-responsive-table--modal) {
+    .documento-page :is(.documento-responsive-table--flat, .documento-responsive-table--modal) {
         display: block;
         min-width: 0;
     }
 
-    .documento-page :is(.documento-responsive-table--grouped, .documento-responsive-table--flat, .documento-responsive-table--modal) thead {
+    .documento-page :is(.documento-responsive-table--flat, .documento-responsive-table--modal) thead {
         display: none;
     }
 
-    .documento-page :is(.documento-responsive-table--grouped, .documento-responsive-table--flat, .documento-responsive-table--modal) tbody {
+    .documento-page :is(.documento-responsive-table--flat, .documento-responsive-table--modal) tbody {
         display: block;
     }
 
-    .documento-page :is(.documento-responsive-table--grouped, .documento-responsive-table--flat, .documento-responsive-table--modal) tr {
+    .documento-page :is(.documento-responsive-table--flat, .documento-responsive-table--modal) tr {
         display: grid;
         gap: 0.75rem 1rem;
         padding: 0.875rem 1rem;
     }
 
-    .documento-page :is(.documento-responsive-table--grouped, .documento-responsive-table--flat, .documento-responsive-table--modal) td:is(td, :last-child) {
+    .documento-page :is(.documento-responsive-table--flat, .documento-responsive-table--modal) td:is(td, :last-child) {
         display: block;
         position: static;
         min-width: 0;
@@ -300,7 +216,7 @@
         overflow-wrap: anywhere;
     }
 
-    .documento-page :is(.documento-responsive-table--grouped, .documento-responsive-table--flat, .documento-responsive-table--modal) td::before {
+    .documento-page :is(.documento-responsive-table--flat, .documento-responsive-table--modal) td::before {
         content: attr(data-label);
         display: block;
         margin-bottom: 0.25rem;
@@ -311,22 +227,8 @@
         text-transform: uppercase;
     }
 
-    .documento-page :is(.documento-responsive-table--grouped, .documento-responsive-table--flat, .documento-responsive-table--modal) .documento-table-cell-strong {
+    .documento-page :is(.documento-responsive-table--flat, .documento-responsive-table--modal) .documento-table-cell-strong {
         white-space: normal;
-    }
-
-    .documento-page .documento-responsive-table--grouped td[data-label="Acciones"] .btn-erp-ghost {
-        padding-inline: 0.5rem;
-        white-space: normal;
-    }
-
-    .documento-page .documento-responsive-table--grouped td[data-label="Cliente"] > div > div:first-child,
-    .documento-page .documento-responsive-table--grouped td[data-label="Acciones"] .material-symbols-outlined {
-        display: none;
-    }
-
-    .documento-page .documento-responsive-table--grouped tr {
-        grid-template-columns: repeat(5, minmax(0, 1fr));
     }
 
     .documento-page :is(.documento-responsive-table--flat, .documento-responsive-table--modal) tr {
@@ -342,34 +244,6 @@
     .documento-page :is(.documento-responsive-table--flat, .documento-responsive-table--modal) .documento-table-file-name {
         max-width: 100%;
         white-space: normal;
-    }
-
-    .documento-page .documento-responsive-table--flat .documento-empty-row td {
-        grid-column: 1 / -1;
-        text-align: center;
-    }
-
-    .documento-page .documento-responsive-table--flat .documento-empty-row td::before {
-        content: none;
-    }
-}
-
-/* Entre 900 y 1439 la columna de acciones del filtro no alcanza: pasa a una fila propia. */
-
-@media (min-width: 900px) and (max-width: 1439px) {
-    .documento-page .documento-index-filter-actions {
-        display: flex;
-        grid-column: 1 / -1;
-        justify-content: flex-end;
-    }
-
-    .documento-page .documento-index-filter-actions > button {
-        flex: 0 0 12rem;
-    }
-
-    /* Con las acciones en fila propia, Estado usa el ancho libre y no corta su texto. */
-    .documento-page .filter-panel-erp div:has(> #estadoDocumentoFilter) {
-        grid-column: span 4 / span 4;
     }
 }
 
@@ -415,12 +289,6 @@
     }
 }
 
-@media (min-width: 900px) and (max-width: 1279px) {
-    .documento-page .filter-panel-erp [class*="rounded-xl"] {
-        padding-inline: 0.5rem;
-    }
-}
-
 /* Objetivo táctil: los botones compactos crecen en móvil y tablet. */
 
 @media (max-width: 899px) {
@@ -455,6 +323,49 @@
     margin: 0;
 }
 
+/* ─────────────────────────────────────────────────────────────
+   LISTADO (armado como Clientes, sobre erp-listado.css)
+   ───────────────────────────────────────────────────────────── */
+
+/* Los diálogos por cliente quedan fuera de .erp-legible (conservan su aspecto) y dentro de .documento-page. */
+/* candidato a erp-listado: nombre de la primera columna sin enlace (la fila abre una ventana, no una página) */
+.documento-listado .documento-listado__nombre {
+    display: block;
+    font-size: var(--erp-fs-lectura);
+    overflow-wrap: anywhere;
+}
+
+.documento-listado .documento-listado__total {
+    display: block;
+    font-weight: 600;
+    color: var(--erp-text);
+}
+
+.documento-listado .documento-listado__estados {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-top: 0.25rem;
+}
+
+.documento-listado .documento-listado__estados:empty {
+    display: none;
+}
+
+.documento-listado .documento-listado__vacio-icono {
+    font-size: 2.5rem;
+    color: var(--erp-fg-2);
+}
+
+/* La tabla plana (un cliente) va de borde a borde en la tarjeta, debajo del conteo. */
+.documento-listado .documento-listado__plana {
+    border-top: 1px solid var(--pal-neutral-800);
+}
+
+.documento-listado .documento-listado__plana [data-oc-scroll-hint]:not([hidden]) {
+    padding-top: 0.75rem;
+}
+
 /* Better grouped row click target */
 
 .documento-grouped-row {
@@ -464,23 +375,6 @@
 .documento-grouped-row:focus-visible {
     outline: 2px solid var(--doc-focus);
     outline-offset: -2px;
-}
-
-/* ─────────────────────────────────────────────────────────────
-   PAGINATION
-   ───────────────────────────────────────────────────────────── */
-
-.documento-pagination {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-}
-
-.documento-pagination-pages {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.25rem;
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -573,29 +467,6 @@
    ───────────────────────────────────────────────────────────── */
 
 @media (min-width: 900px) and (max-width: 1100px) {
-    .documento-page .space-y-6> :not([hidden])~ :not([hidden]) {
-        margin-top: 1.15rem;
-    }
-
-    .documento-page .filter-panel-erp {
-        padding: 1rem;
-    }
-
-    .documento-page .filter-panel-erp .grid {
-        gap: 0.75rem;
-    }
-
-    .documento-page .filter-panel-erp label {
-        margin-bottom: 0.35rem;
-        font-size: var(--erp-fs-min, 0.75rem);
-    }
-
-    .documento-page .filter-panel-erp select,
-    .documento-page .filter-panel-erp input:not([type="checkbox"]) {
-        min-height: 2.35rem;
-        font-size: 0.8125rem;
-    }
-
     .documento-responsive-table th,
     .documento-responsive-table td {
         padding: 0.75rem 0.85rem;
@@ -642,35 +513,8 @@
         min-height: 2.75rem;
     }
 
-    .documento-index-filter-actions {
-        display: grid;
-        grid-template-columns: 1fr;
-        width: 100%;
-    }
-
-    .documento-index-filter-actions>* {
-        width: 100%;
-    }
-
     .documento-index-scroll-hint {
         display: none !important;
-    }
-
-    /* Filter panel stacks more comfortably */
-    .documento-page .filter-panel-erp .grid {
-        grid-template-columns: 1fr !important;
-    }
-
-    .documento-page .filter-panel-erp [class*="md:col-span"] {
-        grid-column: auto !important;
-    }
-
-    .documento-page .filter-panel-erp select,
-    .documento-page .filter-panel-erp input:not([type="checkbox"]),
-    .documento-page .filter-panel-erp button,
-    .documento-page .filter-panel-erp a {
-        width: 100%;
-        min-height: 2.75rem;
     }
 
     /* Convert marked tables to cards */
@@ -721,11 +565,6 @@
 
     .documento-responsive-table--cards td:last-child {
         border-bottom: 0;
-    }
-
-    /* El estado vacío es una sola celda sin rótulo: con las dos columnas quedaba corrido. */
-    .documento-responsive-table--cards .documento-empty-row td {
-        grid-template-columns: 1fr;
     }
 
     .documento-responsive-table--cards td::before {
@@ -836,23 +675,6 @@
    ───────────────────────────────────────────────────────────── */
 
 @media (max-width: 640px) {
-    .documento-page .space-y-6> :not([hidden])~ :not([hidden]) {
-        margin-top: 1rem;
-    }
-
-    .documento-page .filter-panel-erp {
-        padding: 0.875rem;
-        border-radius: 0.875rem;
-    }
-
-    .documento-page .filter-panel-erp h2 {
-        font-size: 0.95rem;
-    }
-
-    .documento-page .filter-panel-erp p {
-        font-size: 0.8125rem;
-    }
-
     .documento-responsive-table--cards tbody {
         padding: 0.625rem;
     }
@@ -947,13 +769,6 @@
 @media (min-width: 1024px) {
     .documento-index-scroll-hint {
         display: none !important;
-    }
-}
-
-@media (min-width: 1280px) {
-    .documento-index-filter-actions {
-        display: flex;
-        justify-content: flex-end;
     }
 }
 

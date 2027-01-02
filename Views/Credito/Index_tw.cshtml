@@ -3,6 +3,15 @@
 @{
     ViewData["Title"] = "Gestión de créditos";
     ViewData["MetaDescription"] = "Seguimiento de créditos, cuotas, moras y estado financiero de clientes en el ERP TheBuryProject.";
+    // Armado como el listado de Clientes: las pestañas del módulo van en la tarjeta de la cartera (no en la barra del layout).
+    ViewData["SinBarraModulo"] = true;
+    var barra = NavegacionModulos.Barra(User, "Credito", "Index");
+    // Búsqueda en vivo (erp-listado.js): con ?parcial=true el controlador pide esta misma vista sin el layout y se dibuja solo la
+    // región de resultados. La región vive acá y no en un parcial propio: es uno de los archivos que pueden leer los saldos en
+    // dólares (CreditosDolarizadosArquitecturaTests).
+    var soloResultados = string.Equals(Context.Request.Query["parcial"], "true", StringComparison.OrdinalIgnoreCase);
+    // El detalle del crédito vuelve a la cartera con su búsqueda y sus filtros (returnUrl, sin «parcial»).
+    var aca = Context.Request.DireccionActual();
 
     var filter = Model.Filter ?? new CreditoFilterViewModel();
     var clientes = Model.Clientes ?? new List<CreditoClienteIndexViewModel>();
@@ -57,15 +66,358 @@
                            || filter.MontoMinimo.HasValue
                            || filter.MontoMaximo.HasValue
                            || filter.SoloCuotasVencidas;
+    // Lo que va en «Más filtros»: el número, el estado, las fechas, el monto y las cuotas vencidas.
+    var enPanel = new[]
+    {
+        !string.IsNullOrEmpty(filter.Numero), filter.Estado.HasValue, filter.FechaDesde.HasValue || filter.FechaHasta.HasValue,
+        filter.MontoMinimo.HasValue || filter.MontoMaximo.HasValue, filter.SoloCuotasVencidas
+    }.Count(x => x);
+    var invariante = System.Globalization.CultureInfo.InvariantCulture;
+
+    // ── Enlaces que quitan un filtro: los vigentes menos ese (mismos nombres de parámetro que el formulario) ──
+    string SinFiltro(string campo)
+    {
+        var dict = new Microsoft.AspNetCore.Routing.RouteValueDictionary();
+        if (filter.ClienteId.HasValue && campo != "ClienteId") dict["ClienteId"] = filter.ClienteId.Value.ToString(invariante);
+        if (!string.IsNullOrEmpty(filter.Cliente) && campo != "Cliente") dict["Cliente"] = filter.Cliente;
+        if (!string.IsNullOrEmpty(filter.Numero) && campo != "Numero") dict["Numero"] = filter.Numero;
+        if (filter.Estado.HasValue && campo != "Estado") dict["Estado"] = ((int)filter.Estado.Value).ToString(invariante);
+        if (filter.FechaDesde.HasValue && campo != "FechaDesde") dict["FechaDesde"] = filter.FechaDesde.Value.ToString("yyyy-MM-dd", invariante);
+        if (filter.FechaHasta.HasValue && campo != "FechaHasta") dict["FechaHasta"] = filter.FechaHasta.Value.ToString("yyyy-MM-dd", invariante);
+        if (filter.MontoMinimo.HasValue && campo != "MontoMinimo") dict["MontoMinimo"] = filter.MontoMinimo.Value.ToString(invariante);
+        if (filter.MontoMaximo.HasValue && campo != "MontoMaximo") dict["MontoMaximo"] = filter.MontoMaximo.Value.ToString(invariante);
+        if (filter.SoloCuotasVencidas && campo != "SoloCuotasVencidas") dict["SoloCuotasVencidas"] = "true";
+        return Url.Action("Index", dict)!;
+    }
+
+    var clienteElegido = filter.ClienteId.HasValue
+        ? clientes.FirstOrDefault(c => c.Cliente.Id == filter.ClienteId.Value)?.Cliente.NombreCompleto
+        : null;
+
+    // La región de resultados: el conteo con los filtros aplicados, el aviso de mora y las dos vistas («Cartera» y «En mora»).
+    // Se vuelve a pedir sola al buscar; credito-index.js escucha en el documento y pone al día las cantidades de las pestañas.
+    // Sin tag helpers adentro (Url.Action y Html.PartialAsync): es una función local.
+    async Task Resultados()
+    {
+        <div id="creditos-resultados" data-conteo-creditos="@totalClientes" data-conteo-moras="@resumenMoras.Count">
+            <p id="creditos-conteo" class="erp-listado__aplicados erp-listado__conteo" role="status">
+                <span>
+                    @if (creditos.Count == 0)
+                    {
+                        <text>0 créditos</text>
+                    }
+                    else
+                    {
+                        <strong>@creditos.Count.ToString("N0")</strong><text> @(creditos.Count == 1 ? "crédito" : "créditos") de </text>
+                        <strong>@totalClientes.ToString("N0")</strong><text> @(totalClientes == 1 ? "cliente" : "clientes")</text>
+                    }
+                </span>
+                @if (filter.ClienteId.HasValue)
+                {
+                    <a href="@SinFiltro("ClienteId")" class="erp-listado__quitar" aria-label="Quitar el filtro del cliente: ver la cartera completa">
+                        Cliente: @(clienteElegido ?? $"#{filter.ClienteId}")
+                        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                    </a>
+                }
+                @if (!string.IsNullOrEmpty(filter.Cliente))
+                {
+                    <a href="@SinFiltro("Cliente")" class="erp-listado__quitar" aria-label="Quitar la búsqueda «@filter.Cliente»">
+                        «@filter.Cliente»
+                        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                    </a>
+                }
+                @if (!string.IsNullOrEmpty(filter.Numero))
+                {
+                    <a href="@SinFiltro("Numero")" class="erp-listado__quitar" aria-label="Quitar el filtro del número de crédito">
+                        Crédito: @filter.Numero
+                        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                    </a>
+                }
+                @if (filter.Estado.HasValue)
+                {
+                    <a href="@SinFiltro("Estado")" class="erp-listado__quitar" aria-label="Quitar el filtro de estado">
+                        @CreditoEstadoUi.Nombre(filter.Estado.Value)
+                        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                    </a>
+                }
+                @if (filter.FechaDesde.HasValue)
+                {
+                    <a href="@SinFiltro("FechaDesde")" class="erp-listado__quitar" aria-label="Quitar la fecha desde">
+                        Desde el @filter.FechaDesde.Value.ToString("dd/MM/yyyy")
+                        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                    </a>
+                }
+                @if (filter.FechaHasta.HasValue)
+                {
+                    <a href="@SinFiltro("FechaHasta")" class="erp-listado__quitar" aria-label="Quitar la fecha hasta">
+                        Hasta el @filter.FechaHasta.Value.ToString("dd/MM/yyyy")
+                        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                    </a>
+                }
+                @if (filter.MontoMinimo.HasValue)
+                {
+                    <a href="@SinFiltro("MontoMinimo")" class="erp-listado__quitar" aria-label="Quitar el monto mínimo">
+                        Desde @filter.MontoMinimo.Value.ToString("C0")
+                        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                    </a>
+                }
+                @if (filter.MontoMaximo.HasValue)
+                {
+                    <a href="@SinFiltro("MontoMaximo")" class="erp-listado__quitar" aria-label="Quitar el monto máximo">
+                        Hasta @filter.MontoMaximo.Value.ToString("C0")
+                        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                    </a>
+                }
+                @if (filter.SoloCuotasVencidas)
+                {
+                    <a href="@SinFiltro("SoloCuotasVencidas")" class="erp-listado__quitar" aria-label="Quitar el filtro de cuotas vencidas">
+                        Con cuotas vencidas
+                        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                    </a>
+                }
+            </p>
+
+            @if (totalMoras > 0)
+            {
+                <div class="mora-banner creditos-mora-aviso">
+                    <div class="mb-ic"><span class="material-symbols-outlined" aria-hidden="true">warning</span></div>
+                    <div class="flex-1 min-w-0">
+                        <div class="mb-title">
+                            Hay @clientesEnMora cliente@(clientesEnMora == 1 ? "" : "s") con cuotas en mora
+                        </div>
+                        <div class="mb-sub">
+                            @moraTotalAcumulada.ToString("C0")@(moraUsdAcumulada > 0m ? $" + US$ {moraUsdAcumulada:N2}" : "") vencidos en total · @creditosCriticos crédito@(creditosCriticos == 1 ? "" : "s") crítico@(creditosCriticos == 1 ? "" : "s") (+10 días de atraso).
+                        </div>
+                    </div>
+                    <div class="mb-stats">
+                        <div class="mb-stat">
+                            <div class="v">@totalMoras</div>
+                            <div class="l">Cuotas vencidas</div>
+                        </div>
+                        <div class="mb-stat">
+                            <div class="v">@moraTotalAcumulada.ToString("C0")</div>
+                            @if (moraUsdAcumulada > 0m)
+                            {
+                                <div class="text-xs muted-2" data-mora-usd>+ US$ @moraUsdAcumulada.ToString("N2")</div>
+                            }
+                            <div class="l">Monto en mora</div>
+                        </div>
+                    </div>
+                    @* Lleva a la pestaña «En mora»: no borra ni anula nada, así que no va en el rojo de las acciones destructivas. *@
+                    <button class="btn-erp-secondary btn-erp-sm" type="button" data-credito-tab-target="moras">
+                        <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                        Ver cuotas en mora
+                    </button>
+                </div>
+            }
+
+            <section id="tab-creditos" class="tab-panel is-active creditos-vista" role="tabpanel" aria-labelledby="credito-tab-creditos">
+                @if (clientes.Any())
+                {
+                    <div id="clientes-list" class="credito-client-list">
+                        @foreach (var clienteGrupo in clientes)
+                        {
+                            var nombreCliente = string.IsNullOrWhiteSpace(clienteGrupo.Cliente.NombreCompleto)
+                                ? $"Cliente #{clienteGrupo.Cliente.Id}"
+                                : clienteGrupo.Cliente.NombreCompleto;
+                            var documentoCliente = string.IsNullOrWhiteSpace(clienteGrupo.Documento)
+                                ? "Sin documento"
+                                : clienteGrupo.Documento;
+                            var cantidadCreditosCliente = clienteGrupo.Creditos?.Count ?? 0;
+                            var partesNombreCliente = nombreCliente.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                            var inicialesCliente = string.Concat(partesNombreCliente.Take(2).Select(p => p[0])).ToUpperInvariant();
+
+                            if (string.IsNullOrWhiteSpace(inicialesCliente))
+                            {
+                                inicialesCliente = "CL";
+                            }
+
+                            var cuotasPendientesCliente = clienteGrupo.Creditos?
+                                .SelectMany(c => c.Cuotas ?? new List<CuotaViewModel>())
+                                .Where(cu => cu.EsEnDolares ? (cu.SaldoPendienteUsd ?? 0m) > 0m : cu.SaldoPendiente > 0)
+                                .ToList() ?? new List<CuotaViewModel>();
+                            var cuotasVencidasCliente = cuotasPendientesCliente.Count(cu => cu.EstaVencida);
+                            var montoPendienteCliente = cuotasPendientesCliente.Where(cu => !cu.EsEnDolares).Sum(cu => cu.SaldoPendiente);
+                            var usdPendienteCliente = cuotasPendientesCliente.Where(cu => cu.EsEnDolares).Sum(cu => cu.SaldoPendienteUsd ?? 0m);
+                            var proximoVencimientoCliente = cuotasPendientesCliente
+                                .OrderBy(cu => cu.FechaVencimiento)
+                                .FirstOrDefault()?.FechaVencimiento;
+                            var tieneMoraCliente = cuotasVencidasCliente > 0;
+
+                            <article id="credito-cliente-@clienteGrupo.Cliente.Id"
+                                     class="credito-client-page cli-card credito-user-collapsible @(tieneMoraCliente ? "has-mora" : "")"
+                                     tabindex="-1" data-credito-cliente-panel-content data-credito-cliente-id="@clienteGrupo.Cliente.Id">
+                                <button class="cli-head" type="button" aria-expanded="false"
+                                        aria-controls="credito-cliente-body-@clienteGrupo.Cliente.Id" data-credito-user-toggle>
+                                    <span class="avatar" aria-hidden="true">@inicialesCliente</span>
+
+                                    <span class="cli-id">
+                                        <span class="cli-name">@nombreCliente</span>
+                                        <span class="cli-meta">
+                                            <span class="mono">@documentoCliente</span>
+                                            <span>·</span>
+                                            <span>@cantidadCreditosCliente crédito@(cantidadCreditosCliente == 1 ? "" : "s")</span>
+                                            @if (proximoVencimientoCliente.HasValue)
+                                            {
+                                                <span>·</span>
+                                                <span>próximo @proximoVencimientoCliente.Value.ToString("dd/MM/yyyy")</span>
+                                            }
+                                        </span>
+                                    </span>
+
+                                    <span class="cli-summary" aria-hidden="true">
+                                        <span class="cli-sum">
+                                            <span class="v">@montoPendienteCliente.ToString("C0")@(usdPendienteCliente > 0m ? $" + US$ {usdPendienteCliente:N2}" : "")</span>
+                                            <span class="l">Saldo pendiente</span>
+                                        </span>
+                                        <span class="cli-sum">
+                                            <span class="v @(tieneMoraCliente ? "bad" : "")">@cuotasVencidasCliente</span>
+                                            <span class="l">Vencidas</span>
+                                        </span>
+                                    </span>
+
+                                    <span class="material-symbols-outlined chev" aria-hidden="true">expand_more</span>
+                                </button>
+
+                                <div class="cli-summary-m" aria-hidden="true">
+                                    <span class="chip chip-neutral">@cantidadCreditosCliente crédito@(cantidadCreditosCliente == 1 ? "" : "s")</span>
+                                    <span class="chip @(tieneMoraCliente ? "chip-bad" : "chip-ok")">@cuotasVencidasCliente vencida@(cuotasVencidasCliente == 1 ? "" : "s")</span>
+                                    <span class="chip chip-info">@montoPendienteCliente.ToString("C0")@(usdPendienteCliente > 0m ? $" + US$ {usdPendienteCliente:N2}" : "") pendiente</span>
+                                </div>
+
+                                <div id="credito-cliente-body-@clienteGrupo.Cliente.Id" class="cli-body" data-credito-user-body
+                                     data-cliente-nombre="@nombreCliente" data-cliente-documento="@documentoCliente">
+                                    <div class="cli-body-pad">
+                                        @await Html.PartialAsync("_PanelClientePartial", clienteGrupo)
+                                    </div>
+                                </div>
+                            </article>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="erp-vacio" role="status">
+                        <span class="material-symbols-outlined creditos-vacio__icono" aria-hidden="true">search_off</span>
+                        <h3 class="erp-vacio__titulo" aria-level="2">Sin resultados</h3>
+                        @if (filtroCreditoActivo)
+                        {
+                            <p>No encontramos créditos con esos filtros. Probá con otros términos o quitá los filtros.</p>
+                            <a href="@Url.Action("Index")" class="btn-erp-secondary no-underline">
+                                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                                Limpiar filtros
+                            </a>
+                        }
+                        else
+                        {
+                            <p>Todavía no hay créditos para mostrar.</p>
+                        }
+                    </div>
+                }
+            </section>
+
+            <section id="tab-moras" class="tab-panel creditos-vista" role="tabpanel" aria-labelledby="credito-tab-moras">
+                @if (resumenMoras.Any())
+                {
+                    <div class="creditos-moras">
+                        @foreach (var mora in resumenMoras)
+                        {
+                            var credito = mora.Credito;
+                            var clienteGrupo = clientes.FirstOrDefault(c => c.Cliente.Id == credito.ClienteId);
+                            var clienteNombre = string.IsNullOrWhiteSpace(credito.ClienteNombre)
+                                ? clienteGrupo?.Cliente.NombreCompleto ?? $"Cliente #{credito.ClienteId}"
+                                : credito.ClienteNombre;
+                            var documento = clienteGrupo?.Documento ?? "Sin documento";
+                            var totalMoraCredito = mora.CuotasVencidas.Where(c => !c.EsEnDolares).Sum(c => c.SaldoPendiente);
+                            var totalMoraCreditoUsd = mora.CuotasVencidas.Where(c => c.EsEnDolares).Sum(c => c.SaldoPendienteUsd ?? 0m);
+                            var numeroCredito = credito.Numero ?? $"CR-{credito.Id:D3}";
+                            var detalleCredito = Url.Action("Details", "Credito", new { id = credito.Id, returnUrl = aca });
+
+                            <article class="card card-pad credito-mora-card @(mora.EsCritica ? "is-critica" : "")">
+                                <div class="mora-row @(mora.EsCritica ? "is-critica" : "")">
+                                    <div class="dias-badge @(mora.EsCritica ? "bad" : "warn")">
+                                        @mora.DiasMaximosAtraso
+                                        <div class="u">días</div>
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <div class="cli-name">@clienteNombre</div>
+                                        <div class="cli-meta">
+                                            <span class="mono">@documento</span>
+                                            <span aria-hidden="true">·</span>
+                                            @* P-03: el número lleva al detalle del crédito. *@
+                                            <a href="@detalleCredito" class="mono creditos-mora-enlace">@numeroCredito</a>
+                                            <span aria-hidden="true">·</span>
+                                            <span>@mora.CuotasVencidas.Count cuota@(mora.CuotasVencidas.Count == 1 ? "" : "s") vencida@(mora.CuotasVencidas.Count == 1 ? "" : "s")</span>
+                                        </div>
+                                    </div>
+                                    <div class="credito-mora-total">
+                                        <div class="num">@(totalMoraCreditoUsd > 0m ? $"US$ {totalMoraCreditoUsd:N2}" : totalMoraCredito.ToString("C0"))</div>
+                                        @if (totalMoraCreditoUsd > 0m)
+                                        {
+                                            <div class="text-xs muted-2">≈ @mora.CuotasVencidas.Sum(c => c.SaldoPendiente).ToString("C0") hoy</div>
+                                        }
+                                        <div>Total en mora</div>
+                                    </div>
+                                    @if (clienteGrupo != null)
+                                    {
+                                        <a class="btn-erp-secondary btn-erp-sm no-underline" href="#credito-cliente-@clienteGrupo.Cliente.Id"
+                                           data-credito-tab-target="creditos" data-credito-scroll-cliente="@clienteGrupo.Cliente.Id">
+                                            <span class="material-symbols-outlined" aria-hidden="true">payments</span>
+                                            Registrar pago
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <a href="@detalleCredito" class="btn-erp-ghost btn-erp-sm no-underline">
+                                            <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+                                            Ver detalle del crédito
+                                        </a>
+                                    }
+                                </div>
+
+                                <div class="credito-mora-cuotas">
+                                    @foreach (var cuota in mora.CuotasVencidas)
+                                    {
+                                        <div class="mora-cuota">
+                                            <span class="cuota-n venc">@cuota.NumeroCuota</span>
+                                            <div class="flex-1 min-w-0">
+                                                <span class="mono text-xs creditos-mora-numero">@numeroCredito</span>
+                                                <span class="text-xs muted-2"> · cuota @cuota.NumeroCuota/@credito.CantidadCuotas · venció @cuota.FechaVencimiento.ToString("dd/MM/yyyy")</span>
+                                            </div>
+                                            <span class="chip @(cuota.DiasAtraso >= 10 ? "chip-bad" : "chip-warn")">+@cuota.DiasAtraso d</span>
+                                            <span class="num creditos-mora-importe">@(cuota.EsEnDolares ? $"US$ {cuota.SaldoPendienteUsd ?? 0m:N2}" : cuota.SaldoPendiente.ToString("C0"))</span>
+                                        </div>
+                                    }
+                                </div>
+                            </article>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="erp-vacio" role="status">
+                        <span class="material-symbols-outlined creditos-vacio__icono" aria-hidden="true">task_alt</span>
+                        <h3 class="erp-vacio__titulo" aria-level="2">Sin moras activas</h3>
+                        <p>No hay cuotas vencidas en la vista actual.</p>
+                    </div>
+                }
+            </section>
+        </div>
+    }
+
+    if (soloResultados)
+    {
+        await Resultados();
+        return;
+    }
 }
 
 @section Styles {
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
     <partial name="_CreditoModuleStyles" />
 }
 
-
-
-<div class="shell credito-index" style="padding:0 0 3rem">
+<div class="erp-legible erp-listado credito-index">
     @* Pantalla principal: «‹ Volver a …» solo si se llegó desde otra (returnUrl). *@
     <partial name="_Volver" />
 
@@ -73,466 +425,146 @@
 
     @if (TempData["Success"] != null)
     {
-        <div class="alert alert-ok" role="status" style="margin-top:1rem">
-            <span class="material-symbols-outlined">check_circle</span>
+        <div class="alert alert-ok" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
             <span>@TempData["Success"]</span>
         </div>
     }
     @if (TempData["Error"] != null)
     {
-        <div class="alert alert-bad" role="alert" style="margin-top:1rem">
-            <span class="material-symbols-outlined">error</span>
+        <div class="alert alert-bad" role="alert">
+            <span class="material-symbols-outlined" aria-hidden="true">error</span>
             <span>@TempData["Error"]</span>
         </div>
     }
     @* P-25: la cartera no dibujaba Warning ni Info; las acciones retiradas (Create, Simular, Edit) redirigen acá con un Info. *@
     @if (TempData["Warning"] != null)
     {
-        <div class="alert alert-warn mt-4" role="status">
+        <div class="alert alert-warn" role="status">
             <span class="material-symbols-outlined" aria-hidden="true">warning</span>
             <span>@TempData["Warning"]</span>
         </div>
     }
     @if (TempData["Info"] != null)
     {
-        <div class="alert alert-info mt-4" role="status">
+        <div class="alert alert-info" role="status">
             <span class="material-symbols-outlined" aria-hidden="true">info</span>
             <span>@TempData["Info"]</span>
         </div>
     }
 
-    @if (totalMoras > 0)
-    {
-        <div class="mora-banner" style="margin-top:1.4rem">
-            <div class="mb-ic"><span class="material-symbols-outlined">warning</span></div>
-            <div class="flex-1 min-w-0">
-                <div class="mb-title">
-                    Hay @clientesEnMora cliente@(clientesEnMora == 1 ? "" : "s") con cuotas en mora
-                </div>
-                <div class="mb-sub">
-@moraTotalAcumulada.ToString("C0")@(moraUsdAcumulada > 0m ? $" + US$ {moraUsdAcumulada:N2}" : "") vencidos en total · @creditosCriticos crédito@(creditosCriticos == 1
-                ? "" : "s") crítico@(creditosCriticos == 1 ? "" : "s") (+10 días de atraso).
-                </div>
-            </div>
-            <div class="mb-stats">
-                <div class="mb-stat">
-                    <div class="v">@totalMoras</div>
-                    <div class="l">Cuotas vencidas</div>
-                </div>
-                <div class="mb-stat">
-                    <div class="v">@moraTotalAcumulada.ToString("C0")</div>
-                    @if (moraUsdAcumulada > 0m)
-                    {
-                        <div class="text-xs muted-2" data-mora-usd>+ US$ @moraUsdAcumulada.ToString("N2")</div>
-                    }
-                    <div class="l">Monto en mora</div>
-                </div>
-            </div>
-            @* Lleva a la pestaña «En mora»: no borra ni anula nada, así que no va en el rojo de las acciones destructivas. *@
-            <button class="btn btn-soft btn-sm" type="button" data-credito-tab-target="moras">
-                <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
-                Ver cuotas en mora
-            </button>
-        </div>
-    }
-
-    <form id="filterForm" method="get" asp-action="Index" class="credito-filterbar"
-          aria-label="Filtros de créditos">
-        @if (filter.ClienteId.HasValue)
-        {
-            <input type="hidden" name="ClienteId" value="@filter.ClienteId.Value" />
-        }
-        <div class="credito-filterbar__main">
-            <label class="credito-filterbar__control credito-filterbar__search">
-                <span class="credito-filterbar__label">Buscar</span>
-                <span class="field-icon">
-                    <span class="material-symbols-outlined">search</span>
-                    <input name="Cliente" id="f-search" class="field" value="@filter.Cliente"
-                           placeholder="Cliente, documento o crédito" />
-                </span>
-            </label>
-            <div class="credito-filterbar__actions">
-                <button type="submit" class="btn btn-soft btn-sm">
-                    <span class="material-symbols-outlined">filter_list</span>
-                    Aplicar
-                </button>
-                @if (filtroCreditoActivo)
-                {
-                    <a asp-action="Index" class="btn btn-ghost btn-sm">
-                        <span class="material-symbols-outlined">close</span>
-                        Limpiar
-                    </a>
-                }
-            </div>
-        </div>
-        <div class="credito-filterbar__advanced">
-            <label class="credito-filterbar__control credito-filterbar__short">
-                <span class="credito-filterbar__label">Crédito</span>
-                <input name="Numero" class="field" value="@filter.Numero" placeholder="N° crédito" />
-            </label>
-            <label class="credito-filterbar__control credito-filterbar__state">
-                <span class="credito-filterbar__label">Estado</span>
-                <select name="Estado" id="f-estado" class="field" aria-label="Estado del crédito">
-                    <option value="">Todos</option>
-                    @foreach (var estado in Enum.GetValues<EstadoCredito>())
-                    {
-                        <option value="@((int)estado)"
-                                selected="@(filter.Estado.HasValue && filter.Estado.Value == estado ? "selected" : null)">
-                            @CreditoEstadoUi.Nombre(estado)
-                        </option>
-                    }
-                </select>
-            </label>
-            <div class="credito-filterbar__control credito-filterbar__range" aria-label="Rango de fechas">
-                <span class="credito-filterbar__label">Fechas</span>
-                <div class="credito-filterbar__pair">
-                    <input name="FechaDesde" type="date" class="field"
-                           value="@filter.FechaDesde?.ToString("yyyy-MM-dd")" aria-label="Fecha desde" />
-                    <span class="credito-filterbar__sep">a</span>
-                    <input name="FechaHasta" type="date" class="field"
-                           value="@filter.FechaHasta?.ToString("yyyy-MM-dd")" aria-label="Fecha hasta" />
-                </div>
-            </div>
-            <div class="credito-filterbar__control credito-filterbar__range" aria-label="Rango de monto">
-                <span class="credito-filterbar__label">Monto</span>
-                <div class="credito-filterbar__pair">
-                    <input name="MontoMinimo" type="number" step="0.01" min="0" class="field"
-                           value="@filter.MontoMinimo?.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                           placeholder="Mín." aria-label="Monto mínimo" />
-                    <span class="credito-filterbar__sep">a</span>
-                    <input name="MontoMaximo" type="number" step="0.01" min="0" class="field"
-                           value="@filter.MontoMaximo?.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                           placeholder="Máx." aria-label="Monto máximo" />
-                </div>
-            </div>
-            <label class="credito-filterbar__toggle">
-                <input type="checkbox" name="SoloCuotasVencidas" value="true"
-                       checked="@(filter.SoloCuotasVencidas ? "checked" : null)" />
-                <span>Solo vencidas</span>
-            </label>
-        </div>
-    </form>
-
     <div class="hidden" data-credito-antiforgery>
         @Html.AntiForgeryToken()
     </div>
 
-    <div id="credito-tabs" class="credito-tabs">
-        <div class="credito-tabs__bar">
-            <div class="tabs" role="tablist" aria-label="Secciones de créditos" data-tabs-teclado>
-                <button class="tab" type="button" role="tab" aria-selected="true"
-                        data-credito-tab="creditos">
-                    <span class="material-symbols-outlined">folder_open</span>
-                    Cartera
-                    <span class="tab-count">@totalClientes</span>
+    <section class="card-erp-panel creditos-tarjeta" aria-labelledby="creditos-titulo">
+        <h2 id="creditos-titulo" class="sr-only">Cartera de créditos</h2>
+
+        @if (barra is not null)
+        {
+            <div class="modulo-cabeza erp-listado__cabeza">
+                <partial name="_ModuloTabsNav" model="barra" />
+            </div>
+        }
+
+        <div class="erp-listado__barra erp-listado__barra--busqueda">
+            @* Búsqueda en vivo (erp-listado.js): pide solo la región de resultados con ?parcial=true. El número, el estado, las fechas,
+               el monto y las cuotas vencidas, en «Más filtros»; el cliente elegido desde su ficha viaja oculto. Los créditos se crean
+               al confirmar una venta: la cartera no tiene acción «Nuevo». *@
+            <form id="filterForm" method="get" asp-action="Index" data-listado="creditos-resultados"
+                  class="erp-listado__buscar" role="search" aria-label="Buscar y filtrar créditos">
+                @if (filter.ClienteId.HasValue)
+                {
+                    <input type="hidden" name="ClienteId" value="@filter.ClienteId.Value" />
+                }
+                <div class="erp-listado__campo">
+                    <span class="material-symbols-outlined" aria-hidden="true">search</span>
+                    <label class="sr-only" for="f-search">Buscar por cliente, documento o número de crédito</label>
+                    <input id="f-search" name="Cliente" type="search" class="input-erp" value="@filter.Cliente"
+                           placeholder="Cliente, documento o crédito" autocomplete="off" />
+                </div>
+                <button type="button" class="btn-erp-ghost" popovertarget="creditos-filtros">
+                    <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+                    @* En el teléfono, «Filtros»: deja lugar a la búsqueda en el mismo renglón. *@
+                    <span class="erp-listado__texto-largo">Más filtros</span><span class="erp-listado__texto-corto">Filtros</span>@(enPanel > 0 ? $" ({enPanel})" : "")
                 </button>
-                <button class="tab" type="button" role="tab" aria-selected="false"
+
+                <div id="creditos-filtros" class="erp-menu erp-listado__filtros" popover="auto" role="group" aria-label="Más filtros">
+                    <div class="erp-campos">
+                        <div class="erp-campo">
+                            <label for="credito-filtro-numero">Número de crédito</label>
+                            <input id="credito-filtro-numero" name="Numero" class="input-erp" value="@filter.Numero" autocomplete="off" />
+                        </div>
+                        <div class="erp-campo">
+                            @* Sin estado elegido se ven los créditos ya generados; las solicitudes y los rechazados, eligiéndolos acá. *@
+                            <label for="f-estado">Estado</label>
+                            <select name="Estado" id="f-estado" class="select-erp">
+                                <option value="">Todos</option>
+                                @foreach (var estado in Enum.GetValues<EstadoCredito>())
+                                {
+                                    <option value="@((int)estado)" selected="@(filter.Estado == estado)">@CreditoEstadoUi.Nombre(estado)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="erp-campo">
+                            <label for="credito-filtro-desde">Fecha desde</label>
+                            <input id="credito-filtro-desde" name="FechaDesde" type="date" class="input-erp"
+                                   value="@filter.FechaDesde?.ToString("yyyy-MM-dd")" />
+                        </div>
+                        <div class="erp-campo">
+                            <label for="credito-filtro-hasta">Fecha hasta</label>
+                            <input id="credito-filtro-hasta" name="FechaHasta" type="date" class="input-erp"
+                                   value="@filter.FechaHasta?.ToString("yyyy-MM-dd")" />
+                        </div>
+                        <div class="erp-campo">
+                            <label for="credito-filtro-monto-min">Monto mínimo</label>
+                            <input id="credito-filtro-monto-min" name="MontoMinimo" type="number" step="0.01" min="0" class="input-erp" inputmode="decimal"
+                                   value="@filter.MontoMinimo?.ToString(invariante)" />
+                        </div>
+                        <div class="erp-campo">
+                            <label for="credito-filtro-monto-max">Monto máximo</label>
+                            <input id="credito-filtro-monto-max" name="MontoMaximo" type="number" step="0.01" min="0" class="input-erp" inputmode="decimal"
+                                   value="@filter.MontoMaximo?.ToString(invariante)" />
+                        </div>
+                        <label class="erp-opcion erp-campo--ancho">
+                            <input type="checkbox" name="SoloCuotasVencidas" value="true" checked="@filter.SoloCuotasVencidas" />
+                            Solo con cuotas vencidas
+                        </label>
+                    </div>
+                    <div class="erp-listado__filtros-pie">
+                        <button type="submit" class="btn-erp-primary">Aplicar filtros</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        @* «Cartera» y «En mora»: dos vistas de los mismos resultados. Quedan fuera de la región para conservar el teclado de pestañas
+           (shared-ui.js); credito-index.js copia sus cantidades de la región después de cada búsqueda. *@
+        <div id="credito-tabs" class="credito-tabs creditos-vistas">
+            <div class="tabs" role="tablist" aria-label="Vistas de la cartera" data-tabs-teclado>
+                <button id="credito-tab-creditos" class="tab" type="button" role="tab" aria-selected="true" aria-controls="tab-creditos"
+                        data-credito-tab="creditos">
+                    <span class="material-symbols-outlined" aria-hidden="true">folder_open</span>
+                    Cartera
+                    <span class="tab-count" data-credito-conteo="creditos">@totalClientes</span>
+                </button>
+                <button id="credito-tab-moras" class="tab" type="button" role="tab" aria-selected="false" aria-controls="tab-moras"
                         data-credito-tab="moras">
-                    <span class="material-symbols-outlined">running_with_errors</span>
+                    <span class="material-symbols-outlined" aria-hidden="true">running_with_errors</span>
                     En mora
-                    <span class="tab-count"
-                          style="background:color-mix(in srgb, var(--pal-danger-500) 20%, transparent);color:var(--pal-danger-400)">@resumenMoras.Count</span>
+                    <span class="tab-count tab-count--mora" data-credito-conteo="moras">@resumenMoras.Count</span>
                 </button>
             </div>
         </div>
 
-        <section id="tab-creditos" class="tab-panel is-active" style="margin-top:1.1rem">
-            @if (clientes.Any())
-            {
-                <div id="clientes-list" class="credito-client-list">
-                    @foreach (var clienteGrupo in clientes)
-                    {
-                        var nombreCliente = string.IsNullOrWhiteSpace(clienteGrupo.Cliente.NombreCompleto)
-                            ? $"Cliente #{clienteGrupo.Cliente.Id}"
-                            : clienteGrupo.Cliente.NombreCompleto;
-                        var documentoCliente = string.IsNullOrWhiteSpace(clienteGrupo.Documento)
-                            ? "Sin documento"
-                            : clienteGrupo.Documento;
-                        var cantidadCreditosCliente = clienteGrupo.Creditos?.Count ?? 0;
-                        var partesNombreCliente = nombreCliente.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                        var inicialesCliente = string.Concat(partesNombreCliente.Take(2).Select(p => p[0])).ToUpperInvariant();
-
-                        if (string.IsNullOrWhiteSpace(inicialesCliente))
-                        {
-                            inicialesCliente = "CL";
-                        }
-
-                        var cuotasPendientesCliente = clienteGrupo.Creditos?
-                            .SelectMany(c => c.Cuotas ?? new List<CuotaViewModel>())
-                            .Where(cu => cu.EsEnDolares ? (cu.SaldoPendienteUsd ?? 0m) > 0m : cu.SaldoPendiente > 0)
-                            .ToList() ?? new List<CuotaViewModel>();
-                        var cuotasVencidasCliente = cuotasPendientesCliente.Count(cu => cu.EstaVencida);
-                        var montoPendienteCliente = cuotasPendientesCliente.Where(cu => !cu.EsEnDolares).Sum(cu => cu.SaldoPendiente);
-                        var usdPendienteCliente = cuotasPendientesCliente.Where(cu => cu.EsEnDolares).Sum(cu => cu.SaldoPendienteUsd ?? 0m);
-                        var proximoVencimientoCliente = cuotasPendientesCliente
-                            .OrderBy(cu => cu.FechaVencimiento)
-                            .FirstOrDefault()?.FechaVencimiento;
-                        var tieneMoraCliente = cuotasVencidasCliente > 0;
-
-                        <article id="credito-cliente-@clienteGrupo.Cliente.Id"
-                                 class="credito-client-page cli-card credito-user-collapsible @(tieneMoraCliente ? "has-mora" : "")"
-                                 tabindex="-1" data-credito-cliente-panel-content data-credito-cliente-id="@clienteGrupo.Cliente.Id">
-                            <button class="cli-head" type="button" aria-expanded="false"
-                                    aria-controls="credito-cliente-body-@clienteGrupo.Cliente.Id" data-credito-user-toggle>
-                                <span class="avatar" aria-hidden="true">@inicialesCliente</span>
-
-                                <span class="cli-id">
-                                    <span class="cli-name">@nombreCliente</span>
-                                    <span class="cli-meta">
-                                        <span class="mono">@documentoCliente</span>
-                                        <span>·</span>
-                                        <span>@cantidadCreditosCliente crédito@(cantidadCreditosCliente == 1 ? "" : "s")</span>
-                                        @if (proximoVencimientoCliente.HasValue)
-                                        {
-                                            <span>·</span>
-                                            <span>próximo @proximoVencimientoCliente.Value.ToString("dd/MM/yyyy")</span>
-                                        }
-                                    </span>
-                                </span>
-
-                                <span class="cli-summary" aria-hidden="true">
-                                    <span class="cli-sum">
-                                        <span class="v">@montoPendienteCliente.ToString("C0")@(usdPendienteCliente > 0m ? $" + US$ {usdPendienteCliente:N2}" : "")</span>
-                                        <span class="l">Saldo pendiente</span>
-                                    </span>
-                                    <span class="cli-sum">
-                                        <span class="v @(tieneMoraCliente ? "bad" : "")">@cuotasVencidasCliente</span>
-                                        <span class="l">Vencidas</span>
-                                    </span>
-                                </span>
-
-                                <span class="material-symbols-outlined chev" aria-hidden="true">expand_more</span>
-                            </button>
-
-                            <div class="cli-summary-m" aria-hidden="true">
-                                <span class="chip chip-neutral">@cantidadCreditosCliente crédito@(cantidadCreditosCliente == 1 ?
-                                                                                                                  "" : "s")</span>
-                                    <span class="chip @(tieneMoraCliente ? "chip-bad" : "chip-ok")">@cuotasVencidasCliente
-                                        vencida@(cuotasVencidasCliente == 1 ? "" : "s")</span>
-                                        <span class="chip chip-info">@montoPendienteCliente.ToString("C0")@(usdPendienteCliente > 0m ? $" + US$ {usdPendienteCliente:N2}" : "") pendiente</span>
-                                    </div>
-
-                                    <div id="credito-cliente-body-@clienteGrupo.Cliente.Id" class="cli-body" data-credito-user-body
-                                         data-cliente-nombre="@nombreCliente" data-cliente-documento="@documentoCliente">
-                                        <div class="cli-body-pad">
-                                            <partial name="_PanelClientePartial" model="clienteGrupo" />
-                                        </div>
-                                    </div>
-                                </article>
-                            }
-                        </div>
-                    }
-            else
-                    {
-                        <div class="card">
-                            <div class="empty">
-                                <div class="empty-ic"><span class="material-symbols-outlined">search_off</span></div>
-                                <h3 aria-level="2">Sin resultados</h3>
-                                <p>No encontramos créditos con esos filtros. Probá con otros términos o limpiá la búsqueda.</p>
-                                @if (filtroCreditoActivo)
-                                {
-                                    <a asp-action="Index" class="btn btn-soft btn-sm" style="margin-top:1rem">
-                                        <span class="material-symbols-outlined">close</span>
-                                        Limpiar filtros
-                                    </a>
-                                }
-                            </div>
-                        </div>
-                    }
-                </section>
-
-                <section id="tab-moras" class="tab-panel" style="margin-top:1.1rem">
-                    @if (resumenMoras.Any())
-                    {
-                        <div class="space-y-3">
-                            @foreach (var mora in resumenMoras)
-                            {
-                                var credito = mora.Credito;
-                                var clienteGrupo = clientes.FirstOrDefault(c => c.Cliente.Id == credito.ClienteId);
-                                var clienteNombre = string.IsNullOrWhiteSpace(credito.ClienteNombre)
-                                    ? clienteGrupo?.Cliente.NombreCompleto ?? $"Cliente #{credito.ClienteId}"
-                                    : credito.ClienteNombre;
-                                var documento = clienteGrupo?.Documento ?? "Sin documento";
-                                var totalMoraCredito = mora.CuotasVencidas.Where(c => !c.EsEnDolares).Sum(c => c.SaldoPendiente);
-                                var totalMoraCreditoUsd = mora.CuotasVencidas.Where(c => c.EsEnDolares).Sum(c => c.SaldoPendienteUsd ?? 0m);
-
-                                <article class="card card-pad credito-mora-card @(mora.EsCritica ? "is-critica" : "")">
-                                    <div class="mora-row @(mora.EsCritica ? "is-critica" : "")">
-                                        <div class="dias-badge @(mora.EsCritica ? "bad" : "warn")">
-                                            @mora.DiasMaximosAtraso
-                                            <div class="u">días</div>
-                                        </div>
-                                        <div class="flex-1 min-w-0">
-                                            <div class="cli-name">@clienteNombre</div>
-                                            <div class="cli-meta">
-                                                <span class="mono">@documento</span>
-                                                <span style="color:var(--pal-neutral-700)">·</span>
-                                                @* P-03: el número lleva al detalle del crédito. *@
-                                                <a asp-action="Details" asp-route-id="@credito.Id" class="mono underline underline-offset-2 hover:text-white">@(credito.Numero ?? $"CR-{credito.Id:D3}")</a>
-                                                <span style="color:var(--pal-neutral-700)">·</span>
-                                                <span>@mora.CuotasVencidas.Count cuota@(mora.CuotasVencidas.Count == 1 ? "" : "s")
-                                                    vencida@(mora.CuotasVencidas.Count == 1 ? "" : "s")</span>
-                                                </div>
-                                            </div>
-                                            <div class="credito-mora-total">
-                                                <div class="num">@(totalMoraCreditoUsd > 0m ? $"US$ {totalMoraCreditoUsd:N2}" : totalMoraCredito.ToString("C0"))</div>
-                                                @if (totalMoraCreditoUsd > 0m)
-                                                {
-                                                    <div class="text-xs muted-2">≈ @mora.CuotasVencidas.Sum(c => c.SaldoPendiente).ToString("C0") hoy</div>
-                                                }
-                                                <div>Total en mora</div>
-                                            </div>
-                                            @if (clienteGrupo != null)
-                                            {
-                                                <a class="btn btn-danger btn-sm" href="#credito-cliente-@clienteGrupo.Cliente.Id"
-                                                   data-credito-tab-target="creditos" data-credito-scroll-cliente="@clienteGrupo.Cliente.Id">
-                                                    <span class="material-symbols-outlined">payments</span>
-                                                    Registrar pago
-                                                </a>
-                                            }
-                                            else
-                                            {
-                                                <a asp-action="Details" asp-route-id="@credito.Id" class="btn btn-ghost btn-sm">
-                                                    <span class="material-symbols-outlined">visibility</span>
-                                                    Ver detalle del crédito
-                                                </a>
-                                            }
-                                        </div>
-
-                                        <div class="credito-mora-cuotas">
-                                            @foreach (var cuota in mora.CuotasVencidas)
-                                            {
-                                                <div class="mora-cuota">
-                                                    <span class="cuota-n venc">@cuota.NumeroCuota</span>
-                                                    <div class="flex-1 min-w-0">
-                                                        <span class="mono text-xs" style="color:var(--pal-neutral-300)">@(credito.Numero ??
-                                                                                                                                                                                                                        $"CR-{credito.Id:D3}")</span>
-                                                            <span class="text-xs muted-2"> · cuota @cuota.NumeroCuota/@credito.CantidadCuotas ·
-                                                                venció @cuota.FechaVencimiento.ToString("dd/MM/yyyy")</span>
-                                                            </div>
-                                                            <span class="chip @(cuota.DiasAtraso >= 10 ? "chip-bad" : "chip-warn")">+@cuota.DiasAtraso
-                                                                d</span>
-                                                                <span class="num"
-                                                                      style="min-width:92px;text-align:right;font-weight:600;color:var(--pal-white)">@(cuota.EsEnDolares ? $"US$ {cuota.SaldoPendienteUsd ?? 0m:N2}" : cuota.SaldoPendiente.ToString("C0"))</span>
-                                                            </div>
-                                                        }
-                                                    </div>
-                                                </article>
-                                            }
-                                        </div>
-                                    }
-            else
-                                    {
-                                        <div class="card">
-                                            <div class="empty">
-                                                <div class="empty-ic"><span class="material-symbols-outlined">task_alt</span></div>
-                                                <h3>Sin moras activas</h3>
-                                                <p>No hay cuotas vencidas en la vista actual.</p>
-                                            </div>
-                                        </div>
-                                    }
-                                </section>
-                            </div>
-                        </div>
+        @{ await Resultados(); }
+    </section>
+</div>
 
 <partial name="~/Views/Cliente/_AyudaClientes.cshtml" />
 
-                        @section Scripts {
-                            <script src="~/js/module-index.js" asp-append-version="true"></script>
-                            <script src="~/js/horizontal-scroll-affordance.js" asp-append-version="true"></script>
-                            <script src="~/js/credito-module.js" asp-append-version="true"></script>
-                            <script src="~/js/credito-index.js" asp-append-version="true"></script>
-
-                            <script>
-                                (() => {
-                                const normalize = (value) => (value || '')
-                                .toString()
-                                .toLowerCase()
-                                .normalize('NFD')
-                                .replace(/[\u0300-\u036f]/g, '')
-                                .replace(/\s+/g, ' ')
-                                .trim();
-
-                                const setOpen = (card, open) => {
-                                if (!card) {
-                                return;
-                                }
-
-                                card.classList.toggle('is-open', open);
-
-                                const toggle = card.querySelector('[data-credito-user-toggle]');
-                                if (toggle) {
-                                toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-                                }
-                                };
-
-                                const hideDuplicatedPartialHeaders = () => {
-                                document.querySelectorAll('[data-credito-user-body]').forEach((body) => {
-                                if (body.dataset.headerChecked === 'true') {
-                                return;
-                                }
-
-                                body.dataset.headerChecked = 'true';
-
-                                const name = normalize(body.dataset.clienteNombre);
-                                const documentNumber = normalize(body.dataset.clienteDocumento);
-                                const candidates = Array.from(body.querySelectorAll(
-                                '.drawer-head, header, [class*="cliente-head"], [class*="cliente-header"], [class*="client-head"], [class*="client-header"], [class*="panel-head"], [class*="panel-header"], [class*="card-head"], [class*="card-header"]'
-                                ));
-
-                                const match = candidates
-                                .map((element) => ({
-                                element,
-                                text: normalize(element.textContent)
-                                }))
-                                .filter((candidate) => {
-                                if (!candidate.text || candidate.text.length > 320) {
-                                return false;
-                                }
-
-                                const containsName = !name || candidate.text.includes(name);
-                                const containsDocument = !documentNumber || candidate.text.includes(documentNumber);
-
-                                return containsName && containsDocument;
-                                })
-                                .sort((a, b) => a.text.length - b.text.length)[0];
-
-                                if (match) {
-                                match.element.classList.add('credito-user-partial-header-hidden');
-                                }
-                                });
-                                };
-
-                                const openCardByClienteId = (clienteId) => {
-                                const card = document.querySelector(`[data-credito-cliente-id="${clienteId}"]`);
-                                setOpen(card, true);
-                                return card;
-                                };
-
-                                document.addEventListener('click', (event) => {
-                                const toggle = event.target.closest('[data-credito-user-toggle]');
-
-                                if (toggle) {
-                                const card = toggle.closest('.credito-user-collapsible');
-                                setOpen(card, !card.classList.contains('is-open'));
-                                return;
-                                }
-
-                                const scrollTrigger = event.target.closest('[data-credito-scroll-cliente]');
-
-                                if (scrollTrigger) {
-                                openCardByClienteId(scrollTrigger.getAttribute('data-credito-scroll-cliente'));
-                                }
-                                });
-
-                                document.addEventListener('DOMContentLoaded', () => {
-                                hideDuplicatedPartialHeaders();
-
-                                const hashMatch = (window.location.hash || '').match(/^#credito-cliente-(\d+)$/);
-                                if (hashMatch) {
-                                openCardByClienteId(hashMatch[1]);
-                                }
-                                });
-                                })();
-                            </script>
-                        }
+@section Scripts {
+    <script src="~/js/erp-listado.js" asp-append-version="true"></script>
+    <script src="~/js/credito-module.js" asp-append-version="true"></script>
+    <script src="~/js/credito-index.js" asp-append-version="true"></script>
+}

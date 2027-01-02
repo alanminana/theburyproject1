@@ -1,4 +1,5 @@
 /* Crédito: detalle, cuotas vencidas, baja y pagos. Solo lo cargan esas vistas; todo cuelga de .cred-t3.
+   Cuotas vencidas está armada como el listado de Clientes (erp-listado.css): acá solo lo suyo, bajo .cred-vencidas.
    Complementa credito-module.css (que también usan las pantallas cerradas y no se toca). */
 
 .cred-t3 .cred-shell { max-width: 80rem; padding-top: 1.5rem; padding-bottom: 3rem; }
@@ -22,7 +23,6 @@
 .cred-t3 .cred-bad { font-weight: 700; color: var(--pal-danger-400); }
 .cred-t3 .cred-h2 { display: flex; align-items: center; gap: .5rem; font-weight: 600; color: var(--pal-white); }
 .cred-t3 .cred-h2 .material-symbols-outlined { font-size: 20px; color: var(--pal-accent); }
-.cred-t3 .cred-link { white-space: nowrap; color: var(--pal-neutral-200); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
 
 /* ---------- Encabezado e indicadores ---------- */
 .cred-t3 .cred-actions { align-items: center; }
@@ -54,14 +54,12 @@
 .cred-t3 .is-off { --tono: var(--pal-neutral-800); }
 .cred-t3 .cred-plan .tbl thead th { padding: .6rem .7rem; }
 .cred-t3 .cred-plan .tbl tbody td, .cred-t3 .cred-plan .tbl tfoot td { padding: .55rem .7rem; }
-.cred-t3 .cred-plan .tbl .num, .cred-t3 .cred-plan .c-venc, .cred-t3 .cred-plan .v-venc { white-space: nowrap; }
+.cred-t3 .cred-plan .tbl .num, .cred-t3 .cred-plan .c-venc { white-space: nowrap; }
 .cred-t3 .cred-plan tbody tr.is-venc { background: color-mix(in srgb, var(--pal-danger-500) 6%, transparent); }
 .cred-t3 .cred-plan tbody tr.is-venc > td:first-child { box-shadow: inset 3px 0 0 var(--pal-danger-500); }
 .cred-t3 .cred-pagado { color: var(--pal-success-400); }
 .cred-t3 .cred-card-label { display: none; }
 .cred-t3 .cred-nota { padding: .7rem 1.25rem; border-top: 1px solid var(--line); font-size: .8rem; color: var(--muted); }
-.cred-t3 .cred-vencidas tfoot .t-label { font-weight: 600; color: var(--muted); }
-.cred-t3 .cred-vencidas .v-cliente { min-width: 12rem; }
 /* La unidad de la insignia de atraso quedaba por debajo de 4.5:1 con la opacidad heredada. */
 .cred-t3 .dias-badge .u { opacity: 1; }
 
@@ -101,20 +99,24 @@
   .cred-t3 .cred-cuotas .c-pag { grid-area: pag; }
   .cred-t3 .cred-cuotas .c-pun { grid-area: pun; }
   .cred-t3 .cred-plan .cred-cuotas .c-acc { grid-area: acc; justify-self: end; align-self: center; }
-
-  .cred-t3 .cred-vencidas tbody tr { grid-template-areas: "cli cli" "atr cred" "cuo venc" "mon mora" "tot acc"; }
-  .cred-t3 .cred-plan .cred-vencidas .v-cliente { grid-area: cli; min-width: 0; }
-  .cred-t3 .cred-vencidas .v-atraso { grid-area: atr; }
-  .cred-t3 .cred-vencidas .v-credito { grid-area: cred; }
-  .cred-t3 .cred-vencidas .v-cuota { grid-area: cuo; }
-  .cred-t3 .cred-vencidas .v-venc { grid-area: venc; }
-  .cred-t3 .cred-vencidas .v-monto { grid-area: mon; }
-  .cred-t3 .cred-vencidas .v-mora { grid-area: mora; }
-  .cred-t3 .cred-vencidas .v-total { grid-area: tot; }
-  .cred-t3 .cred-plan .cred-vencidas .v-acc { grid-area: acc; justify-self: end; align-self: end; }
-  .cred-t3 .cred-vencidas tfoot .t-label { grid-column: 1 / -1; }
-  .cred-t3 .cred-vencidas tfoot .t-fill { display: none; }
 }
+
+/* ---------- Cuotas vencidas ---------- */
+.cred-vencidas .cred-kpis { margin-top: 0; }
+.cred-t3 .cred-kpi-icono { font-size: 15px; }
+.cred-vencidas__sub { flex-basis: 100%; color: var(--erp-fg-2); }
+/* El conteo abre la tarjeta: sin la barra de búsqueda arriba, lleva su propio aire. */
+/* candidato a erp-listado: conteo sin barra de búsqueda encima (hoy lo separa el padding de __barra) */
+.cred-vencidas .cred-vencidas__conteo { padding-top: 1rem; }
+.cred-vencidas__vacio-icono { font-size: 2.5rem; color: var(--pal-success-400); }
+.cred-vencidas__tabla .erp-listado__dato { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; }
+.cred-vencidas__tabla tbody tr.cred-vencidas__critica { background: color-mix(in srgb, var(--pal-danger-500) 5%, transparent); }
+.cred-vencidas__tabla tbody tr.cred-vencidas__critica > td:first-child { box-shadow: inset 3px 0 0 var(--pal-danger-500); }
+/* candidato a erp-listado: pie de totales de .erp-tabla (erp-legible no estiliza tfoot) */
+.cred-vencidas__tabla tfoot td { padding: .625rem .75rem; border-top: 1px solid var(--erp-linea); font-weight: 600; color: var(--erp-text); }
+/* En la tarjeta del teléfono, la crítica se marca con el contorno. */
+.cred-vencidas__tabla[data-erp-tarjetas] tbody tr.cred-vencidas__critica { border-color: color-mix(in srgb, var(--pal-danger-500) 45%, transparent); }
+.cred-vencidas__tabla[data-erp-tarjetas] tbody tr.cred-vencidas__critica > td:first-child { box-shadow: none; }
 
 /* Los paneles de punitorios se abren debajo del plan. */
 .cred-t3 .punitorio-panels:has([data-punitorio-panel]:not([hidden])) { padding-block: .75rem; }
@@ -164,8 +166,9 @@
 @media print {
   body:has(.cred-t3) :is(#sidebar, #erp-columna > header, .skip-link) { display: none; }
   body:has(.cred-t3) :is(#erp-app-shell, #erp-columna, #main-content) { display: block; height: auto; min-height: 0; overflow: visible; }
-  .cred-t3 :is(.erp-volver, .cred-actions, .head-actions, .cred-sensible, .cred-mora .btn) { display: none; }
+  .cred-t3 :is(.erp-volver, .cred-actions, .head-actions, .erp-encabezado__acciones, .cred-sensible, .cred-mora .btn) { display: none; }
   /* Más específico que la vista en tarjetas del contenedor, que también aplica al imprimir en A4. */
-  .cred-t3 .cred-plan table.tbl tbody td:is(.c-pun, .c-acc, .v-acc) { display: none; }
+  .cred-t3 .cred-plan table.tbl tbody td:is(.c-pun, .c-acc) { display: none; }
+  .cred-vencidas__tabla :is(th[data-card="actions"], .erp-listado__acciones, tfoot td:last-child) { display: none; }
   .cred-t3 .cred-plan, .cred-t3 .cred-info > *, .cred-t3 tr { break-inside: avoid; }
 }
