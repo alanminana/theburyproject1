@@ -75,11 +75,11 @@
       "origen": [
         {
           "vista": "Views/Proveedor/Index_tw.cshtml",
-          "hash": "221c10058ea26fe9"
+          "hash": "a5edf111dcd11770"
         },
         {
           "vista": "Views/Proveedor/_ProveedoresResultados.cshtml",
-          "hash": "cc0f1c0d9aed2971"
+          "hash": "29ab09980ca26eea"
         }
       ]
     },
@@ -90,11 +90,11 @@
       "origen": [
         {
           "vista": "Views/Proveedor/Index_tw.cshtml",
-          "hash": "221c10058ea26fe9"
+          "hash": "a5edf111dcd11770"
         },
         {
           "vista": "Views/Proveedor/_ProveedoresResultados.cshtml",
-          "hash": "cc0f1c0d9aed2971"
+          "hash": "29ab09980ca26eea"
         }
       ]
     },
