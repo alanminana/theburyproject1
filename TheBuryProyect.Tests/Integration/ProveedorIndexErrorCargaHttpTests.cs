@@ -34,7 +34,7 @@ public class ProveedorIndexErrorCargaHttpTests : IClassFixture<ProveedorIndexErr
     private sealed class ProveedorServiceQueFalla : IProveedorService
     {
         public Task<ProveedorPaginaResultado> SearchPagedAsync(string? searchTerm, bool? activo, string? orderBy,
-            string? orderDirection, int pageNumber, int pageSize) =>
+            string? orderDirection, int pageNumber, int pageSize, IReadOnlyCollection<int>? idsPermitidos = null) =>
             throw new InvalidOperationException("Simulación: la base no respondió.");
 
         public Task<IEnumerable<Proveedor>> GetAllAsync() => throw new NotImplementedException();
@@ -49,8 +49,12 @@ public class ProveedorIndexErrorCargaHttpTests : IClassFixture<ProveedorIndexErr
         public Task<ProveedorCambioActividad?> CambiarActividadAsync(int id, bool activo, byte[] rowVersion) => throw new NotImplementedException();
         public Task<bool> ExistsCuitAsync(string cuit, int? excludeId = null) => throw new NotImplementedException();
         public Task<IEnumerable<Proveedor>> SearchAsync(string? searchTerm = null, bool soloActivos = false,
-            string? orderBy = null, string? orderDirection = "asc") => throw new NotImplementedException();
+            string? orderBy = null, string? orderDirection = "asc", IReadOnlyCollection<int>? idsPermitidos = null) =>
+            throw new NotImplementedException();
         public Task<List<ProveedorProducto>> GetProductosProveedorAsync(int proveedorId) => throw new NotImplementedException();
+        // El listado lee las órdenes abiertas antes de la búsqueda (S-15): responden vacías, y lo que falla es la búsqueda paginada.
+        public Task<IReadOnlyDictionary<int, OrdenesAbiertasProveedor>> ObtenerOrdenesAbiertasAsync(IReadOnlyCollection<int>? proveedorIds = null) =>
+            Task.FromResult<IReadOnlyDictionary<int, OrdenesAbiertasProveedor>>(new Dictionary<int, OrdenesAbiertasProveedor>());
         public Task<List<ProductoProveedorDto>> GetProductosActivosProveedorAsync(int proveedorId) => throw new NotImplementedException();
         public Task<IReadOnlyList<ProveedorSugerido>> BuscarParaElegirAsync(string? texto, bool soloActivos, int? productoId, int cantidad,
             CancellationToken cancellationToken = default) => throw new NotImplementedException();

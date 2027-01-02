@@ -90,6 +90,20 @@ public static class CalidadDatosUi
         _ => null
     };
 
+    /// <summary>Una sección del panel de edición del proveedor y el texto del botón que la abre.</summary>
+    public sealed record SeccionEdicion(string Clave, string Texto);
+
+    /// <summary>
+    /// P-09 (Proveedores, S-01): la sección del panel de edición del proveedor donde se carga el campo (data-proveedor-modal-seccion), con
+    /// el texto de su botón en el aviso de la ficha; null si el campo no es de dirección ni de contacto (el CUIT y la razón social).
+    /// </summary>
+    public static SeccionEdicion? SeccionProveedor(string campo) => campo switch
+    {
+        "Direccion" or "Ciudad" or "Provincia" or "CodigoPostal" => new("direccion", "Cargar la dirección"),
+        "Telefono" or "Email" or "Contacto" => new("contacto", "Cargar el contacto"),
+        _ => null
+    };
+
     /// <summary>Adónde se completa el dato y con qué permiso (el mismo que exige esa pantalla).</summary>
     public sealed record Edicion(string Url, string Modulo, string Accion);
 

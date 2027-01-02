@@ -5980,6 +5980,17 @@ Bloque B del plan (`docs/ux-ui/modulos/proveedores/plan.md` §2.3 y §9): B-2, B
 
 **Regla reusable:** ninguna nueva para STANDARD. **Pendientes:** un lector de pantalla real y la aceptación del propietario.
 
+## Proveedores / Rediseño integral — tanda 6 (2027-01-01)
+
+Tanda 6 del plan (`docs/ux-ui/modulos/proveedores/plan.md` §9): el proveedor. Rama `task/ux-proveedores-t6`, sobre la tanda 3. Sin cambios de reglas, permisos, cálculos ni migraciones.
+
+- **Listado (S-15).** Columnas «Le debés» (con lo vencido) y «Órdenes abiertas», con su permiso; se retira «Qué le compramos». Filtros rápidos «Con deuda vencida» y «Con órdenes esperando», que Exportar respeta (`ProveedorFiltrosRapidos`). Busca también por contacto y teléfono. El «Más» de la fila: Nueva orden, Registrar pago, Editar datos, Desactivar o Reactivar y, sin historia, Eliminar.
+- **Ficha (S-01).** Contacto en el encabezado; cifras Le debés, Vencido y Órdenes abiertas en las tres pestañas, sin lecturas sin permiso; una acción principal por pestaña; «Pendiente con este proveedor»; «Agregar productos»; «Dirección y notas» plegado; los avisos de Calidad de datos abren la edición en su sección.
+- **Paneles.** Alta y edición en `<dialog>`, con contacto, teléfono y email a la vista. `modal-form-base.js` acepta `<dialog>`; el camino de Clientes no cambia.
+- **Servidor.** Dos lecturas en lote; `EF.Parameter` para los ids de los filtros rápidos; los avisos con la razón social terminan en un solo punto.
+- **Validación.** Pruebas focalizadas y de arquitectura; harness `e2e-js` 716 de 716; `cliente-wizard-nuevo` 78 de 78 (una supone que no hay condición de IVA por defecto y falla igual contra `main` si la hay); QA en navegador a 390, 768, 1366, 1920 y zoom 200 % sin desbordes ni errores de consola; roles Gerente, Contador, Repositor y Vendedor (los dos últimos, «Sin permiso»); 14 recorridos de ayuda a 1366 y 390; filtros rápidos sobre SQL Server.
+- **Sin validar:** lector de pantalla real y aceptación del propietario.
+
 ## Proveedores / Rediseño integral — tandas 4 y 5 (2027-01-01)
 
 Tandas 4 (la orden de compra) y 5 (el hilo de la compra y el comprobante) del plan (`docs/ux-ui/modulos/proveedores/plan.md` §9). Rama `task/ux-proveedores-t45`, sobre la tanda técnica. Tres ejecutores en paralelo, cada uno en su worktree:

@@ -4,10 +4,11 @@
  * Autocomplete + chip picker para asociar productos a un proveedor.
  *
  * Arquitectura:
- *  - El dropdown se mueve al <body> como portal (escapa del overflow: auto del modal)
+ *  - La lista queda dentro del panel (un <dialog> modal: lo que está fuera queda inerte y debajo). Es un popover manual, así que
+ *    se dibuja en la capa superior, encima del diálogo, y no la recorta el scroll del panel. Lleva la capa canónica .erp-sugerencias.
  *  - Posicionamiento via position:fixed calculado desde getBoundingClientRect
  *  - Model binding via hidden inputs name="ProductosSeleccionados"
- *  - API pública por instancia en containerEl._picker: { preload(ids), reset() }
+ *  - API pública por instancia en containerEl._picker: { preload(ids), reset(), nombres() }
  *
  * Requiere en el HTML:
  *  <script type="application/json" id="productos-picker-data">[...]</script>
@@ -16,7 +17,7 @@
  *  <div class="proveedor-product-picker" data-form-name="ProductosSeleccionados">
  *    <div class="relative">
  *      <input class="picker-search-input" ...>
- *      <div class="picker-dropdown" hidden></div>   ← JS lo mueve al body
+ *      <div class="picker-dropdown" hidden></div>   ← popover manual (con hidden mientras está cerrada)
  *    </div>
  *    <div class="picker-chips-container"></div>
  *    <p>...<span class="picker-count-number">0</span>...</p>
@@ -28,6 +29,7 @@
 const ProveedorProductPicker = (() => {
     let allProducts = [];
     let pickerSeq = 0;
+    const conPopover = typeof HTMLElement !== 'undefined' && Object.prototype.hasOwnProperty.call(HTMLElement.prototype, 'popover');
 
     // ─── Catálogo ───────────────────────────────────────────────────────────────
     function loadCatalog() {
@@ -69,8 +71,7 @@ const ProveedorProductPicker = (() => {
 
         if (!searchInput || !dropdownEl) return;
 
-        // ── Portal: mover dropdown al body para escapar overflow:auto del modal ──
-        // Construimos el contenido del dropdown dentro del elemento
+        // La lista se arma dentro de su capa, que no sale del panel (PRV-11): mudada a <body> quedaba detrás del <dialog> modal.
         const resultsList = document.createElement('ul');
         resultsList.className = 'picker-lista';
         dropdownEl.appendChild(resultsList);
@@ -86,20 +87,13 @@ const ProveedorProductPicker = (() => {
         searchInput.setAttribute('aria-expanded', 'false');
         searchInput.setAttribute('aria-controls', listId);
 
-        // Estilos base del portal (position:fixed, todo via style para ser explícitos)
-        Object.assign(dropdownEl.style, {
-            position: 'fixed',
-            zIndex:   '9999',
-            minWidth: '280px',
-            background: 'var(--pal-neutral-925)',         // gray-900 — completamente opaco
-            border: '1px solid color-mix(in srgb, var(--pal-info-500) 20%, transparent)',
-            borderRadius: '0.75rem',
-            boxShadow: '0 24px 64px color-mix(in srgb, var(--pal-black) 70%, transparent), 0 8px 24px color-mix(in srgb, var(--pal-black) 50%, transparent)',
-            overflow: 'hidden',
-            backdropFilter: 'none'           // no blur en portal — fondo es opaco
-        });
-
-        document.body.appendChild(dropdownEl);
+        // El aspecto es el de la capa canónica (.erp-sugerencias). Por script solo la ubicación: un popover abre centrado
+        // (inset 0 y margin auto) y la lista va pegada al buscador.
+        dropdownEl.classList.add('erp-sugerencias');
+        if (conPopover) dropdownEl.setAttribute('popover', 'manual');
+        Object.assign(dropdownEl.style, { position: 'fixed', inset: 'auto', margin: '0', minWidth: '280px' });
+        // El clic en una opción no le saca el foco al buscador: la lista no se cierra antes de elegir.
+        dropdownEl.addEventListener('mousedown', e => e.preventDefault());
 
         // ── Estado ──────────────────────────────────────────────────────────────
         let selectedIds = new Set();
@@ -123,20 +117,24 @@ const ProveedorProductPicker = (() => {
 
         // ── Dropdown open/close ──────────────────────────────────────────────────
         function openDropdown() {
-            positionDropdown();
             dropdownEl.hidden = false;
+            if (conPopover && !dropdownEl.matches(':popover-open')) {
+                try { dropdownEl.showPopover(); } catch { /* fuera del documento: queda cerrada */ }
+            }
+            positionDropdown();
             searchInput.setAttribute('aria-expanded', 'true');
         }
 
         function closeDropdown() {
             dropdownEl.hidden = true;
+            if (conPopover && dropdownEl.matches(':popover-open')) dropdownEl.hidePopover();
             resultsList.innerHTML = '';
             activeIndex = -1;
             searchInput.setAttribute('aria-expanded', 'false');
             searchInput.removeAttribute('aria-activedescendant');
         }
 
-        // Al hacer scroll en el contenedor del drawer (el navegador lo hace solo para mostrar el input al
+        // Al hacer scroll en el cuerpo del panel (el navegador lo hace solo para mostrar el input al
         // escribir) o cambiar el tamaño de la ventana, la lista sigue al input; se cierra solo si el input
         // quedó fuera de la vista. Cerrarla siempre cortaba la búsqueda a mitad de tipeo.
         function followInput() {
@@ -150,11 +148,14 @@ const ProveedorProductPicker = (() => {
             positionDropdown();
         }
 
-        const modalScrollEl = containerEl.closest('.overflow-y-auto');
+        const modalScrollEl = containerEl.closest('.prov-drawer__body, .overflow-y-auto');
         if (modalScrollEl) {
             modalScrollEl.addEventListener('scroll', followInput, { passive: true });
         }
         window.addEventListener('resize', followInput, { passive: true });
+        // Al cerrarse el panel la lista no queda abierta en la capa superior.
+        const dialogo = containerEl.closest('dialog');
+        if (dialogo) dialogo.addEventListener('close', closeDropdown);
 
         // ── Sincronización de estado ─────────────────────────────────────────────
         function syncHiddenInputs() {
@@ -329,7 +330,7 @@ const ProveedorProductPicker = (() => {
             activeIndex = (i + items.length) % items.length;
             items.forEach((li, idx) => {
                 const on = idx === activeIndex;
-                // El resaltado lo da el CSS con aria-selected (proveedor-module.css).
+                // El resaltado lo da el CSS con aria-selected (proveedor-panel.css).
                 li.setAttribute('aria-selected', on ? 'true' : 'false');
             });
             searchInput.setAttribute('aria-activedescendant', items[activeIndex].id);
@@ -338,10 +339,12 @@ const ProveedorProductPicker = (() => {
 
         searchInput.addEventListener('keydown', e => {
             if (e.key === 'Escape') {
-                // Con la lista abierta, ESC cierra la lista y no llega al drawer (que se cerraría con ella).
-                if (!dropdownEl.hidden) e.stopPropagation();
+                // Con la lista abierta, Esc cierra solo la lista y conserva lo escrito: no llega al panel (stopPropagation) ni
+                // al cierre nativo del <dialog> (preventDefault). Con la lista cerrada, Esc sigue al panel.
+                if (dropdownEl.hidden) return;
+                e.preventDefault();
+                e.stopPropagation();
                 closeDropdown();
-                searchInput.value = '';
                 return;
             }
             if (dropdownEl.hidden) return;
@@ -386,6 +389,10 @@ const ProveedorProductPicker = (() => {
                 syncHiddenInputs();
                 searchInput.value = '';
                 closeDropdown();
+            },
+            // Los nombres de lo elegido, en el orden del catálogo (el resumen del plegable «Qué le compramos»).
+            nombres() {
+                return getSelectedProducts().map(p => p.nombre);
             }
         };
 

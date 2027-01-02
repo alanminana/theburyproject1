@@ -1,31 +1,39 @@
 @using Microsoft.AspNetCore.WebUtilities
 @model ProveedorFilterViewModel
-@* Conteo, tabla y páginas del listado de proveedores, armados como el listado de Clientes. Se dibuja con la pantalla y se vuelve a
-   pedir sola al buscar (?parcial=true, erp-listado.js). Los ids y data-* de la fila son contrato de proveedor-index.js,
-   proveedor-module.js y las pruebas. *@
+@* Filtros rápidos, conteo, tabla y páginas del listado de proveedores, armados como el listado de Clientes. Se dibuja con la pantalla
+   y se vuelve a pedir sola al buscar (?parcial=true, erp-listado.js). Los ids y data-* de la fila son contrato de proveedor-index.js,
+   proveedor-module.js y las pruebas. A 640 px o menos la tabla es una tarjeta por proveedor (data-erp-cards, erp-listado.css). *@
 @{
     var proveedores = Model.Proveedores.ToList();
     var total = Model.TotalResultados;
     var activos = Model.TotalActivos;
     var totalPaginas = Model.PageSize > 0 ? Math.Max(1, (int)Math.Ceiling(total / (double)Model.PageSize)) : 1;
 
-    // Cada acción exige su permiso propio en ProveedorController (update/delete): la fila solo ofrece lo que el servidor acepta.
+    // Cada acción exige su permiso propio en el servidor: la fila solo ofrece lo que se va a aceptar. «Más» tiene las mismas
+    // condiciones que el encabezado del proveedor (_ProveedorContexto): Nueva orden con ordenescompra.create (y no a un inactivo),
+    // Registrar pago con cuentasporpagar.pay, Editar datos, Desactivar y Reactivar con proveedores.update, y Eliminar con
+    // proveedores.delete solo si la baja lo aceptaría.
     var puedeEditar = User.TienePermiso("proveedores", "update");
     var puedeEliminar = User.TienePermiso("proveedores", "delete");
-    // S-11: eliminar o desactivar desde la fila vuelve a esta misma dirección, con la búsqueda, los filtros y la página. En la búsqueda
-    // en vivo (?parcial=true) también: DireccionActual() quita «parcial».
+    var puedeOrdenar = Model.VeOrdenes && User.TienePermiso("ordenescompra", "create");
+    var puedePagar = Model.VeDeuda && User.TienePermiso("cuentasporpagar", "pay");
+    // S-11: lo que se abre desde la fila (una orden, un pago) y lo que se manda (desactivar, eliminar) vuelve a esta misma dirección,
+    // con la búsqueda, los filtros y la página. En la búsqueda en vivo (?parcial=true) también: DireccionActual() quita «parcial».
     var vuelta = Context.Request.DireccionActual();
 
     var buscando = !string.IsNullOrWhiteSpace(Model.SearchTerm);
+    var rapido = Model.ConDeudaVencida || Model.ConOrdenesEsperando;
     var orderBy = string.IsNullOrWhiteSpace(Model.OrderBy) ? "razonsocial" : Model.OrderBy.Trim().ToLowerInvariant();
     var orderDirection = string.Equals(Model.OrderDirection, "desc", StringComparison.OrdinalIgnoreCase) ? "desc" : "asc";
 
-    // Los enlaces conservan búsqueda, estado y orden; cambiar algo vuelve a la primera página.
+    // Los enlaces conservan búsqueda, estado, filtro rápido y orden; cambiar algo vuelve a la primera página.
     Dictionary<string, string?> Ruta()
     {
         var ruta = new Dictionary<string, string?>();
         if (buscando) ruta["searchTerm"] = Model.SearchTerm!.Trim();
         if (!EstadoActividadListado.EsPorDefecto(Model.Estado)) ruta["estado"] = Model.EstadoEfectivo;
+        if (Model.ConDeudaVencida) ruta["conDeudaVencida"] = "true";
+        if (Model.ConOrdenesEsperando) ruta["conOrdenesEsperando"] = "true";
         // El orden viaja solo si se eligió uno (sin orderBy rige el de siempre, por nombre).
         if (!string.IsNullOrWhiteSpace(Model.OrderBy))
         {
@@ -58,6 +66,14 @@
         EstadoActividadListado.Inactivos => total == 1 ? " inactivo" : " inactivos",
         _ => "",
     };
+
+    // Los filtros rápidos son colas de trabajo con su cantidad (STANDARD §6): cada uno solo con su permiso. Elegir uno quita el otro;
+    // el elegido, tocado de nuevo, se quita. Sin proveedores cargados no hay nada que filtrar.
+    var sinNada = proveedores.Count == 0 && !buscando && !rapido && EstadoActividadListado.EsPorDefecto(Model.Estado) && Model.InactivosOcultos == 0;
+    var hayRapidos = (Model.VeDeuda || Model.VeOrdenes) && !sinNada;
+
+    // «Le debés» con el mismo criterio que CuentaPorPagar/_LeDebes: negativo es «Tenés a favor». El importe no se parte de renglón.
+    string Importe(decimal valor) => CuentaPorPagarUiHelper.Moneda(valor).Replace(' ', '\u00a0');
 }
 
 @{
@@ -89,6 +105,34 @@
     }
     else
     {
+        if (hayRapidos)
+        {
+            <div class="erp-listado__barra erp-listado__barra--filtros proveedores-rapidos">
+                <nav class="erp-filtros-rapidos" aria-label="Filtros rápidos de proveedores" data-ayuda-ancla="proveedores-rapidos">
+                    @if (Model.VeDeuda)
+                    {
+                        <a href="@(Model.ConDeudaVencida ? Enlace(("conDeudaVencida", null)) : Enlace(("conDeudaVencida", "true"), ("conOrdenesEsperando", null)))"
+                           aria-current="@(Model.ConDeudaVencida ? "true" : null)">
+                            Con deuda vencida <span class="erp-filtros-rapidos__cantidad">@Model.ConteoDeudaVencida.ToString("N0")</span>@if (Model.ConDeudaVencida)
+                            {
+                                <span class="sr-only">, tocalo para quitar el filtro</span>
+                            }
+                        </a>
+                    }
+                    @if (Model.VeOrdenes)
+                    {
+                        <a href="@(Model.ConOrdenesEsperando ? Enlace(("conOrdenesEsperando", null)) : Enlace(("conOrdenesEsperando", "true"), ("conDeudaVencida", null)))"
+                           aria-current="@(Model.ConOrdenesEsperando ? "true" : null)">
+                            Con órdenes esperando <span class="erp-filtros-rapidos__cantidad">@Model.ConteoOrdenesEsperando.ToString("N0")</span>@if (Model.ConOrdenesEsperando)
+                            {
+                                <span class="sr-only">, tocalo para quitar el filtro</span>
+                            }
+                        </a>
+                    }
+                </nav>
+            </div>
+        }
+
         @* Si la carga falló no hay conteo real: «0 proveedores» haría creer que no hay datos (por eso va solo acá). El total dice qué
            se está contando, y cada filtro aplicado es un botón que lo quita. *@
         <p id="proveedores-conteo" class="erp-listado__aplicados erp-listado__conteo" role="status">
@@ -127,6 +171,20 @@
                     <span class="material-symbols-outlined" aria-hidden="true">close</span>
                 </a>
             }
+            @if (Model.ConDeudaVencida)
+            {
+                <a class="erp-listado__quitar" href="@Enlace(("conDeudaVencida", null))" aria-label="Quitar el filtro «Con deuda vencida»">
+                    Con deuda vencida
+                    <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                </a>
+            }
+            @if (Model.ConOrdenesEsperando)
+            {
+                <a class="erp-listado__quitar" href="@Enlace(("conOrdenesEsperando", null))" aria-label="Quitar el filtro «Con órdenes esperando»">
+                    Con órdenes esperando
+                    <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                </a>
+            }
         </p>
 
         if (proveedores.Count > 0)
@@ -143,7 +201,14 @@
                                     <span class="sr-only">(ordenar por nombre)</span>
                                 </a>
                             </th>
-                            <th scope="col" data-col="compra">Qué le compramos</th>
+                            @if (Model.VeDeuda)
+                            {
+                                <th scope="col" data-col="deuda">Le debés</th>
+                            }
+                            @if (Model.VeOrdenes)
+                            {
+                                <th scope="col" data-col="ordenes">Órdenes abiertas</th>
+                            }
                             <th scope="col" data-col="telefono">Teléfono</th>
                             <th scope="col" class="erp-listado__th-herramientas" aria-label="Acciones" data-card-label="Acciones">
                                 @{ await Herramientas(); }
@@ -155,17 +220,16 @@
                         {
                             var detalle = Url.Action("Details", "Proveedor", new { id = p.Id });
                             var cuit = ValoresProvisionales.EsCuitProvisional(p.Cuit) ? "CUIT pendiente" : $"CUIT {ValoresProvisionales.CuitParaMostrar(p.Cuit)}";
-                            var categorias = p.CategoriasAsociadas.Take(2).ToList();
-                            var restantes = p.CategoriasAsociadas.Count - categorias.Count;
-                            var compra = categorias.Count > 0
-                                ? string.Join(", ", categorias) + (restantes > 0 ? $" y {restantes} más" : "")
-                                : p.MarcasAsociadas.Count > 0 ? string.Join(", ", p.MarcasAsociadas.Take(2)) + (p.MarcasAsociadas.Count > 2 ? $" y {p.MarcasAsociadas.Count - 2} más" : "") : null;
-                            var cantidadProductos = p.ProductosAsociados.Count;
                             var menu = $"proveedor-mas-{p.Id}";
-                            // S-13: «Eliminar proveedor» solo si la baja lo aceptaría (el listado lo calcula con las condiciones de
-                            // DeleteAsync). Si no se ofrece, un proveedor activo tiene «Desactivar proveedor», con el permiso de editar.
+                            // P-30: a un inactivo no se le ofrece «Nueva orden» (OrdenCompraService la rechaza al guardar).
+                            var creaOrden = puedeOrdenar && p.Activo;
+                            // Desactivar y Reactivar mandan la versión que se ve (CambiarActividad); sin ella no se ofrecen.
+                            var cambiaActividad = puedeEditar && p.RowVersion is { Length: > 0 };
+                            // S-13: «Eliminar» solo si la baja lo aceptaría (el listado lo calcula con las condiciones de DeleteAsync).
                             var eliminaFila = puedeEliminar && p.SePuedeEliminar;
-                            var desactivaFila = !eliminaFila && puedeEditar && p.Activo && p.RowVersion is { Length: > 0 };
+                            var desactivaFila = cambiaActividad && p.Activo;
+                            var reactivaFila = cambiaActividad && !p.Activo;
+                            var arriba = creaOrden || puedePagar || puedeEditar || cambiaActividad;
                             <tr data-proveedor-row-id="@p.Id" data-row-href="@detalle" class="@(p.Activo ? null : "proveedores-fila--inactiva")">
                                 <td data-col="numero">
                                     <span class="proveedores-nombre">
@@ -176,26 +240,55 @@
                                         }
                                     </span>
                                     <span class="erp-listado__dato">@cuit@(string.IsNullOrWhiteSpace(p.NombreFantasia) ? "" : $" · {p.NombreFantasia}")</span>
+                                    @if (!string.IsNullOrWhiteSpace(p.Contacto))
+                                    {
+                                        <span class="erp-listado__dato proveedores-contacto">Contacto: @p.Contacto</span>
+                                    }
                                     @* Entre el teléfono y el escritorio la columna Teléfono se esconde y el número va acá. *@
                                     <span class="erp-listado__dato erp-listado__solo-tablet">@(string.IsNullOrWhiteSpace(p.Telefono) ? "Sin teléfono" : p.Telefono)</span>
                                 </td>
-                                <td data-col="compra">
-                                    @if (compra is null && cantidadProductos == 0)
-                                    {
-                                        <span class="proveedores-sin-dato">Sin cargar</span>
-                                    }
-                                    else
-                                    {
-                                        if (compra is not null)
+                                @if (Model.VeDeuda)
+                                {
+                                    var deuda = Model.Deudas.GetValueOrDefault(p.Id);
+                                    var leDebes = deuda?.LeDebes ?? 0m;
+                                    var vencido = deuda?.Vencido ?? 0m;
+                                    <td data-col="deuda">
+                                        @if (leDebes > 0m)
                                         {
-                                            <span class="proveedores-compra">@compra</span>
+                                            <span class="proveedores-deuda"><span class="erp-listado__solo-tarjeta">Le debés </span>@Importe(leDebes)</span>
                                         }
-                                        if (cantidadProductos > 0)
+                                        else if (leDebes < 0m)
                                         {
-                                            <span class="erp-listado__dato">@cantidadProductos @(cantidadProductos == 1 ? "producto" : "productos")</span>
+                                            <span class="proveedores-deuda">Tenés a favor <span class="proveedores-importe">@Importe(-leDebes)</span></span>
                                         }
-                                    }
-                                </td>
+                                        else
+                                        {
+                                            <span class="proveedores-sin-dato">Sin deuda</span>
+                                        }
+                                        @if (vencido > 0m)
+                                        {
+                                            <span class="erp-listado__dato proveedores-vencido"><span class="erp-listado__solo-tarjeta" aria-hidden="true">· </span>vencido <span class="proveedores-importe">@Importe(vencido)</span></span>
+                                        }
+                                    </td>
+                                }
+                                @if (Model.VeOrdenes)
+                                {
+                                    var abiertas = Model.OrdenesAbiertas.GetValueOrDefault(p.Id);
+                                    <td data-col="ordenes">
+                                        @if (abiertas is { EsperandoMercaderia: > 0 })
+                                        {
+                                            <span class="proveedores-ordenes">@abiertas.EsperandoMercaderia <span class="erp-listado__solo-tarjeta">@(abiertas.EsperandoMercaderia == 1 ? "orden " : "órdenes ")</span>esperando mercadería</span>
+                                        }
+                                        else if (abiertas is { Abiertas: > 0 })
+                                        {
+                                            <span class="proveedores-ordenes">@abiertas.Abiertas <span class="erp-listado__solo-tarjeta">@(abiertas.Abiertas == 1 ? "orden " : "órdenes ")</span>en borrador</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="proveedores-sin-dato proveedores-sin-ordenes"><span aria-hidden="true">—</span><span class="sr-only">Ninguna</span></span>
+                                        }
+                                    </td>
+                                }
                                 <td data-col="telefono">
                                     @if (string.IsNullOrWhiteSpace(p.Telefono))
                                     {
@@ -205,45 +298,45 @@
                                     {
                                         <span class="proveedores-telefono"><span class="erp-listado__solo-tarjeta">Tel. </span>@p.Telefono</span>
                                     }
-                                    @if (!string.IsNullOrWhiteSpace(p.Contacto))
-                                    {
-                                        <span class="erp-listado__dato">@p.Contacto</span>
-                                    }
                                 </td>
                                 <td class="erp-listado__acciones">
                                     <a class="btn-erp-secondary btn-erp-sm no-underline" data-ayuda-ancla="proveedores-ver" href="@detalle" aria-label="Ver la ficha de @p.RazonSocial">Ver</a>
-                                    @if (puedeEditar)
-                                    {
-                                        <button type="button" class="btn-erp-ghost btn-erp-sm" data-proveedor-modal-action="open" data-proveedor-modal="edit" data-proveedor-id="@p.Id"
-                                                data-ayuda-ancla="proveedores-editar" aria-label="Editar a @p.RazonSocial">
-                                            <span class="material-symbols-outlined" aria-hidden="true">edit</span>
-                                            Editar
-                                        </button>
-                                    }
-                                    @* Menú «Más» canónico (.erp-menu[popover]): shared-ui.js lo ubica junto al botón y lo cierra al elegir. *@
-                                    @if (eliminaFila || desactivaFila)
+                                    @* Menú «Más» canónico (.erp-menu[popover]): shared-ui.js lo ubica junto al botón y lo cierra al elegir. Lo que se
+                                       puede deshacer arriba; «Eliminar», separado al final (STANDARD §8). *@
+                                    @if (arriba || eliminaFila)
                                     {
                                         <button type="button" class="btn-erp-ghost btn-erp-sm" data-ayuda-ancla="proveedores-mas" popovertarget="@menu" aria-label="Más acciones para @p.RazonSocial">
                                             Más
                                             <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
                                         </button>
-                                        <div id="@menu" class="erp-menu" popover="auto">
-                                            <p class="erp-menu__titulo">@p.RazonSocial</p>
-                                            @if (eliminaFila)
+                                        <div id="@menu" class="erp-menu" popover="auto" role="group" aria-labelledby="@(menu)-titulo">
+                                            <p class="erp-menu__titulo" id="@(menu)-titulo">@p.RazonSocial</p>
+                                            @if (creaOrden)
                                             {
-                                                <form asp-action="Delete" asp-route-id="@p.Id" method="post" data-proveedor-delete-form data-proveedor-name="@p.RazonSocial" data-confirm="Se da de baja a «@p.RazonSocial»: deja de aparecer en la lista de proveedores." data-confirm-title="Eliminar proveedor" data-confirm-label="Eliminar" data-prevent-double-submit>
-                                                    @Html.AntiForgeryToken()
-                                                    <input type="hidden" name="returnUrl" value="@vuelta" />
-                                                    <button type="submit" class="erp-menu__item erp-menu__item--danger" data-ayuda-ancla="proveedores-eliminar">
-                                                        <span class="material-symbols-outlined" aria-hidden="true">delete</span>
-                                                        Eliminar proveedor
-                                                    </button>
-                                                </form>
+                                                <a asp-controller="OrdenCompra" asp-action="Create" asp-route-proveedorId="@p.Id" asp-route-returnUrl="@vuelta" class="erp-menu__item" data-ayuda-ancla="proveedores-fila-orden">
+                                                    <span class="material-symbols-outlined" aria-hidden="true">add_shopping_cart</span>
+                                                    Nueva orden
+                                                </a>
                                             }
-                                            else
+                                            @if (puedePagar)
                                             {
-                                                @* Con órdenes, cheques o saldos no se puede eliminar: se deja de usar. El mismo POST y la misma
-                                                   confirmación que «Desactivar proveedor» de la ficha (_ProveedorContexto), con la versión que se ve. *@
+                                                <a asp-controller="CuentaPorPagar" asp-action="Pagar" asp-route-proveedorId="@p.Id" asp-route-returnUrl="@vuelta" class="erp-menu__item" data-ayuda-ancla="proveedores-fila-pago">
+                                                    <span class="material-symbols-outlined" aria-hidden="true">payments</span>
+                                                    Registrar pago
+                                                </a>
+                                            }
+                                            @if (puedeEditar)
+                                            {
+                                                <button type="button" class="erp-menu__item" data-proveedor-modal-action="open" data-proveedor-modal="edit" data-proveedor-id="@p.Id"
+                                                        data-ayuda-ancla="proveedores-editar">
+                                                    <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                                                    Editar datos
+                                                </button>
+                                            }
+                                            @if (desactivaFila)
+                                            {
+                                                @* El mismo POST y la misma confirmación que «Desactivar proveedor» de la ficha (_ProveedorContexto), con la
+                                                   versión que se ve. *@
                                                 <form asp-action="CambiarActividad" asp-route-id="@p.Id" method="post" data-prevent-double-submit
                                                       data-confirm="«@p.RazonSocial» queda inactivo: no se le pueden hacer órdenes de compra ni reclamos nuevos. Las órdenes que ya tiene abiertas siguen y se reciben y se pagan como siempre. Lo podés reactivar cuando quieras desde su ficha."
                                                       data-confirm-title="Desactivar el proveedor" data-confirm-label="Sí, desactivar" data-confirm-cancel-label="No, dejarlo activo"
@@ -251,9 +344,37 @@
                                                     <input type="hidden" name="activo" value="false" />
                                                     <input type="hidden" name="rowVersion" value="@Convert.ToBase64String(p.RowVersion!)" />
                                                     <input type="hidden" name="returnUrl" value="@vuelta" />
-                                                    <button type="submit" class="erp-menu__item">
+                                                    <button type="submit" class="erp-menu__item" data-ayuda-ancla="proveedores-fila-desactivar">
                                                         <span class="material-symbols-outlined" aria-hidden="true">toggle_off</span>
-                                                        Desactivar proveedor
+                                                        Desactivar
+                                                    </button>
+                                                </form>
+                                            }
+                                            else if (reactivaFila)
+                                            {
+                                                @* Como «Reactivar» de la ficha: sin confirmación, porque no borra nada. *@
+                                                <form asp-action="CambiarActividad" asp-route-id="@p.Id" method="post" data-prevent-double-submit>
+                                                    <input type="hidden" name="activo" value="true" />
+                                                    <input type="hidden" name="rowVersion" value="@Convert.ToBase64String(p.RowVersion!)" />
+                                                    <input type="hidden" name="returnUrl" value="@vuelta" />
+                                                    <button type="submit" class="erp-menu__item" data-ayuda-ancla="proveedores-fila-reactivar">
+                                                        <span class="material-symbols-outlined" aria-hidden="true">toggle_on</span>
+                                                        Reactivar
+                                                    </button>
+                                                </form>
+                                            }
+                                            @if (eliminaFila)
+                                            {
+                                                if (arriba)
+                                                {
+                                                    <hr aria-hidden="true" />
+                                                }
+                                                <form asp-action="Delete" asp-route-id="@p.Id" method="post" data-proveedor-delete-form data-proveedor-name="@p.RazonSocial" data-confirm="Se da de baja a «@p.RazonSocial»: deja de aparecer en la lista de proveedores." data-confirm-title="Eliminar proveedor" data-confirm-label="Eliminar" data-prevent-double-submit>
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="returnUrl" value="@vuelta" />
+                                                    <button type="submit" class="erp-menu__item erp-menu__item--danger" data-ayuda-ancla="proveedores-eliminar">
+                                                        <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                                                        Eliminar
                                                     </button>
                                                 </form>
                                             }
@@ -294,7 +415,7 @@
             </div>
             <div class="erp-vacio">
                 <span class="material-symbols-outlined proveedores-vacio__icono" aria-hidden="true">visibility_off</span>
-                <p class="erp-vacio__titulo">No hay proveedores activos@(buscando ? " con esta búsqueda" : "")</p>
+                <p class="erp-vacio__titulo">No hay proveedores activos@(buscando || rapido ? " con esta búsqueda" : "")</p>
                 <p>
                     @(Model.InactivosOcultos == 1
                         ? "Hay 1 proveedor inactivo que coincide. Los inactivos se ven eligiéndolos en «Más filtros»."
@@ -306,6 +427,33 @@
                 </a>
             </div>
         }
+        else if (rapido)
+        {
+            // Un filtro rápido sin resultados no es «Todavía no cargaste proveedores»: se dice qué falta y se ofrece quitarlo.
+            var queTiene = Model.ConDeudaVencida && Model.ConOrdenesEsperando ? "tiene deuda vencida y órdenes esperando mercadería"
+                : Model.ConDeudaVencida ? "tiene deuda vencida" : "tiene órdenes esperando mercadería";
+            var adjetivo = Model.EstadoEfectivo switch
+            {
+                EstadoActividadListado.Activos => " activo",
+                EstadoActividadListado.Inactivos => " inactivo",
+                _ => "",
+            };
+            <div class="erp-listado__herramientas-vacio">
+                @{ await Herramientas(); }
+            </div>
+            <div class="erp-vacio">
+                <span class="material-symbols-outlined proveedores-vacio__icono" aria-hidden="true">filter_alt_off</span>
+                <p class="erp-vacio__titulo">Ningún proveedor@(adjetivo)@(buscando ? " de esta búsqueda" : "") @queTiene</p>
+                <p>
+                    @(Model.ConDeudaVencida && Model.ConOrdenesEsperando
+                        ? "Acá aparecen los proveedores que tienen las dos cosas a la vez."
+                        : Model.ConDeudaVencida
+                            ? "Acá aparecen los proveedores con facturas que ya vencieron y todavía no les pagaste."
+                            : "Acá aparecen los proveedores con órdenes que ya les mandaste y todavía no llegaron.")
+                </p>
+                <a href="@Enlace(("conDeudaVencida", null), ("conOrdenesEsperando", null))" class="btn-erp-secondary no-underline">Quitar el filtro</a>
+            </div>
+        }
         else if (buscando)
         {
             <div class="erp-listado__herramientas-vacio">
@@ -314,7 +462,7 @@
             <div class="erp-vacio">
                 <span class="material-symbols-outlined proveedores-vacio__icono" aria-hidden="true">search_off</span>
                 <p class="erp-vacio__titulo">Ningún proveedor coincide</p>
-                <p>Probá con otro nombre, CUIT o email, o quitá la búsqueda.</p>
+                <p>Probá con otro nombre, CUIT, contacto o teléfono, o quitá la búsqueda.</p>
                 <a href="@Enlace(("searchTerm", null))" class="btn-erp-secondary no-underline">Quitar la búsqueda</a>
             </div>
         }

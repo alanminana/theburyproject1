@@ -78,6 +78,13 @@ namespace TheBuryProject.Services.Interfaces
         /// </summary>
         Task<DeudaConProveedor> ObtenerDeudaAsync(int? proveedorId = null);
 
+        /// <summary>
+        /// «Le debés» de varios proveedores en una lectura (S-01, S-15: el listado y la ficha), con la misma regla que
+        /// <see cref="ObtenerDeudaAsync"/>. Solo trae a los que tienen algún comprobante o anticipo vigente: el que no está no debe
+        /// nada. <paramref name="proveedorIds"/> nulo = todos.
+        /// </summary>
+        Task<IReadOnlyDictionary<int, DeudaConProveedor>> ObtenerDeudaPorProveedorAsync(IReadOnlyCollection<int>? proveedorIds = null);
+
         /// <summary>Antigüedad de deuda al día comercial actual; <paramref name="proveedorId"/> nulo = todos los proveedores.</summary>
         Task<AntiguedadDeuda> ObtenerAntiguedadAsync(int? proveedorId = null);
 

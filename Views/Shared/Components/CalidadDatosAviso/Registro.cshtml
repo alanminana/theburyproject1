@@ -2,6 +2,15 @@
 @* Aviso de la edición de un registro: qué le falta y qué impide mientras tanto (CalidadDatosAvisoViewComponent). *@
 @{
     var puedeVer = User.TienePermiso("calidaddatos", "view");
+    // P-09 (Proveedores, S-01): solo en la ficha del proveedor, que lo pide con ViewData["CalidadEditarProveedor"] (el id, con
+    // proveedores.update), cada dato de dirección o de contacto que falta lleva un botón que abre el panel de edición en su sección.
+    // En las demás pantallas (Cliente/Edit, entre otras) el aviso no cambia.
+    var editarProveedor = Model.Entidad == EntidadMaestra.Proveedor ? ViewData["CalidadEditarProveedor"] as int? : null;
+    CalidadDatosUi.SeccionEdicion? Seccion(InconsistenciaCalidadVista i) =>
+        editarProveedor is null ? null : CalidadDatosUi.SeccionProveedor(i.Campo);
+    // Con el botón, la acción sugerida que dice lo mismo («Cargar la dirección.») no se repite.
+    bool RepiteElBoton(InconsistenciaCalidadVista i) =>
+        Seccion(i) is { } s && string.Equals(i.AccionSugerida?.Trim().TrimEnd('.'), s.Texto, StringComparison.Ordinal);
 }
 <div class="alert-erp alert-erp-warning items-start @ViewData["CalidadClase"]" data-calidad-aviso-registro="@Model.Entidad">
     <span class="material-symbols-outlined" aria-hidden="true">checklist</span>
@@ -13,9 +22,14 @@
                 <li>
                     @i.Descripcion
                     @if (TelefonoCliente.Donde(i.Regla, i.Campo) is { } donde) { <text> @donde</text> }
-                    @if (i.AccionSugerida != null) { <text> @i.AccionSugerida</text> }
+                    @if (i.AccionSugerida != null && !RepiteElBoton(i)) { <text> @i.AccionSugerida</text> }
                     @if (Model.Entidad == EntidadMaestra.Cliente && CalidadDatosUi.SolapaCliente(i.Campo) is { } solapa) { <text> Está en la solapa «@solapa».</text> }
                     @if (i.Restringe != null) { <strong> Mientras tanto no se puede: @CalidadDatosUi.EnFrase(i.Restringe).</strong> }
+                    @if (Seccion(i) is { } seccion)
+                    {
+                        <button type="button" class="btn-erp-secondary btn-erp-sm proveedor-calidad__cargar" data-proveedor-modal-action="open" data-proveedor-modal="edit"
+                                data-proveedor-id="@editarProveedor" data-proveedor-modal-seccion="@seccion.Clave">@seccion.Texto</button>
+                    }
                 </li>
             }
         </ul>
