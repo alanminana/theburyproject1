@@ -256,7 +256,7 @@
         }
         @if (veCuenta)
         {
-            <a class="modulo-tab" aria-current="@Actual(PestanaProveedor.Cuenta)"
+            <a class="modulo-tab" aria-current="@Actual(PestanaProveedor.Cuenta)" data-ayuda-ancla="proveedores-tab-cuenta"
                asp-controller="CuentaPorPagar" asp-action="EstadoCuenta" asp-route-proveedorId="@Model.ProveedorId">Cuenta corriente</a>
         }
     </nav>

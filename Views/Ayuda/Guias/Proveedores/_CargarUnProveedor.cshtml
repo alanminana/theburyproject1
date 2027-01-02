@@ -1,14 +1,16 @@
 @* Guía «Cargar y consultar un proveedor» (CatalogoAyuda: cargar-un-proveedor). Única fuente del texto; también la muestra el diálogo de
-   Proveedores (_AyudaProveedores). Describe Views/Proveedor (listado, alta y edición en el panel lateral, ficha), _ProveedorContexto,
-   ProveedorService (CUIT con dígito verificador y único; qué impide eliminar) y ProveedorController (el costo con productos.update, D7;
-   «Le debés» con cuentasporpagar.view, D11; «Desactivar proveedor» y «Reactivar», CambiarActividad, con proveedores.update). No usa importes. *@
+   Proveedores (_AyudaProveedores). Describe Views/Proveedor (listado con «Le debés», órdenes abiertas y filtros rápidos, S-15; alta y
+   edición en el panel lateral <dialog>; ficha con sus cifras, «Pendiente con este proveedor» y «Qué le compramos», S-01),
+   _ProveedorContexto y _ProveedorCifras, ProveedorService (CUIT con dígito verificador y único; qué impide eliminar) y
+   ProveedorController (el costo con productos.update, D7; «Le debés» con cuentasporpagar.view, D11; «Desactivar» y «Reactivar»,
+   CambiarActividad, con proveedores.update). No usa importes. *@
 <p class="lp-lead">Un proveedor es a quien le comprás. Con sus datos armás las órdenes de compra y llevás lo que le debés.</p>
 
 <h3>Cargar un proveedor</h3>
 <ol class="lp-pasos">
     <li>En <strong>Proveedores</strong>, tocá <strong>«Nuevo proveedor»</strong>. Se abre un panel al costado.</li>
     <li>Completá la <strong>razón social</strong> y el <strong>CUIT</strong> (11 dígitos, sin guiones). Son los únicos obligatorios.</li>
-    <li>Si querés, sumá teléfono, email y dirección, y en <strong>«Qué le compramos»</strong> los productos, categorías y marcas que trae.</li>
+    <li>Si los tenés, sumá la persona de contacto, el teléfono y el email, que están a la vista. La dirección y <strong>«Qué le compramos»</strong> (productos, categorías y marcas) se abren tocándolos.</li>
     <li>Tocá <strong>«Guardar proveedor»</strong>. Se abre la ficha del proveedor que cargaste.</li>
 </ol>
 
@@ -17,21 +19,25 @@
     <span>El ERP revisa el CUIT: si el último dígito no corresponde, no lo guarda y te dice cuál debería ser. Tampoco deja cargar dos proveedores con el mismo CUIT.</span>
 </p>
 
+<h3>El listado</h3>
+<p>Buscá por nombre, CUIT, contacto o teléfono. Según tus permisos, cada fila muestra cuánto le debés y, debajo, lo vencido; y cuántas órdenes de compra están esperando mercadería. <strong>«Con deuda vencida»</strong> y <strong>«Con órdenes esperando»</strong> dejan en la lista solo a esos proveedores. En <strong>«Más»</strong> de cada fila están <strong>«Nueva orden»</strong>, <strong>«Registrar pago»</strong>, <strong>«Editar datos»</strong> y <strong>«Desactivar»</strong>.</p>
+
 <h3>La ficha del proveedor</h3>
-<p>Arriba están las pestañas <strong>Resumen</strong>, <strong>Órdenes de compra</strong> y <strong>Cuenta corriente</strong>, y un solo botón principal: <strong>«Nueva orden»</strong> o, según tus permisos, <strong>«Registrar pago»</strong>. Si el proveedor está inactivo, el botón principal es <strong>«Reactivar»</strong>. Lo demás está en <strong>«Más»</strong>.</p>
+<p>Arriba están sus datos de contacto, un solo botón principal y las pestañas <strong>Resumen</strong>, <strong>Órdenes de compra</strong> y <strong>Cuenta corriente</strong>. El botón principal es <strong>«Nueva orden»</strong>; en la cuenta corriente, <strong>«Registrar pago»</strong>; y si el proveedor está inactivo, <strong>«Reactivar»</strong>. Lo demás está en <strong>«Más»</strong>.</p>
 <div class="lp-tarjetas">
-    <article><h4>Le debés</h4><p>Lo que le debés según su cuenta corriente: lo que falta pagar de sus facturas, menos lo que tenés a favor (notas de crédito y anticipos sin usar). Si lo que tenés a favor es más, dice «Tenés a favor». Lo ve quien tiene acceso a Cuentas por pagar.</p></article>
-    <article><h4>Total en órdenes</h4><p>Lo que suman sus órdenes de compra, sin las canceladas. No es lo que le debés.</p></article>
-    <article><h4>Productos que le compramos</h4><p>Con su stock. El costo de compra lo ve solo quien puede modificar productos, como en el Catálogo.</p></article>
+    <article><h4>Le debés</h4><p>Lo que falta pagar de sus facturas, menos lo que tenés a favor (notas de crédito y adelantos sin usar). Si lo que tenés a favor es más, dice «Tenés a favor». Con <strong>«Usar»</strong> lo usás en sus facturas. Lo ve quien tiene acceso a Cuentas por pagar.</p></article>
+    <article><h4>Vencido</h4><p>Lo que ya venció. <strong>«Pagar lo vencido»</strong> abre el pago de este proveedor.</p></article>
+    <article><h4>Órdenes abiertas</h4><p>Las órdenes de compra que esperan mercadería. <strong>«Recibir»</strong> lleva a cargar lo que llegó.</p></article>
 </div>
+<p>Debajo, <strong>«Pendiente con este proveedor»</strong> muestra las facturas por pagar, las órdenes por recibir y lo que tenés a favor, cada cosa con su acción. Más abajo, <strong>«Qué le compramos»</strong>, con el stock de cada producto. El costo de compra lo ve solo quien puede modificar productos, como en el Catálogo. La dirección y las aclaraciones están plegadas en <strong>«Dirección y notas»</strong>.</p>
 
 <h3>Dejar de usar un proveedor</h3>
 <ol class="lp-pasos">
-    <li>En su ficha, tocá <strong>«Más»</strong> y después <strong>«Desactivar proveedor»</strong>.</li>
+    <li>En el listado, tocá <strong>«Más»</strong> en su fila y después <strong>«Desactivar»</strong>. También está en <strong>«Más»</strong> de su ficha.</li>
     <li>Confirmá con <strong>«Sí, desactivar»</strong>.</li>
 </ol>
 <p>Deja de ofrecerse para órdenes de compra nuevas. Las órdenes que ya tiene siguen: se reciben y se pagan como siempre, y conservás toda su historia. En el listado lo encontrás abriendo <strong>«Más filtros»</strong> y eligiendo <strong>«Inactivos»</strong> en <strong>«Mostrar»</strong>.</p>
-<p>Para volver a usarlo, abrí su ficha y tocá <strong>«Reactivar»</strong>. También podés editarlo y marcar o desmarcar <strong>«Proveedor activo»</strong>.</p>
-<p>Para cambiar sus datos, tocá <strong>«Editar»</strong> en su fila del listado. En <strong>«Más»</strong> de su fila, <strong>«Eliminar proveedor»</strong> aparece solo si no tiene órdenes de compra, cheques vigentes, saldos pendientes ni reclamos al proveedor sin resolver. Si los tiene, ahí está <strong>«Desactivar proveedor»</strong>.</p>
+<p>Para volver a usarlo, tocá <strong>«Reactivar»</strong> en <strong>«Más»</strong> de su fila, o en su ficha. También podés editarlo y marcar o desmarcar <strong>«Proveedor activo»</strong>.</p>
+<p>Para cambiar sus datos, tocá <strong>«Editar datos»</strong> en <strong>«Más»</strong>. En ese mismo menú, <strong>«Eliminar»</strong> aparece solo si no tiene órdenes de compra, cheques vigentes, saldos pendientes ni reclamos al proveedor sin resolver.</p>
 <p>Si le quedaron cheques del sistema anterior, su ficha muestra <strong>«Cheques del sistema anterior»</strong>. Para anularlos, escribí el motivo, tocá <strong>«Anular los cheques»</strong> y confirmá con <strong>«Sí, anular los cheques»</strong>. Los que respaldan un pago vigente no se anulan: para esos, anulá primero el pago.</p>
 <p class="lp-aviso">Anular los cheques no se deshace. El motivo queda guardado en cada cheque.</p>

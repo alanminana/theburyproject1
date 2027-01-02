@@ -168,7 +168,8 @@ public class ProveedorFichaHttpTests(CustomWebApplicationFactory factory) : ICla
         Assert.DoesNotContain("data-proveedor-cifras", html);
         Assert.DoesNotContain("data-prov-indicador=\"vencido\"", html);
         Assert.DoesNotContain("data-prov-indicador=\"abiertas\"", html);
-        Assert.DoesNotContain("Pendiente con este proveedor", html);
+        // Por el atributo y no por el título: el diálogo de ayuda de la página describe la sección con ese nombre.
+        Assert.DoesNotContain("data-proveedor-pendiente", html);
         Assert.DoesNotContain("8.765,43", html);
         Assert.DoesNotContain($"OC-FICHA-{d.Proveedor}", html);
         Assert.DoesNotContain("data-proveedor-modal-seccion", html);

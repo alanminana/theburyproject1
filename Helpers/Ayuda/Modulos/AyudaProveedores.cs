@@ -89,7 +89,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 Pantalla: ProveedorDetails);
 
         private static readonly PasoRecorrido VerCuentaCorriente =
-            new(Ancla("proveedores-ver-cuenta"), "Su cuenta corriente", "Tocá «Ver la cuenta corriente», debajo de lo que le debés.",
+            new(Ancla("proveedores-tab-cuenta"), "Su cuenta corriente", "Tocá la pestaña «Cuenta corriente», arriba de la ficha.",
                 AccionPaso.Tocar, Pantalla: ProveedorDetails);
 
         private static readonly PasoRecorrido MasDeLaFila =
@@ -222,7 +222,7 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Al entrar ves los proveedores activos. Para ver los que dejaste de usar, abrí «Más filtros» y elegí «Inactivos» en «Mostrar»."),
                     VerProveedor,
                     new(Ancla("proveedores-ficha-resumen"), "La ficha",
-                        "Arriba, lo que le debés y el «Total en órdenes». Más abajo, sus datos, sus órdenes de compra y los productos que le comprás. El recorrido termina acá.",
+                        "Arriba, lo que le debés, lo vencido y sus órdenes abiertas. Debajo, lo que tenés pendiente con él, cada cosa con su acción, y lo que le comprás. El recorrido termina acá.",
                         Pantalla: ProveedorDetails)
                 ],
                 Requisito: new("al menos un proveedor", "proveedores-cargar")),
@@ -354,15 +354,15 @@ namespace TheBuryProject.Helpers.Ayuda
                 PermisosTarea: [ComprasCancelar],
                 Requisito: new("una orden de compra en Borrador", "orden-de-compra")),
 
-            // Cuentas por pagar. Comprobante y anticipo empiezan en la ficha del proveedor: desde «Nuevo comprobante» del listado hay que elegirlo
-            // y tocar «Continuar», que el recorrido no puede enviar.
+            // Cuentas por pagar. Comprobante y anticipo empiezan en la ficha del proveedor («Cargar factura o nota» y «Adelantar dinero» en su
+            // «Más»): desde «Nuevo comprobante» del listado de Cuentas por pagar hay que elegirlo y tocar «Continuar», que el recorrido no envía.
             new("proveedores-registrar-comprobante", "Registrar una factura del proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
                 [VistaProveedores, VistaProveedoresFilas, VistaProveedorContexto, "Views/CuentaPorPagar/Crear_tw.cshtml"],
                 [
                     BuscarProveedor,
                     VerProveedor,
                     MasDelProveedor,
-                    new("#proveedor-contexto-mas", "Nuevo comprobante", "Tocá «Nuevo comprobante».", AccionPaso.Tocar, Pantalla: ProveedorDetails),
+                    new("#proveedor-contexto-mas", "Cargar factura o nota", "Tocá «Cargar factura o nota».", AccionPaso.Tocar, Pantalla: ProveedorDetails),
                     new(Ancla("proveedores-comprobante-datos"), "El comprobante",
                         "Elegí el «Tipo» y escribí el «Número de comprobante» como figura en el papel, con su fecha de emisión y, si tiene, la de vencimiento.",
                         AccionPaso.Completar, Pantalla: CuentasCrear),
@@ -394,7 +394,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 PermisosTarea: [CuentasVer, CuentasPagar],
                 Requisito: new("un proveedor y un origen de fondos en Tesorería", "proveedores-cargar")),
             new("proveedores-aplicar-anticipo", "Usar un adelanto en facturas", Introduccion, ProveedorIndex, [ProveedoresVer],
-                [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaEstadoCuenta, "Views/CuentaPorPagar/Anticipo_tw.cshtml",
+                [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaProveedorContexto, VistaEstadoCuenta, "Views/CuentaPorPagar/Anticipo_tw.cshtml",
                  "Views/CuentaPorPagar/AplicarAnticipo_tw.cshtml", VistaUsarSaldo, VistaImputacion],
                 [
                     BuscarProveedor,
@@ -447,7 +447,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 PermisosTarea: [CuentasAnular],
                 Requisito: new("una factura de proveedor vigente, sin pagos aplicados", "proveedores-registrar-comprobante")),
             new("proveedores-anular-pago", "Anular un pago a un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
-                [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaEstadoCuenta, "Views/CuentaPorPagar/Pago_tw.cshtml", VistaAnular],
+                [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaProveedorContexto, VistaEstadoCuenta, "Views/CuentaPorPagar/Pago_tw.cshtml", VistaAnular],
                 [
                     BuscarProveedor,
                     VerProveedor,
@@ -462,7 +462,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 PermisosTarea: [CuentasVer, CuentasAnular],
                 Requisito: new("un pago registrado a un proveedor", "proveedores-registrar-pago")),
             new("proveedores-anular-anticipo", "Anular un anticipo", Introduccion, ProveedorIndex, [ProveedoresVer],
-                [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaEstadoCuenta, "Views/CuentaPorPagar/Anticipo_tw.cshtml", VistaAnular],
+                [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaProveedorContexto, VistaEstadoCuenta, "Views/CuentaPorPagar/Anticipo_tw.cshtml", VistaAnular],
                 [
                     BuscarProveedor,
                     VerProveedor,
@@ -478,7 +478,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 PermisosTarea: [CuentasVer, CuentasAnular],
                 Requisito: new("un anticipo vigente a un proveedor, sin aplicar a facturas", "proveedores-registrar-anticipo")),
             new("proveedores-anular-aplicacion", "Anular la aplicación de un anticipo", Introduccion, ProveedorIndex, [ProveedoresVer],
-                [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaEstadoCuenta, "Views/CuentaPorPagar/Anticipo_tw.cshtml", VistaAnular],
+                [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaProveedorContexto, VistaEstadoCuenta, "Views/CuentaPorPagar/Anticipo_tw.cshtml", VistaAnular],
                 [
                     BuscarProveedor,
                     VerProveedor,
@@ -521,7 +521,7 @@ namespace TheBuryProject.Helpers.Ayuda
                         AccionPaso.Completar)
                 ]),
             new("proveedores-cuenta-corriente", "Ver la cuenta corriente de un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
-                [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaEstadoCuenta],
+                [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaProveedorContexto, VistaEstadoCuenta],
                 [
                     BuscarProveedor,
                     VerProveedor,

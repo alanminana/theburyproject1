@@ -185,8 +185,9 @@ public class ProveedorListadoHttpTests(ProveedorListadoHttpTests.FabricaQueCuent
         Assert.DoesNotContain("data-col=\"deuda\"", html);
         Assert.DoesNotContain("data-col=\"ordenes\"", html);
         Assert.DoesNotContain("erp-filtros-rapidos", html);
-        Assert.DoesNotContain("Con deuda vencida", html);
-        Assert.DoesNotContain("Con órdenes esperando", html);
+        // El filtro y no su texto: la guía de la página nombra los dos.
+        Assert.Null(Chip(html, "Con deuda vencida"));
+        Assert.Null(Chip(html, "Con órdenes esperando"));
         Assert.DoesNotContain("1.234,56", html);
         // Lo del propio módulo sigue: nombre, teléfono y «Ver». «Qué le compramos» ya no es una columna del listado.
         Assert.Contains("<th scope=\"col\" data-col=\"telefono\">Teléfono</th>", html);
@@ -233,7 +234,7 @@ public class ProveedorListadoHttpTests(ProveedorListadoHttpTests.FabricaQueCuent
         Assert.Equal(1, ordenes);
         Assert.Contains("<th scope=\"col\" data-col=\"ordenes\">Órdenes abiertas</th>", html);
         Assert.DoesNotContain("data-col=\"deuda\"", html);
-        Assert.DoesNotContain("Con deuda vencida", html);
+        Assert.Null(Chip(html, "Con deuda vencida"));
 
         // «Esperando» tiene una mandada y un borrador: cuenta la que espera mercadería.
         Assert.Contains("1 orden esperando mercadería", Texto(Fila(html, _datos.Esperando)));
