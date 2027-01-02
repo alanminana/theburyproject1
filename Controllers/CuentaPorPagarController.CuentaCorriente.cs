@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using TheBuryProject.Filters;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Models;
 using TheBuryProject.ViewModels;
@@ -21,19 +22,29 @@ namespace TheBuryProject.Controllers
             return pago is null ? NotFound() : View("Pago_tw", pago);
         }
 
+        // S-12: sin período, los últimos 3 meses; «periodo» = anio o todo, o Desde y Hasta escritos. El saldo anterior y el de cada
+        // página los calcula el servicio. enUnaPagina: el período entero en una página, para imprimirlo completo.
         [HttpGet]
-        public async Task<IActionResult> EstadoCuenta(int proveedorId)
+        public async Task<IActionResult> EstadoCuenta(int proveedorId, string? periodo, DateTime? desde, DateTime? hasta,
+            [FromServices] IRelojComercial reloj, int pagina = 1, bool enUnaPagina = false)
         {
-            var cuenta = await _service.ObtenerEstadoCuentaAsync(proveedorId);
+            var hoy = reloj.InicioDiaComercial.Date;
+            var (elegido, inicio, fin) = EstadoCuentaViewModel.ResolverPeriodo(periodo, desde, hasta, hoy);
+            var cuenta = await _service.ObtenerEstadoCuentaAsync(proveedorId,
+                new ConsultaEstadoCuenta(inicio, fin, pagina, enUnaPagina ? 0 : EstadoCuentaViewModel.MovimientosPorPagina));
             if (cuenta is null)
                 return NotFound();
 
             return View("EstadoCuenta_tw", new EstadoCuentaViewModel
             {
                 Cuenta = cuenta,
+                Periodo = elegido,
+                EnUnaPagina = enUnaPagina,
+                Hoy = hoy,
                 Pendientes = await _service.ObtenerPendientesAsync(proveedorId),
-                Pagos = await _service.ListarPagosAsync(proveedorId),
-                Anticipos = await _service.ListarAnticiposAsync(proveedorId),
+                // CXP-20: los adelantos ya están en los movimientos; aparte, solo lo que queda a favor, para usarlo.
+                NotasCreditoAFavor = await _service.ObtenerNotasCreditoConSaldoAsync(proveedorId),
+                AdelantosAFavor = await _service.ObtenerAnticiposConSaldoAsync(proveedorId),
                 PuedeRegistrarComprobantes = User.TienePermiso("cuentasporpagar", "createinvoice"),
                 PuedeRegistrarPagos = User.TienePermiso("cuentasporpagar", "pay"),
                 Deuda = await _service.ObtenerDeudaAsync(proveedorId)
