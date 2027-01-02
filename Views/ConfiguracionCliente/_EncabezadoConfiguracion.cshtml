@@ -9,11 +9,12 @@
                        para el lector de pantalla y el listado empieza enseguida
      "CfgSoloLectura"  true si el usuario puede ver la sección pero no cambiarla
      "CfgSinExito"     no null si la pantalla muestra su propio resultado *@
-<partial name="~/Views/ConfiguracionPago/_ConfiguracionPagoTabs.cshtml" />
-
-@* «‹ Volver a …» de todas las pantallas de Configuración, en el mismo lugar: debajo de las pestañas y antes del título (STANDARD §4).
-   En una sección abierta desde el menú aparece solo si se llegó desde otra pantalla (ViewData["ReturnUrl"], ya validado). *@
+@* «‹ Volver a …» de todas las pantallas de Configuración, en el mismo lugar que en el resto del ERP: lo primero, arriba de las
+   pestañas (STANDARD §4); debajo de ellas quedaba a más de 400 px en el teléfono. En una sección abierta desde el menú aparece
+   solo si se llegó desde otra pantalla (ViewData["ReturnUrl"], ya validado). *@
 <partial name="_Volver" />
+
+<partial name="~/Views/ConfiguracionPago/_ConfiguracionPagoTabs.cshtml" />
 
 @if (ViewData["CfgTituloOculto"] is true)
 {

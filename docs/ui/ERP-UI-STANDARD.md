@@ -42,8 +42,8 @@ la historia del proyecto. Este documento define reglas; el código real (Foundat
   únicamente si comunica algo que la barra global no cubre — y aun así, evaluar primero si
   puede integrarse sin un card propio antes de sumar una superficie nueva.
 - **«‹ Volver a …»** (decisión del propietario, 2027-01-02). Toda pantalla con layout dibuja `<partial name="_Volver" />`
-  una sola vez, como primer elemento de su contenedor: arriba a la izquierda, en su propio renglón y antes de los avisos,
-  de la miga y del título. Nunca va entre las acciones del encabezado.
+  una sola vez, como primer elemento de su contenedor: arriba a la izquierda, en su propio renglón y antes de las pestañas
+  propias de la pantalla, de los avisos, de la miga y del título. Nunca va entre las acciones del encabezado.
   - Es un botón con contorno, de 16 px y 40 px de alto (44 en táctil), que nombra el destino («Volver a la venta»,
     «Volver a Clientes»). Es un `<a href>` real, nunca `history.back()`, que después de guardar vuelve al formulario vacío.
   - En una pantalla principal (una entrada del menú, una pestaña, una sub-pestaña o una sección de Configuración) aparece
