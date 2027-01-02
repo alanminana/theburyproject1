@@ -318,7 +318,8 @@ public class FechasHoraComercialPantallasHttpTests(CustomWebApplicationFactory f
         });
 
         var compra = await HtmlAsync($"/OrdenCompra/Details/{ordenId}");
-        Assert.Contains($"text-emerald-400\">{Dia}</dd>", compra);
+        // La ficha de la orden (tanda 4 de Proveedores) dice la fecha de recepción en sus datos, como día comercial.
+        Assert.Contains($"<dt>Fecha de recepción</dt><dd>{Dia}</dd>", compra);
         SinUtc(compra);
 
         var antes = RelojComercial.Sistema.AhoraComercial;
